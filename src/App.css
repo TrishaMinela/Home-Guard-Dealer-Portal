@@ -1475,6 +1475,13 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
 .door-builder-webhook__actions{display:flex;flex-wrap:wrap;gap:10px}
 .door-builder-webhook__actions .button{min-height:44px}
 .door-builder-webhook__result{margin:0;padding:12px 14px;border-radius:8px;background:#edf5f4;color:#34514d;font-size:12px;line-height:1.5}
+.door-builder-webhook__result p{margin:0}
+.door-builder-webhook__result--error{background:#fdecec;color:#7a2424}
+.door-builder-webhook__receipt{display:grid;gap:4px;margin:10px 0 0}
+.door-builder-webhook__receipt div{display:flex;justify-content:space-between;gap:12px}
+.door-builder-webhook__receipt dt{font-weight:700}
+.door-builder-webhook__receipt dd{margin:0;overflow-wrap:anywhere;text-align:right}
+.door-builder-webhook__payload{margin:0;max-height:280px;overflow:auto;padding:12px;border-radius:8px;background:#10211f;color:#e7f3f1;font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .door-builder-webhook__audit h4{font-size:13px}
 .door-builder-webhook__audit ul{display:grid;gap:0;margin:8px 0 0;padding:0;list-style:none;border:1px solid var(--color-border);border-radius:9px;overflow:hidden}
 .door-builder-webhook__audit li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 14px;background:#fff;font-size:11px}

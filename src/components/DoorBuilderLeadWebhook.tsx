@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { ZAPIER_TEST_ACCEPTED_NOTE } from '../utils/doorBuilderZapierPayload'
 import { ConfirmationModal } from './ConfirmationModal'
 import { DealerCardIcon, DealerOutlineIcon } from './DealerOutlineIcon'
 import { explainPreviewConfiguration, previewConfigurationNotice } from '../utils/previewConfiguration'
@@ -16,22 +17,34 @@ type WebhookState = {
   lastTestHttpStatus: number | null
 }
 type AuditEntry = { id: string; action: string; maskedUrl: string | null; httpStatus: number | null; testSubmissionId?: string | null; createdAt: string }
-type SampleContact = { fullName: string; firstName: string; lastName: string; email: string; phone: string; postalCode: string }
 type FailureRow = { id: string; submissionId: string; attemptNumber: number; httpStatus: number | null; attemptedAt: string; canRetry: boolean; blockedReason: string | null }
+export type WebhookTestResult = {
+  accepted: boolean
+  httpStatus: number | null
+  testedAt?: string
+  message: string
+  zapierStatus?: string | null
+  zapierId?: string | null
+  payload?: Record<string, unknown>
+}
 type ApiResponse = {
   encryptionConfigured?: boolean
   webhook?: WebhookState
   audit?: AuditEntry[]
   failures?: FailureRow[]
-  sampleContact?: SampleContact
-  sampleDoor?: Record<string, string>
-  sampleNote?: string
+  samplePayload?: Record<string, unknown>
   notice?: string
   error?: string
-  test?: { accepted: boolean; httpStatus: number | null; testedAt?: string; message: string }
+  test?: WebhookTestResult
 }
-const defaultContact: SampleContact = { fullName: 'Trisha Sumiran', firstName: 'Trisha', lastName: 'Sumiran', email: 'Trisha.byu@gmail.com', phone: '8083934057', postalCode: '91762' }
-type Preview = { encryptionConfigured: boolean; webhook: WebhookState; audit?: AuditEntry[] }
+type Preview = {
+  encryptionConfigured: boolean
+  webhook: WebhookState
+  audit?: AuditEntry[]
+  samplePayload?: Record<string, unknown>
+  initialTestResult?: WebhookTestResult
+  runMockTest?: () => Promise<ApiResponse> | ApiResponse
+}
 
 const emptyWebhook: WebhookState = {
   status: 'not_configured',
@@ -45,10 +58,26 @@ const emptyWebhook: WebhookState = {
   lastTestHttpStatus: null,
 }
 
+const summaryFields = [
+  ['full_name', 'Name'],
+  ['email', 'Email'],
+  ['phone', 'Phone'],
+  ['postal_code', 'ZIP Code'],
+  ['door_style', 'Door'],
+  ['dealer_name', 'Dealer'],
+  ['dealer_slug', 'Dealer slug'],
+  ['lead_source', 'Lead source'],
+] as const
+
 function formatWhen(value: string | null, httpStatus: number | null) {
   if (!value) return '—'
   const when = new Date(value).toLocaleString()
   return httpStatus ? `${when} · HTTP ${httpStatus}` : when
+}
+
+function payloadText(payload: Record<string, unknown> | null, key: string) {
+  const value = payload?.[key]
+  return typeof value === 'string' && value.trim() ? value : '—'
 }
 
 async function authenticatedRequest(url: string, options?: RequestInit): Promise<ApiResponse> {
@@ -69,6 +98,7 @@ async function authenticatedRequest(url: string, options?: RequestInit): Promise
 export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string; preview?: Preview }) {
   const fixture = import.meta.env.DEV ? preview : undefined
   const warningId = useId()
+  const payloadId = useId()
   const [webhook, setWebhook] = useState<WebhookState>(fixture?.webhook ?? emptyWebhook)
   const [audit, setAudit] = useState<AuditEntry[]>(fixture?.audit ?? [])
   const [encryptionConfigured, setEncryptionConfigured] = useState(fixture?.encryptionConfigured ?? false)
@@ -80,24 +110,20 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [testMessage, setTestMessage] = useState('')
-  const [contact, setContact] = useState<SampleContact>(defaultContact)
-  const [doorFields, setDoorFields] = useState<Record<string, string>>({})
-  const [sampleNote, setSampleNote] = useState('TEST LEAD — NOT A REAL CUSTOMER')
+  const [testResult, setTestResult] = useState<WebhookTestResult | null>(fixture?.initialTestResult ?? null)
+  const [samplePayload, setSamplePayload] = useState<Record<string, unknown> | null>(fixture?.samplePayload ?? null)
   const [failures, setFailures] = useState<FailureRow[]>([])
   const [confirmTest, setConfirmTest] = useState(false)
   const [urlFocused, setUrlFocused] = useState(false)
-  const [editingSample, setEditingSample] = useState(false)
   const [payloadOpen, setPayloadOpen] = useState(false)
 
   const apply = useCallback((payload: ApiResponse) => {
     if (payload.webhook) setWebhook(payload.webhook)
     if (payload.audit) setAudit(payload.audit)
     if (payload.failures) setFailures(payload.failures)
-    if (payload.sampleContact) setContact(payload.sampleContact)
-    if (payload.sampleDoor) setDoorFields(payload.sampleDoor)
-    if (payload.sampleNote) setSampleNote(payload.sampleNote)
-    setEncryptionConfigured(payload.encryptionConfigured === true)
+    if (payload.samplePayload) setSamplePayload(payload.samplePayload)
+    if (payload.test) setTestResult(payload.test)
+    if (typeof payload.encryptionConfigured === 'boolean') setEncryptionConfigured(payload.encryptionConfigured)
   }, [])
 
   const load = useCallback(async () => {
@@ -122,7 +148,7 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
     setIsSaving(true)
     setError('')
     setNotice('')
-    setTestMessage('')
+    setTestResult(null)
     try {
       const payload = await authenticatedRequest('/api/dealer-door-builder-webhook', {
         method: 'POST',
@@ -139,20 +165,20 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
   }
 
   async function testConnection() {
-    if (isTesting || webhook.status !== 'configured' || fixture) return
+    if (isTesting || webhook.status !== 'configured' || (fixture && !fixture.runMockTest)) return
     setIsTesting(true)
     setError('')
     setNotice('')
-    setTestMessage('')
+    setTestResult(null)
     try {
-      const payload = await authenticatedRequest('/api/dealer-door-builder-webhook', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'test', dealerId, confirm: true, contact }),
-      })
+      const payload = fixture?.runMockTest
+        ? await fixture.runMockTest()
+        : await authenticatedRequest('/api/dealer-door-builder-webhook', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'test', dealerId, confirm: true }),
+        })
       apply(payload)
-      const when = payload.test?.testedAt ? ` Sent at ${new Date(payload.test.testedAt).toLocaleString()}.` : ''
-      const status = payload.test?.httpStatus ? ` HTTP ${payload.test.httpStatus}.` : ''
-      setTestMessage(`${payload.test?.message ?? 'The connection test finished.'}${status}${when}`)
+      if (!payload.test) setError('The connection test could not be completed.')
       setConfirmTest(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The connection test could not be completed.')
@@ -173,7 +199,7 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
       })
       apply(payload)
       setDraft('')
-      setTestMessage('')
+      setTestResult(null)
       setConfirmRemove(false)
       setNotice(payload.notice ?? 'Door Builder webhook removed.')
     } catch (cause) {
@@ -208,6 +234,9 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
   const previewGap = shownError === previewConfigurationNotice
   const showingMask = !urlFocused && !draft && configured && !!webhook.maskedUrl
   const urlValue = showingMask ? webhook.maskedUrl ?? '' : draft
+  const shownPayload = testResult?.payload ?? samplePayload
+  const sampleName = payloadText(shownPayload, 'full_name')
+  const sampleEmail = payloadText(shownPayload, 'email')
 
   async function copyMasked() {
     if (!webhook.maskedUrl) return
@@ -216,6 +245,16 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
       setNotice('Copied the masked webhook address.')
     } catch {
       setNotice('The masked address is shown in the field.')
+    }
+  }
+
+  async function copyPayload() {
+    if (!shownPayload) return
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(shownPayload, null, 2))
+      setNotice('Copied the sample payload.')
+    } catch {
+      setNotice('The sample payload is shown below. Select it to copy.')
     }
   }
 
@@ -270,47 +309,40 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
               <div className="door-builder-webhook__panel-head">
                 <div>
                   <h4>Sample Lead</h4>
-                  <p>Preview the payload used to test your dealer webhook. It is not saved as a Portal lead and is not sent to the Home Guard master webhook.</p>
+                  <p>This made-up lead uses the same fields as a real Door Builder submission. The name, email, and phone are not a customer. The note says TEST LEAD — NOT A REAL CUSTOMER. Dealer name, slug, and lead source come from this dealership.</p>
                 </div>
                 <span className="dd-chip">Test Data</span>
               </div>
               <dl className="door-builder-webhook__summary">
-                <div><dt>Name</dt><dd>{contact.fullName || '—'}</dd></div>
-                <div><dt>Email</dt><dd>{contact.email || '—'}</dd></div>
-                <div><dt>ZIP Code</dt><dd>{contact.postalCode || '—'}</dd></div>
-                <div><dt>Door Configuration</dt><dd>Included in payload</dd></div>
+                {summaryFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{payloadText(shownPayload, key)}</dd></div>)}
               </dl>
-              {editingSample && (
-                <div className="form-grid">
-                  {([
-                    ['fullName', 'Name'], ['firstName', 'First Name'], ['lastName', 'Last Name'],
-                    ['email', 'Email'], ['phone', 'Phone'], ['postalCode', 'ZIP Code'],
-                  ] as const).map(([key, label]) => (
-                    <label key={key}>{label}<input value={contact[key]} onChange={(event) => setContact((current) => ({ ...current, [key]: event.target.value }))} /></label>
-                  ))}
-                  {Object.entries(doorFields).map(([key, value]) => (
-                    <label key={key}>{key.replaceAll('_', ' ')}<input value={value} onChange={(event) => setDoorFields((current) => ({ ...current, [key]: event.target.value }))} /></label>
-                  ))}
-                  <label>Test notes<textarea value={sampleNote} onChange={(event) => setSampleNote(event.target.value)} /></label>
-                </div>
-              )}
               <div className="door-builder-webhook__sample-actions">
-                <button className="button button--outline" type="button" onClick={() => setEditingSample((current) => !current)}>{editingSample ? 'Done Editing' : 'Edit Sample Lead'}</button>
-                <button className="dd-text-link" type="button" onClick={() => setPayloadOpen((current) => !current)}>
-                  View Full Payload
-                  <DealerOutlineIcon name="external" />
+                <button className="button button--outline" type="button" aria-expanded={payloadOpen} aria-controls={payloadId} onClick={() => setPayloadOpen((current) => !current)}>
+                  {payloadOpen ? 'Hide sample payload' : 'View sample payload'}
+                </button>
+                <button className="dd-text-link" type="button" disabled={!shownPayload} onClick={() => void copyPayload()}>
+                  Copy sample payload
+                  <DealerOutlineIcon name="copy" />
                 </button>
               </div>
-              {payloadOpen && (
-                <dl className="door-builder-webhook__meta" id="door-builder-webhook-fields">
-                  {Object.entries(doorFields).map(([key, value]) => <div key={key}><dt>{key.replaceAll('_', ' ')}</dt><dd>{value}</dd></div>)}
-                  <div><dt>notes</dt><dd>{sampleNote}</dd></div>
-                </dl>
+              {payloadOpen && shownPayload && (
+                <pre className="door-builder-webhook__payload" id={payloadId}>{JSON.stringify(shownPayload, null, 2)}</pre>
               )}
+              <p className="door-builder-webhook__hint">{testResult?.payload ? 'This is the exact sample that was sent.' : 'The time is filled in when you send the test. It is not saved as a Portal lead.'}</p>
             </section>
           </div>
           <p className="door-builder-webhook__warning" id={warningId}>Testing a webhook may trigger an actual Zap, including emails and Google Sheets rows. A successful HTTP response confirms receipt by Zapier, not the completion of subsequent workflow steps.</p>
-          {testMessage && <p className="door-builder-webhook__result" role="status">{testMessage}</p>}
+          {testResult && (
+            <div className={`door-builder-webhook__result${testResult.accepted ? '' : ' door-builder-webhook__result--error'}`} role={testResult.accepted ? 'status' : 'alert'}>
+              <p>{testResult.accepted ? ZAPIER_TEST_ACCEPTED_NOTE : testResult.message}</p>
+              <dl className="door-builder-webhook__receipt">
+                <div><dt>HTTP status</dt><dd>{testResult.httpStatus ? `HTTP ${testResult.httpStatus}` : 'No HTTP status'}</dd></div>
+                <div><dt>Zapier status</dt><dd>{testResult.zapierStatus || 'Zapier did not send a status'}</dd></div>
+                <div><dt>Zapier id</dt><dd>{testResult.zapierId || 'Zapier did not send an id'}</dd></div>
+                {testResult.testedAt && <div><dt>Sent</dt><dd>{new Date(testResult.testedAt).toLocaleString()}</dd></div>}
+              </dl>
+            </div>
+          )}
           <div id="door-builder-webhook-history">
             {failures.length > 0 && <div className="door-builder-webhook__audit"><h4>Failed deliveries</h4><ul>{failures.map((row) => <li key={row.id}><span><strong>Attempt {row.attemptNumber}</strong>{row.httpStatus ? ` · HTTP ${row.httpStatus}` : ''}{row.blockedReason ? ` · ${row.blockedReason}` : ''}</span>{row.canRetry ? <button className="button button--outline" type="button" disabled={busy} onClick={() => void retry(row.submissionId)}>Retry</button> : null}</li>)}</ul><p className="door-builder-webhook__hint">A successful delivery is never sent again. Customer submission does not automatically retry a failed dealer copy.</p></div>}
             {audit.length > 0 && <div className="door-builder-webhook__audit"><h4>Webhook history</h4><ul>{audit.slice(0, 6).map((entry) => <li key={entry.id}><span><strong>{entry.action}</strong>{entry.maskedUrl ? ` · ${entry.maskedUrl}` : ''}{entry.httpStatus ? ` · HTTP ${entry.httpStatus}` : ''}{entry.testSubmissionId ? ` · ${entry.testSubmissionId}` : ''}</span><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time></li>)}</ul></div>}
@@ -333,7 +365,7 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
         open={confirmTest}
         title="Send sample lead?"
         message="Zapier may run the full Zap, including emails and Google Sheets. This sample is not saved as a Portal lead and is not sent to the Home Guard master webhook."
-        target={`${contact.fullName} · ${contact.email}`}
+        target={`${sampleName} · ${sampleEmail}`}
         confirmLabel="Send Sample Lead"
         confirmingLabel="Sending…"
         isConfirming={isTesting}
