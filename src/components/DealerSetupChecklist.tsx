@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { dealerSetupChecklist, dealerSetupDestination, type DealerSetupSource, type SetupDestination, type SetupStatus } from '../features/dealer-setup/checklist'
 import {
@@ -54,9 +54,11 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
   const client = useMemo(() => createSupabaseChecklistClient(supabase as unknown as ChecklistQuery), [])
   const [checks, setChecks] = useState<Record<string, SharedCheck>>({})
   const [phase, setPhase] = useState<'loading' | 'ready' | 'unavailable' | 'load-failed'>('loading')
-  const [savingKey, setSavingKey] = useState<string | null>(null)
+  const [savingKeys, setSavingKeys] = useState<string[]>([])
+  const saving = savingKeys.length > 0
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState<'error' | 'status'>('status')
+  const saveCount = useRef(0)
 
   useEffect(() => {
     const id = dealerId
@@ -89,20 +91,35 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
     if (!dealerId || phase !== 'ready') return
     const id: string = dealerId
     function refresh() {
-      if (savingKey) return
+      if (saving) return
+      const savesBefore = saveCount.current
       void client.load(id).then((result) => {
-        if (result.kind === 'ready') setChecks(result.checks)
+        // Skip a refresh that started before a newer click, so it cannot hide that click.
+        if (result.kind === 'ready' && saveCount.current === savesBefore) setChecks(result.checks)
       })
     }
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
-  }, [client, dealerId, phase, savingKey])
+  }, [client, dealerId, phase, saving])
 
-  async function toggleManual(itemId: string, completed: boolean) {
-    if (!dealerId || phase !== 'ready' || savingKey) return
+  // A tick shows straight away but takes a moment to reach the database. While it is on its
+  // way, ask the browser to confirm before a refresh or close so the save is not cancelled.
+  useEffect(() => {
+    if (!saving) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [saving])
+
+  async function toggleManual(itemId: string, title: string, completed: boolean) {
+    if (!dealerId || phase !== 'ready' || savingKeys.includes(itemId)) return
+    saveCount.current += 1
     const previous = checks[itemId]
     setChecks((current) => ({ ...current, [itemId]: { completed: !completed, version: previous?.version ?? 0 } }))
-    setSavingKey(itemId)
+    setSavingKeys((current) => [...current, itemId])
     setMessage('')
     const result = await client.save({
       dealerId,
@@ -110,7 +127,7 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
       completed: !completed,
       expectedVersion: previous?.version ?? 0,
     })
-    setSavingKey(null)
+    setSavingKeys((current) => current.filter((key) => key !== itemId))
     if (result.kind === 'saved') {
       setChecks((current) => ({ ...current, [itemId]: result.check }))
       return
@@ -118,7 +135,7 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
     if (result.kind === 'conflict') {
       setChecks((current) => ({ ...current, [itemId]: result.check }))
       setMessageTone('status')
-      setMessage('Another Home Guard admin just saved this check. The latest choice is shown.')
+      setMessage(`${title}: Another Home Guard admin just saved this check. The latest choice is shown.`)
       return
     }
     setChecks((current) => restoreCheck(current, itemId, previous))
@@ -129,7 +146,7 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
       return
     }
     setMessageTone('error')
-    setMessage(result.message)
+    setMessage(`${title}: ${result.message}`)
   }
 
   const completeCount = items.filter((item) => checklistBoxChecked(item.status, checks[item.id], isManualChecklistItem(item.id))).length
@@ -151,6 +168,7 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
           <p>Complete the key configuration steps to finish setting up this dealer.</p>
           <p className="dealer-setup__note">Items marked “Found on the dealer” come from information already saved. Items marked “Confirm manually” are not completed by this page. Opening a row does not mark it complete.</p>
           {phase === 'loading' ? <p className="dealer-setup__note" role="status">Loading shared checks…</p> : null}
+          {saving ? <p className="dealer-setup__note" role="status">Saving…</p> : null}
           {message ? <p className="dealer-setup__note" role={messageTone === 'error' ? 'alert' : 'status'}>{message}</p> : null}
         </div>
         <div className="dealer-setup__progress">
@@ -172,7 +190,7 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
           const destination = dealerSetupDestination(item.id)
           const manual = isManualChecklistItem(item.id)
           const done = checklistBoxChecked(item.status, checks[item.id], manual)
-          const canToggle = manual && phase === 'ready' && savingKey !== item.id
+          const canToggle = manual && phase === 'ready' && !savingKeys.includes(item.id)
           const copy = (
             <span className="dealer-setup__copy">
               <strong>{item.title}</strong>
@@ -188,10 +206,10 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
                     type="button"
                     className={`dd-check${done ? ' dd-check--ready' : ''}`}
                     aria-pressed={done}
-                    aria-busy={savingKey === item.id}
+                    aria-busy={savingKeys.includes(item.id)}
                     aria-label={`${item.title} checklist item`}
                     disabled={!canToggle}
-                    onClick={() => void toggleManual(item.id, done)}
+                    onClick={() => void toggleManual(item.id, item.title, done)}
                   >
                     {done ? <DealerOutlineIcon name="check" /> : null}
                   </button>
