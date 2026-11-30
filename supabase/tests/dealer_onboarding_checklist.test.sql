@@ -43,7 +43,7 @@ insert into public.dealer_users (user_id, dealer_id, role) values
   ('22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'dealer_admin'),
   ('33333333-3333-4333-8333-333333333333', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'dealer_member');
 
-\ir ../proposed/NOT_APPLIED_20261130010000_dealer_onboarding_checklist.sql
+\ir ../migrations/20261130173253_dealer_onboarding_checklist.sql
 
 insert into test_results (name, ok, detail) values
   ('home guard admin can save and read a manual check',
@@ -81,7 +81,7 @@ insert into test_results (name, ok, detail) values
     and to_regprocedure('public.is_home_guard_admin()') is null,
     '');
 
-\ir ../proposed/NOT_APPLIED_20261130010000_dealer_onboarding_checklist.sql
+\ir ../migrations/20261130173253_dealer_onboarding_checklist.sql
 
 insert into test_results (name, ok, detail) values
   ('the checklist can be created again after rollback',

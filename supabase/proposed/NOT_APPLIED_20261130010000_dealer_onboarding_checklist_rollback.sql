@@ -1,4 +1,5 @@
 -- NOT APPLIED. Undoes the shared Home Guard setup checklist.
+-- That checklist is already live on HGI Portal Dev as migration 20261130173253.
 -- Run this in the Supabase SQL editor only if that checklist should be removed.
 -- It deletes the checklist table and the checks stored there.
 -- It does not change dealer records, leads, webhooks, CRM, Zapier, Opta, or email settings.
