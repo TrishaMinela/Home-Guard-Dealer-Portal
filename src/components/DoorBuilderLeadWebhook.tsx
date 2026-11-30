@@ -331,7 +331,7 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
               <p className="door-builder-webhook__hint">{testResult?.payload ? 'This is the exact sample that was sent.' : 'The time is filled in when you send the test. It is not saved as a Portal lead.'}</p>
             </section>
           </div>
-          <p className="door-builder-webhook__warning" id={warningId}>Testing a webhook may trigger an actual Zap, including emails and Google Sheets rows. A successful HTTP response confirms receipt by Zapier, not the completion of subsequent workflow steps.</p>
+          <p className="door-builder-webhook__warning" id={warningId}>Zapier may still create test records in later steps such as Google Sheets or Personify. Those records may need to be deleted by hand. Zapier accepting the test does not confirm that later steps succeeded.</p>
           {testResult && (
             <div className={`door-builder-webhook__result${testResult.accepted ? '' : ' door-builder-webhook__result--error'}`} role={testResult.accepted ? 'status' : 'alert'}>
               <p>{testResult.accepted ? ZAPIER_TEST_ACCEPTED_NOTE : testResult.message}</p>
@@ -364,7 +364,7 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
       <ConfirmationModal
         open={confirmTest}
         title="Send sample lead?"
-        message="Zapier may run the full Zap, including emails and Google Sheets. This sample is not saved as a Portal lead and is not sent to the Home Guard master webhook."
+        message="This sample goes only to this dealer's saved Zapier address. It is not saved as a Portal lead. Zapier may still create test records in Google Sheets or Personify, and those may need to be deleted by hand."
         target={`${sampleName} · ${sampleEmail}`}
         confirmLabel="Send Sample Lead"
         confirmingLabel="Sending…"

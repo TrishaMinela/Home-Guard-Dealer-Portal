@@ -104,6 +104,13 @@ function requiredText(value: unknown, label: string, max: number) {
   return trimmed
 }
 
+// Door Builder production (visualizer, www.hgidoorbuilder.com),
+// api/submit-door-builder.ts leadAttribution, lines 109-120:
+// no dealer -> HGI; americas-best-windows-and-doors -> AB; wdm -> WDM;
+// every other slug, including uhr, -> `${slug}-door-builder-lead`.
+// UHR has its own real-delivery address in that file (line 150) and still uses
+// the slug pattern for lead_source. The public HGI site is not a Portal dealer,
+// so Test Connection never sends lead_source HGI.
 export function doorBuilderLeadSource(slug: string): string {
   if (slug === 'americas-best-windows-and-doors') return 'AB'
   if (slug === 'wdm') return 'WDM'

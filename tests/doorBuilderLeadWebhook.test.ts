@@ -217,10 +217,21 @@ test('connection test posts a labeled payload and does not follow redirects', as
   assert.match(String((redirected.body.test as { message: string }).message), /not followed/)
 })
 
-test('lead source tags stay on the existing dealer map', () => {
+test('a dealer with no saved webhook is not sent to the Home Guard master webhook', async () => {
+  const { fetches, run } = command()
+  const tested = await run({ method: 'POST', action: 'test', confirm: true })
+  assert.equal(tested.status, 404)
+  assert.equal(fetches.length, 0)
+  const policy = readFileSync('api/_lib/doorBuilderWebhookPolicy.ts', 'utf8')
+  assert.doesNotMatch(policy, /ZAPIER_DOOR_BUILDER_WEBHOOK_URL|ZAPIER_AB_|ZAPIER_WDM_|ZAPIER_UHR_|PERSONIFY_|opta|crm-delivery|\/rest\/v1\/leads/)
+})
+
+test('lead source tags stay on the production Door Builder map', () => {
   assert.equal(doorBuilderLeadSource('americas-best-windows-and-doors'), 'AB')
   assert.equal(doorBuilderLeadSource('wdm'), 'WDM')
+  assert.equal(doorBuilderLeadSource('uhr'), 'uhr-door-builder-lead')
   assert.equal(doorBuilderLeadSource('diligent'), 'diligent-door-builder-lead')
+  assert.equal(doorBuilderLeadSource('harbor-pine'), 'harbor-pine-door-builder-lead')
   const payload = doorBuilderWebhookTestPayload({ slug: 'diligent', companyName: 'Diligent' }, '2026-11-20T00:00:00.000Z')
   assert.equal(payload.test, true)
   assert.equal(payload.email, 'sample.lead@example.com')
@@ -246,6 +257,9 @@ test('management stays on the access-manager API and out of public dealer respon
   assert.match(component, /Test Connection/)
   assert.match(component, /Remove Webhook/)
   assert.match(component, /Google Sheets/)
+  assert.match(component, /Personify/)
+  assert.match(component, /deleted by hand/)
+  assert.match(component, /does not confirm that later steps succeeded/)
   assert.match(component, /Configured/)
   assert.match(component, /Not Configured/)
   assert.doesNotMatch(component, /CRM_CREDENTIAL_ENCRYPTION_KEY|webhook_ciphertext|credentials_auth_tag/)
