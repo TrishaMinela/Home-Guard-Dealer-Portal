@@ -74,20 +74,37 @@ test('manual checklist rows are not links and each dealer tab has one overview b
   const tabs = [
     ['Company', 'company-back-desktop.png'],
     ['Branding', 'branding-back-desktop.png'],
-    ['Leads & Webhook', ''],
-    ['Marketing', 'marketing-back-desktop.png'],
+    ['Leads & Webhook', 'leads-back-desktop.png'],
+    ['Marketing', ''],
     ['CRM', ''],
     ['Visualizer', ''],
     ['Access', ''],
   ] as const
   for (const [label, shot] of tabs) {
     await page.locator('.dealer-detail-nav').getByRole('link', { name: label, exact: true }).click()
-    await backLink(page).waitFor()
-    assert.equal(await backLink(page).count(), 1, label)
-    const href = await backLink(page).getAttribute('href')
+    const link = backLink(page)
+    await link.waitFor()
+    assert.equal(await link.count(), 1, label)
+    const href = await link.getAttribute('href')
     assert.equal(href, `/admin/dealers/${dealerId}#setup-checklist`, label)
-    if (shot) {
-      await backLink(page).scrollIntoViewIfNeeded()
+    const shape = await link.evaluate((element) => {
+      const bar = element.closest('.dd-section-bar')?.getBoundingClientRect().width ?? 0
+      return {
+        tag: element.tagName,
+        nested: element.querySelectorAll('a, button').length,
+        width: element.getBoundingClientRect().width,
+        bar,
+        text: element.textContent ?? '',
+      }
+    })
+    assert.equal(shape.tag, 'A', label)
+    assert.equal(shape.nested, 0, label)
+    assert.match(shape.text, /Back to Overview/)
+    assert.match(shape.text, /Return to the dealer setup checklist\./)
+    assert.ok(shape.width > shape.bar * 0.9, label)
+    if (shot === 'leads-back-desktop.png') {
+      await page.screenshot({ path: `${artifacts}/${shot}`, clip: { x: 0, y: 0, width: 1280, height: 460 } })
+    } else if (shot) {
       await page.screenshot({ path: `${artifacts}/${shot}` })
     }
   }
@@ -98,6 +115,11 @@ test('manual checklist rows are not links and each dealer tab has one overview b
   assert.equal(await backLink(page).count(), 1)
   await backLink(page).scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${artifacts}/company-back-mobile.png` })
+  await page.locator('.dealer-detail-nav').getByRole('link', { name: 'Marketing', exact: true }).click()
+  await backLink(page).waitFor()
+  assert.equal(await backLink(page).count(), 1)
+  await backLink(page).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${artifacts}/marketing-back-mobile.png` })
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await backLink(page).click()

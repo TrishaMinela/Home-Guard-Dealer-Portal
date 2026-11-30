@@ -64,8 +64,11 @@ test('every checklist item maps to one destination or an explicit non-link', () 
   assert.match(detail, /sectionPath !== '' \? <BackToOverview dealerId=\{dealer\.id\} \/>/)
   assert.match(back, /#setup-checklist/)
   assert.match(back, /dealerSectionHref\(dealerId, ''\)/)
-  assert.match(back, /button button--outline/)
-  assert.match(back, /← Back to Overview/)
+  assert.match(back, /className="back-to-overview"/)
+  assert.match(back, /<strong>Back to Overview<\/strong>/)
+  assert.match(back, /Return to the dealer setup checklist\./)
+  assert.doesNotMatch(back, /button--|←/)
+  assert.match(detail, /className="dd-section-bar"/)
 })
 
 test('opening a destination does not change checklist completion', () => {

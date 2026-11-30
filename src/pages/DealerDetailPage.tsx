@@ -331,11 +331,14 @@ export function DealerDetailPage({
         </div>
       )}
 
-      <DealerDetailSectionNav
-        dealerId={dealer.id}
-        canManageDealerCredentials={canManageDealerCredentials}
-        canManageDealerUsers={canManageDealerUsers}
-      />
+      <div className="dd-section-bar">
+        <DealerDetailSectionNav
+          dealerId={dealer.id}
+          canManageDealerCredentials={canManageDealerCredentials}
+          canManageDealerUsers={canManageDealerUsers}
+        />
+        {sectionPath !== '' ? <BackToOverview dealerId={dealer.id} /> : null}
+      </div>
 
       <DisableDealerDialog
         open={isConfirmingDisable}
@@ -347,7 +350,6 @@ export function DealerDetailPage({
       />
 
       <div className="dealer-detail-page__sections">
-        {sectionPath !== '' ? <BackToOverview dealerId={dealer.id} /> : null}
         {sectionPath === '' && (
           <>
             <section className="content-card dd-section" aria-labelledby="dealer-summary-heading">

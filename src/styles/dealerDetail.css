@@ -124,8 +124,10 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden;
 }
 .dealer-detail-page:has(.dd-studio) .dd-heading,
+.dealer-detail-page:has(.dd-studio) .dd-section-bar,
 .dealer-detail-page:has(.dd-studio) .dealer-detail-nav,
 .dealer-detail-page:has(.dd-studio) > .portal-alert { flex: 0 0 auto; }
+.dealer-detail-page:has(.dd-studio) .dd-section-bar,
 .dealer-detail-page:has(.dd-studio) .dealer-detail-nav { position: static; }
 .dealer-detail-page:has(.dd-studio) .dealer-detail-page__sections { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .dealer-detail-page:has(.dd-studio) .dd-studio { display: flex; flex-direction: column; min-height: 0; height: auto; overflow: hidden; }
@@ -167,11 +169,34 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
 }
 .dd-actions__menu a:hover { background: #F3F4F6; }
 
+.dd-section-bar {
+  position: sticky; top: 0; z-index: 13; display: grid; gap: 10px;
+  margin: 0 0 16px; background: #F5F7F8;
+}
+.dealer-detail-page .dd-section-bar .dealer-detail-nav { position: static; margin: 0; }
 .dealer-detail-page .dealer-detail-nav {
   gap: 4px; width: 100%; max-width: 100%; min-width: 0; margin: 0 0 16px; padding: 6px;
   border: 1px solid var(--dd-line); border-radius: 12px; background: #fff;
   box-shadow: none; backdrop-filter: none;
 }
+.back-to-overview {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; box-sizing: border-box;
+  padding: 10px 18px; border: 1px solid rgba(15, 110, 110, 0.22); border-radius: 12px;
+  background: var(--dd-teal-soft); color: var(--dd-teal); text-decoration: none;
+}
+.back-to-overview:hover { background: #d5ecec; }
+.back-to-overview:focus-visible { outline: 3px solid rgba(248, 211, 14, 0.9); outline-offset: 3px; }
+.back-to-overview__icon {
+  width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center;
+  border-radius: 999px; background: rgba(15, 110, 110, 0.12); color: var(--dd-teal);
+}
+.back-to-overview__icon svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.back-to-overview__copy { display: grid; gap: 2px; min-width: 0; }
+.back-to-overview strong { color: #0c3f42; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.back-to-overview small { color: #3d6a6a; font-size: 12px; font-weight: 500; line-height: 1.35; }
 .dealer-detail-page .dealer-detail-nav.is-stuck { border-color: var(--dd-line); box-shadow: 0 8px 18px rgba(17, 24, 39, 0.06); }
 .dealer-detail-page .dealer-detail-nav a {
   gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px;
@@ -263,8 +288,6 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
 .dealer-detail-page .dealer-setup__link:hover { background: #F8FAFB; }
 .dealer-detail-page .dealer-setup__static { cursor: default; }
 .dealer-detail-page .dealer-setup__static:hover { background: transparent; }
-.back-to-overview { margin: 0 0 12px; }
-.back-to-overview .button { width: fit-content; max-width: 100%; }
 .dealer-setup__copy { display: grid; gap: 2px; min-width: 0; }
 .dealer-setup__copy strong { color: var(--dd-ink); font-size: 14px; font-weight: 600; }
 .dealer-detail-page .dealer-setup__copy p { margin: 0; color: var(--dd-muted); font-size: 12px; line-height: 1.4; }
@@ -426,6 +449,9 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
   .dealer-detail-page .dd-split--three,
   .dealer-detail-page .crm-provider-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 760px) {
+  .dd-section-bar { top: 66px; }
+}
 @media (max-width: 820px) {
   .dealer-detail-page { padding: 16px 16px 32px; }
   .dealer-detail-page h1 { font-size: 24px; }
@@ -444,7 +470,7 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
   .dealer-setup__progress { width: 100%; align-items: stretch; }
   .dealer-detail-page .dealer-detail-nav { width: 100%; max-width: 100%; margin-left: 0; margin-right: 0; }
   .dealer-detail-page .dealer-setup__list { grid-auto-flow: row; grid-template-columns: 1fr; grid-template-rows: none !important; }
-  .back-to-overview .button { min-height: 44px; }
+  .back-to-overview { align-items: flex-start; min-height: 60px; height: auto; }
   .dd-split,
   .dd-split--three,
   .dealer-detail-page .dealer-admin-marketing__content,
