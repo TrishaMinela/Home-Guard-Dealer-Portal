@@ -53,7 +53,7 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
   }
 
   return (
-    <section className="content-card dealer-setup" id="setup" aria-labelledby="dealer-setup-title">
+    <section className="content-card dealer-setup dealer-setup-anchor" id="setup-checklist" tabIndex={-1} aria-labelledby="dealer-setup-title">
       <header className="dealer-section-header dealer-setup__header">
         <DealerCardIcon name="clipboard" />
         <div className="dealer-section-header__copy">
@@ -92,7 +92,7 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
             </>
           )
           return (
-            <li key={item.id}>
+            <li key={item.id} data-setup-id={item.id}>
               {destination ? (
                 <Link
                   className="dealer-setup__link"

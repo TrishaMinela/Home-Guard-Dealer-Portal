@@ -53,6 +53,19 @@ test('every checklist item maps to one destination or an explicit non-link', () 
   for (const id of ['workflows', 'lead-routing']) {
     assert.equal(dealerSetupDestination(id), null, id)
   }
+  const checklist = readFileSync('src/components/DealerSetupChecklist.tsx', 'utf8')
+  const staticRow = checklist.slice(checklist.indexOf('<div className="dealer-setup__static">'))
+  assert.match(staticRow, /^<div className="dealer-setup__static">\{body\}<\/div>/)
+  assert.doesNotMatch(staticRow, /onClick|role=|to=/)
+  assert.match(checklist, /id="setup-checklist"/)
+  const back = readFileSync('src/components/BackToOverview.tsx', 'utf8')
+  const detail = readFileSync('src/pages/DealerDetailPage.tsx', 'utf8')
+  assert.equal(detail.split('<BackToOverview').length - 1, 1)
+  assert.match(detail, /sectionPath !== '' \? <BackToOverview dealerId=\{dealer\.id\} \/>/)
+  assert.match(back, /#setup-checklist/)
+  assert.match(back, /dealerSectionHref\(dealerId, ''\)/)
+  assert.match(back, /button button--outline/)
+  assert.match(back, /← Back to Overview/)
 })
 
 test('opening a destination does not change checklist completion', () => {

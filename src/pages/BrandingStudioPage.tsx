@@ -86,7 +86,7 @@ type Props = {
   mode: Mode
   dealer: AdminDealer
   canEditAppearance: boolean
-  backTo: string
+  backTo?: string
   onDealerUpdated: (dealer: AdminDealer) => void
 }
 
@@ -107,7 +107,6 @@ export function AdminBrandingStudioRoute({
       mode="admin"
       dealer={dealer}
       canEditAppearance
-      backTo={`/admin/dealers/${dealer.id}`}
       onDealerUpdated={(next) => onDealerUpdated(next, 'Branding saved.')}
     />
   )
@@ -937,7 +936,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   return (
     <div className={`branding-studio${editing ? ' is-editing' : ''}`}>
       <header className="branding-studio__toolbar">
-        <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link>
+        {backTo ? <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link> : null}
         <div className="branding-studio__identity">
           <h1>Branding Studio</h1>
           <p>Manage logos, placement, and the homepage colors.</p>

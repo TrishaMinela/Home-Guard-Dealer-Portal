@@ -13,7 +13,8 @@ import { DoorBuilderLeadWebhook } from '../components/DoorBuilderLeadWebhook'
 import { DealerSetupChecklist } from '../components/DealerSetupChecklist'
 import { DisableDealerDialog } from '../components/DisableDealerDialog'
 import { DealerOutlineIcon } from '../components/DealerOutlineIcon'
-import { dealerSectionFromLegacyHash, dealerSectionFromPathname, dealerSectionHref, dealerDetailSections } from '../components/dealerDetailSections'
+import { dealerSectionFromLegacyHash, dealerSectionFromPathname, dealerSectionHref, dealerDetailSections, scrollToDealerDetailTarget } from '../components/dealerDetailSections'
+import { BackToOverview } from '../components/BackToOverview'
 import { EditDealerPage } from './EditDealerPage'
 import { AdminBrandingStudioRoute } from './BrandingStudioPage'
 import type { DealerAccount } from '../types/account'
@@ -111,8 +112,16 @@ export function DealerDetailPage({
 
   useEffect(() => {
     if (!dealer || sectionPath == null) return
+    const checklist = sectionPath === '' && location.hash === '#setup-checklist'
+      ? document.getElementById('setup-checklist')
+      : null
+    if (checklist) {
+      scrollToDealerDetailTarget(checklist)
+      checklist.focus({ preventScroll: true })
+      return
+    }
     document.querySelector<HTMLElement>('.portal-main')?.scrollTo({ top: 0 })
-  }, [dealer, sectionPath])
+  }, [dealer, sectionPath, location.hash])
 
   useEffect(() => {
     if (!dealer) return
@@ -338,6 +347,7 @@ export function DealerDetailPage({
       />
 
       <div className="dealer-detail-page__sections">
+        {sectionPath !== '' ? <BackToOverview dealerId={dealer.id} /> : null}
         {sectionPath === '' && (
           <>
             <section className="content-card dd-section" aria-labelledby="dealer-summary-heading">
