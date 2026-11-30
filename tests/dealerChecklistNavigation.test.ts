@@ -55,6 +55,8 @@ function backLink(page: Page) {
 
 test('manual checklist rows are not links and each dealer tab has one overview back button', async () => {
   const page = await browser!.newPage()
+  await page.route('**/rest/v1/dealer_onboarding_checklist**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.route('**/rest/v1/rpc/set_dealer_onboarding_check**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await openOverview(page)
 
   for (const id of ['workflows', 'lead-routing']) {
@@ -136,54 +138,64 @@ function checklistBox(page: Page, title: string) {
   return page.getByRole('button', { name: `${title} checklist item` })
 }
 
-test('manual checklist boxes toggle, stay put on a refresh, and do not navigate', async () => {
+test('manual checklist boxes save for every admin, roll back a failed save, and survive reload', async () => {
   const page = await browser!.newPage()
+  const saved = new Map<string, { completed: boolean; version: number }>()
+  let failSave = false
+  await page.route('**/rest/v1/dealer_onboarding_checklist**', async (route) => {
+    const rows = [...saved.entries()].map(([item_key, row]) => ({ item_key, completed: row.completed, version: row.version }))
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) })
+  })
+  await page.route('**/rest/v1/rpc/set_dealer_onboarding_check**', async (route) => {
+    if (failSave) {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: '57014', message: 'timeout' }) })
+      return
+    }
+    const body = JSON.parse(route.request().postData() || '{}') as { p_item_key: string; p_completed: boolean; p_expected_version: number }
+    const current = saved.get(body.p_item_key)
+    if (current && current.version !== body.p_expected_version) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ item_key: body.p_item_key, completed: current.completed, version: current.version, conflict: true }]) })
+      return
+    }
+    const next = { completed: body.p_completed, version: (current?.version ?? 0) + 1 }
+    saved.set(body.p_item_key, next)
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ item_key: body.p_item_key, completed: next.completed, version: next.version, conflict: false }]) })
+  })
   await openOverview(page)
-  await page.evaluate(() => localStorage.clear())
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.getByRole('heading', { name: 'Setup Checklist' }).waitFor()
+  await page.getByText('Loading shared checks…').waitFor({ state: 'hidden' })
   const workflows = checklistBox(page, 'Zapier, Google Sheets, and Personify')
   const routing = checklistBox(page, 'Lead routing verification')
-  const company = checklistBox(page, 'Company details')
+  assert.equal(await page.locator('[data-setup-id="company-details"] button').count(), 0)
+  assert.equal(await page.locator('[data-setup-id="company-details"] .dd-check--ready').count(), 1)
   assert.equal(await workflows.getAttribute('aria-pressed'), 'false')
-  assert.equal(await routing.getAttribute('aria-pressed'), 'false')
-  assert.equal(await company.getAttribute('aria-pressed'), 'true')
 
   await workflows.click()
   await routing.click()
+  await page.getByRole('button', { name: 'Zapier, Google Sheets, and Personify checklist item' }).waitFor()
   assert.equal(await workflows.getAttribute('aria-pressed'), 'true')
   assert.equal(await routing.getAttribute('aria-pressed'), 'true')
-  await page.getByRole('heading', { name: 'Setup Checklist' }).waitFor()
-  await page.locator('#setup-checklist').screenshot({ path: `${artifacts}/manual-items-checked.png` })
-
-  await workflows.click()
-  await routing.click()
-  assert.equal(await workflows.getAttribute('aria-pressed'), 'false')
-  assert.equal(await routing.getAttribute('aria-pressed'), 'false')
-  await page.locator('#setup-checklist').screenshot({ path: `${artifacts}/manual-items-unchecked.png` })
-
-  await workflows.click()
-  await routing.click()
   await page.locator('[data-setup-id="workflows"] p').click()
+  assert.equal(await page.getByRole('heading', { name: 'Setup Checklist' }).count(), 1)
   assert.equal(await workflows.getAttribute('aria-pressed'), 'true')
-  assert.equal(await page.getByRole('heading', { name: 'Setup Checklist' }).count(), 1)
+  await page.locator('#setup-checklist').screenshot({ path: `${artifacts}/shared-checks-checked.png` })
 
-  await company.click()
-  assert.equal(await company.getAttribute('aria-pressed'), 'false')
-  assert.equal(await page.getByRole('heading', { name: 'Setup Checklist' }).count(), 1)
+  failSave = true
+  await workflows.click()
+  await page.getByRole('alert').getByText('That check could not be saved. It has been put back.').waitFor()
+  assert.equal(await workflows.getAttribute('aria-pressed'), 'true')
+  await page.locator('#setup-checklist').screenshot({ path: `${artifacts}/shared-checks-save-failed.png` })
+  failSave = false
+
   await page.locator('[data-setup-id="marketing"] .dealer-setup__link').click()
   await page.getByRole('heading', { name: 'Marketing Tools' }).waitFor()
   await page.locator('.dealer-detail-nav').getByRole('link', { name: 'Overview', exact: true }).click()
   await page.getByRole('heading', { name: 'Setup Checklist' }).waitFor()
-  assert.equal(await workflows.getAttribute('aria-pressed'), 'true')
   assert.equal(await checklistBox(page, 'Marketing Tools and Banner Library').getAttribute('aria-pressed'), 'false')
-  assert.equal(await company.getAttribute('aria-pressed'), 'false')
 
   await page.reload({ waitUntil: 'networkidle' })
-  await page.getByRole('heading', { name: 'Setup Checklist' }).waitFor()
+  await page.getByText('Loading shared checks…').waitFor({ state: 'hidden' })
   assert.equal(await checklistBox(page, 'Zapier, Google Sheets, and Personify').getAttribute('aria-pressed'), 'true')
   assert.equal(await checklistBox(page, 'Lead routing verification').getAttribute('aria-pressed'), 'true')
-  assert.equal(await checklistBox(page, 'Company details').getAttribute('aria-pressed'), 'false')
-  await page.locator('#setup-checklist').screenshot({ path: `${artifacts}/manual-items-after-reload.png` })
+  await page.locator('#setup-checklist').screenshot({ path: `${artifacts}/shared-checks-after-reload.png` })
   await page.close()
 })
