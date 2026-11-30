@@ -179,6 +179,20 @@ export function appearanceEquals(left: DoorBuilderAppearance | null | undefined,
   return JSON.stringify(orderedAppearance(left)) === JSON.stringify(orderedAppearance(right))
 }
 
+/** Keep every stored color the editor did not touch. An empty value clears that one key. */
+export function mergeAppearanceSave(
+  stored: DoorBuilderAppearance | null | undefined,
+  draft: DoorBuilderAppearance | null | undefined,
+): DoorBuilderAppearance | null {
+  const next: DoorBuilderAppearance = { ...(stored ?? {}) }
+  for (const [key, value] of Object.entries(draft ?? {})) {
+    const token = key as keyof DoorBuilderAppearance
+    if (!value) delete next[token]
+    else next[token] = value
+  }
+  return orderedAppearance(next)
+}
+
 export function appearanceUpdate(value: DoorBuilderAppearance | null) {
   return { door_builder_appearance: value }
 }

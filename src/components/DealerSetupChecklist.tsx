@@ -1,6 +1,15 @@
-import type { MouseEvent } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { dealerSetupChecklist, dealerSetupDestination, type DealerSetupSource, type SetupDestination, type SetupStatus } from '../features/dealer-setup/checklist'
+import {
+  checklistBoxChecked,
+  createSupabaseChecklistClient,
+  isManualChecklistItem,
+  restoreCheck,
+  type ChecklistQuery,
+  type SharedCheck,
+} from '../features/dealer-setup/onboardingChecklist'
+import { supabase } from '../lib/supabase'
 import { scrollToDealerDetailTarget } from './dealerDetailSections'
 import { DealerCardIcon, DealerOutlineIcon } from './DealerOutlineIcon'
 
@@ -42,7 +51,88 @@ function destinationHref(destination: SetupDestination, dealerId?: string) {
 
 export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetupSource; dealerId?: string }) {
   const items = dealerSetupChecklist(dealer)
-  const completeCount = items.filter((item) => item.status === 'ready').length
+  const client = useMemo(() => createSupabaseChecklistClient(supabase as unknown as ChecklistQuery), [])
+  const [checks, setChecks] = useState<Record<string, SharedCheck>>({})
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'unavailable' | 'load-failed'>('loading')
+  const [savingKey, setSavingKey] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+  const [messageTone, setMessageTone] = useState<'error' | 'status'>('status')
+
+  useEffect(() => {
+    const id = dealerId
+    if (!id) {
+      setPhase('ready')
+      setChecks({})
+      return
+    }
+    let current = true
+    setPhase('loading')
+    setMessage('')
+    void client.load(id).then((result) => {
+      if (!current) return
+      if (result.kind === 'ready') {
+        setChecks(result.checks)
+        setPhase('ready')
+        return
+      }
+      setChecks({})
+      setPhase(result.kind === 'unavailable' ? 'unavailable' : 'load-failed')
+      setMessageTone(result.kind === 'unavailable' ? 'status' : 'error')
+      setMessage(result.kind === 'unavailable'
+        ? 'Shared checklist is not turned on yet. Checks from the dealer record still show. Manual checks cannot be saved until Home Guard enables them.'
+        : result.message)
+    })
+    return () => { current = false }
+  }, [client, dealerId])
+
+  useEffect(() => {
+    if (!dealerId || phase !== 'ready') return
+    const id: string = dealerId
+    function refresh() {
+      if (savingKey) return
+      void client.load(id).then((result) => {
+        if (result.kind === 'ready') setChecks(result.checks)
+      })
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [client, dealerId, phase, savingKey])
+
+  async function toggleManual(itemId: string, completed: boolean) {
+    if (!dealerId || phase !== 'ready' || savingKey) return
+    const previous = checks[itemId]
+    setChecks((current) => ({ ...current, [itemId]: { completed: !completed, version: previous?.version ?? 0 } }))
+    setSavingKey(itemId)
+    setMessage('')
+    const result = await client.save({
+      dealerId,
+      itemKey: itemId,
+      completed: !completed,
+      expectedVersion: previous?.version ?? 0,
+    })
+    setSavingKey(null)
+    if (result.kind === 'saved') {
+      setChecks((current) => ({ ...current, [itemId]: result.check }))
+      return
+    }
+    if (result.kind === 'conflict') {
+      setChecks((current) => ({ ...current, [itemId]: result.check }))
+      setMessageTone('status')
+      setMessage('Another Home Guard admin just saved this check. The latest choice is shown.')
+      return
+    }
+    setChecks((current) => restoreCheck(current, itemId, previous))
+    if (result.kind === 'unavailable') {
+      setPhase('unavailable')
+      setMessageTone('status')
+      setMessage('Shared checklist is not turned on yet. Checks from the dealer record still show. Manual checks cannot be saved until Home Guard enables them.')
+      return
+    }
+    setMessageTone('error')
+    setMessage(result.message)
+  }
+
+  const completeCount = items.filter((item) => checklistBoxChecked(item.status, checks[item.id], isManualChecklistItem(item.id))).length
   const rows = Math.ceil(items.length / 2)
   const progress = items.length === 0 ? 0 : Math.round((completeCount / items.length) * 100)
 
@@ -53,13 +143,15 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
   }
 
   return (
-    <section className="content-card dealer-setup" id="setup" aria-labelledby="dealer-setup-title">
+    <section className="content-card dealer-setup dealer-setup-anchor" id="setup-checklist" tabIndex={-1} aria-labelledby="dealer-setup-title">
       <header className="dealer-section-header dealer-setup__header">
         <DealerCardIcon name="clipboard" />
         <div className="dealer-section-header__copy">
           <h2 id="dealer-setup-title">Setup Checklist</h2>
           <p>Complete the key configuration steps to finish setting up this dealer.</p>
           <p className="dealer-setup__note">Items marked “Found on the dealer” come from information already saved. Items marked “Confirm manually” are not completed by this page. Opening a row does not mark it complete.</p>
+          {phase === 'loading' ? <p className="dealer-setup__note" role="status">Loading shared checks…</p> : null}
+          {message ? <p className="dealer-setup__note" role={messageTone === 'error' ? 'alert' : 'status'}>{message}</p> : null}
         </div>
         <div className="dealer-setup__progress">
           <span id="dealer-setup-progress-label">{completeCount} of {items.length} complete</span>
@@ -78,33 +170,49 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
       <ol className="dealer-setup__list" style={{ gridTemplateRows: `repeat(${rows}, auto)` }}>
         {items.map((item) => {
           const destination = dealerSetupDestination(item.id)
-          const done = item.status === 'ready'
-          const body = (
-            <>
-              <span className={`dd-check${done ? ' dd-check--ready' : ''}`} aria-hidden="true">
-                {done ? <DealerOutlineIcon name="check" /> : null}
-              </span>
-              <span className="dealer-setup__copy">
-                <strong>{item.title}</strong>
-                <span className="sr-only">{labels[item.status]}. </span>
-                <p>{item.detail}{destination ? '' : ' There is no portal screen for this step, so it stays a manual confirmation.'}</p>
-              </span>
-            </>
+          const manual = isManualChecklistItem(item.id)
+          const done = checklistBoxChecked(item.status, checks[item.id], manual)
+          const canToggle = manual && phase === 'ready' && savingKey !== item.id
+          const copy = (
+            <span className="dealer-setup__copy">
+              <strong>{item.title}</strong>
+              <span className="sr-only">{labels[item.status]}. </span>
+              <p>{item.detail}{destination ? '' : ' There is no portal screen for this step, so it stays a manual confirmation.'}</p>
+            </span>
           )
           return (
-            <li key={item.id}>
-              {destination ? (
-                <Link
-                  className="dealer-setup__link"
-                  to={destinationHref(destination, dealerId)}
-                  aria-label={`Go to ${destination.tabLabel}: ${destination.targetLabel}`}
-                  onClick={(event) => openDestination(event, destination)}
-                >
-                  {body}
-                </Link>
-              ) : (
-                <div className="dealer-setup__static">{body}</div>
-              )}
+            <li key={item.id} data-setup-id={item.id}>
+              <div className="dealer-setup__row">
+                {manual ? (
+                  <button
+                    type="button"
+                    className={`dd-check${done ? ' dd-check--ready' : ''}`}
+                    aria-pressed={done}
+                    aria-busy={savingKey === item.id}
+                    aria-label={`${item.title} checklist item`}
+                    disabled={!canToggle}
+                    onClick={() => void toggleManual(item.id, done)}
+                  >
+                    {done ? <DealerOutlineIcon name="check" /> : null}
+                  </button>
+                ) : (
+                  <span className={`dd-check${done ? ' dd-check--ready' : ''}`} aria-hidden="true">
+                    {done ? <DealerOutlineIcon name="check" /> : null}
+                  </span>
+                )}
+                {destination ? (
+                  <Link
+                    className="dealer-setup__link"
+                    to={destinationHref(destination, dealerId)}
+                    aria-label={`Go to ${destination.tabLabel}: ${destination.targetLabel}`}
+                    onClick={(event) => openDestination(event, destination)}
+                  >
+                    {copy}
+                  </Link>
+                ) : (
+                  <div className="dealer-setup__static">{copy}</div>
+                )}
+              </div>
             </li>
           )
         })}

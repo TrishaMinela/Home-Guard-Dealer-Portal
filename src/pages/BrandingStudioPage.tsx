@@ -11,7 +11,7 @@ import { STUDIO_SECTIONS, isLegacyBrandingTarget, runBrandingSave, studioSection
 import { supabase } from '../lib/supabase'
 import '../styles/brandingStudio.css'
 import type { AdminDealer } from '../types/admin'
-import { DOOR_BUILDER_PRIMARY_FALLBACK, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
+import { DOOR_BUILDER_PRIMARY_FALLBACK, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, mergeAppearanceSave, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
 import { normalizeLogoWebsiteUrl } from '../utils/logoWebsiteUrl'
 import { generateDefaultDealerLightLogo } from '../utils/dealerLightLogo'
 import { generatedLightLogoMessage, logoVariantSavePlan, normalizeLogoDisplay, type DealerLogoDisplay, type DealerLogoVariant } from '../utils/dealerLogoVariants'
@@ -34,20 +34,14 @@ import { readLogoForRemoval } from '../utils/readLogoForRemoval'
 
 function patchAppearance(current: DoorBuilderAppearance | null | undefined, key: 'headerBackground' | 'footerBackground', hex: string | null) {
   const next: DoorBuilderAppearance = { ...(current ?? {}) }
-  if (hex) next[key] = hex
-  else delete next[key]
-  return Object.keys(next).length ? next : null
+  next[key] = hex || ''
+  return next
 }
 
 function patchTextColor(current: DoorBuilderAppearance | null | undefined, hex: string | null) {
   const next: DoorBuilderAppearance = { ...(current ?? {}) }
-  if (hex) {
-    next.bodyText = hex
-    next.headingText = hex
-  } else {
-    delete next.bodyText
-    delete next.headingText
-  }
+  next.bodyText = hex || ''
+  next.headingText = hex || ''
   return Object.keys(next).length ? next : null
 }
 
@@ -92,7 +86,7 @@ type Props = {
   mode: Mode
   dealer: AdminDealer
   canEditAppearance: boolean
-  backTo: string
+  backTo?: string
   onDealerUpdated: (dealer: AdminDealer) => void
 }
 
@@ -113,13 +107,13 @@ export function AdminBrandingStudioRoute({
       mode="admin"
       dealer={dealer}
       canEditAppearance
-      backTo={`/admin/dealers/${dealer.id}`}
       onDealerUpdated={(next) => onDealerUpdated(next, 'Branding saved.')}
     />
   )
 }
 
 export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, onDealerUpdated }: Props) {
+  const canWrite = mode === 'admin' || canEditAppearance
   const [params, setParams] = useSearchParams()
   const requested = studioSectionFromValue(params.get('section')) ?? studioSectionFromValue(window.location.hash) ?? 'logos'
   const section: StudioSectionId = requested === 'typography' ? 'colors' : requested
@@ -278,7 +272,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   }
 
   async function saveAll() {
-    if (!dirty || saving || saveInFlight.current) return
+    if (!canWrite || !dirty || saving || saveInFlight.current) return
     saveInFlight.current = true
     setSaving(true)
     setMessage('')
@@ -403,14 +397,15 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   }
 
   async function saveAppearance(current: AdminDealer, value: DoorBuilderAppearance | null) {
+    const merged = mergeAppearanceSave(current.door_builder_appearance, value)
     if (mode === 'admin') {
-      const { error: updateError } = await supabase.from('dealers').update(appearanceUpdate(value)).eq('id', current.id)
+      const { error: updateError } = await supabase.from('dealers').update(appearanceUpdate(merged)).eq('id', current.id)
       if (updateError) throw updateError
     } else {
-      const { error: saveError } = await supabase.rpc('update_my_dealer_door_builder_appearance', appearanceRpcArgs(current.id, value))
+      const { error: saveError } = await supabase.rpc('update_my_dealer_door_builder_appearance', appearanceRpcArgs(current.id, merged))
       if (saveError) throw saveError
     }
-    return { ...current, door_builder_appearance: value }
+    return { ...current, door_builder_appearance: merged }
   }
 
   async function saveTypography(current: AdminDealer, values: DealerTypographyValues) {
@@ -601,6 +596,53 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     }
     onDealerUpdated({ ...dealer, logo_light_url: null })
     setMessage('Custom light logo removed.')
+  }
+
+  async function deleteLogoFiles(kind: 'primary' | 'secondary') {
+    try {
+      const listed = await supabase.storage.from('dealer-logos').list(dealer.id)
+      const paths = (listed.data ?? [])
+        .map((file) => file.name)
+        .filter((name) => kind === 'secondary' ? name.startsWith('logo-secondary') : name.startsWith('logo') && !name.startsWith('logo-secondary'))
+        .map((name) => `${dealer.id}/${name}`)
+      if (paths.length) await supabase.storage.from('dealer-logos').remove(paths)
+    } catch {
+      // The database fields are already cleared. Storage cleanup can fail until the proposed delete policy is applied.
+    }
+  }
+
+  async function removePrimaryLogo() {
+    setError('')
+    if (mode === 'admin') {
+      const { error: updateError } = await supabase.from('dealers').update({
+        logo_url: null, logo_source_url: null, logo_light_url: null, logo_black_url: null,
+      }).eq('id', dealer.id)
+      if (updateError) { setError('We could not remove the logo. Please try again.'); return }
+    } else {
+      const { error: saveError } = await supabase.rpc('update_my_dealer_logo_assets', {
+        p_dealer_id: dealer.id,
+        p_logo_url: '',
+        p_logo_source_url: '',
+        p_logo_light_url: '',
+        p_logo_black_url: '',
+      })
+      if (saveError) { setError('We could not remove the logo. Please try again.'); return }
+    }
+    await deleteLogoFiles('primary')
+    onDealerUpdated({ ...dealer, logo_url: null, logo_source_url: null, logo_light_url: null, logo_black_url: null })
+    setMessage('Logo removed.')
+  }
+
+  async function removeSecondaryLogo() {
+    setError('')
+    try {
+      await saveSecondary({ logo_secondary_url: null, logo_secondary_source_url: null, logo_secondary_light_url: null, logo_secondary_black_url: null })
+    } catch {
+      setError('We could not remove the second logo. Please try again.')
+      return
+    }
+    await deleteLogoFiles('secondary')
+    setMessage('Second logo removed.')
   }
 
   async function storeUploadedLogo(file: File, kind: 'primary' | 'light' | 'black') {
@@ -797,6 +839,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             {(dealer.logo_light_url || dealer.logo_generated_light_url) && <img className="studio-logo__variant" src={dealer.logo_light_url ?? dealer.logo_generated_light_url ?? ''} alt="" />}
             <button type="button" className="button button--outline" onClick={() => setLogoView('primary-variants')}>Manage Variants</button>
             {dealer.logo_light_url && <button type="button" className="button button--outline" onClick={() => void removeCustomLightLogo()}>Remove Custom Logo</button>}
+            <button type="button" className="button button--outline" onClick={() => void removePrimaryLogo()}>Remove logo</button>
             {dealer.logo_source_url && <button type="button" className="button button--outline" onClick={() => void restoreOriginalLogo()}>Restore Original</button>}
             {removalNotice && <p role="status">{removalNotice}</p>}
           </article>
@@ -832,6 +875,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
                 <li><span className="studio-logo__kind">Black</span><LogoFileStatus {...variantFile(dealer.logo_secondary_black_url, dealer.logo_secondary_generated_black_url, dealer.logo_secondary_generated_black_usable)} /></li>
               </ul>
               <button type="button" className="button button--outline" onClick={() => setLogoView('secondary-variants')}>Manage Variants</button>
+              <button type="button" className="button button--outline" onClick={() => void removeSecondaryLogo()}>Remove second logo</button>
             </article>
           ) : (
             <article className="studio-logo" id="logo-secondary">
@@ -883,8 +927,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
       )}
       {removal && <LogoBackgroundDialog originalUrl={removal.originalUrl} removedUrl={removal.removedUrl} reason={removal.reason} busy={uploading} onAccept={() => void acceptTransparentLogo()} onKeep={() => void keepOriginalLogo()} onCancel={dismissRemoval} />}
       <div className="branding-studio__sheet-actions">
-        <button type="button" className="button button--outline" onClick={discard} disabled={!dirty || saving}>Discard Changes</button>
-        <button type="button" className="button button--primary" onClick={() => void saveAll()} disabled={!dirty || saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
+        <button type="button" className="button button--outline" onClick={discard} disabled={!canWrite || !dirty || saving}>Discard Changes</button>
+        <button type="button" className="button button--primary" onClick={() => void saveAll()} disabled={!canWrite || !dirty || saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
       </div>
     </>
   )
@@ -892,7 +936,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   return (
     <div className={`branding-studio${editing ? ' is-editing' : ''}`}>
       <header className="branding-studio__toolbar">
-        <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link>
+        {backTo ? <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link> : null}
         <div className="branding-studio__identity">
           <h1>Branding Studio</h1>
           <p>Manage logos, placement, and the homepage colors.</p>
@@ -900,8 +944,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         <p className={`branding-studio__status${dirty ? '' : ' is-clean'}`} role="status">{dirty ? 'Unsaved changes' : '✓ All changes saved'}</p>
         {saveAlert ? <p className="branding-studio__save-alert" role="alert">{saveAlert}</p> : null}
         <div className="branding-studio__actions">
-          <button type="button" className="button button--outline" onClick={discard} disabled={!dirty || saving}>Discard Changes</button>
-          <button type="button" className="button button--primary" onClick={() => void saveAll()} disabled={!dirty || saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
+          <button type="button" className="button button--outline" onClick={discard} disabled={!canWrite || !dirty || saving}>Discard Changes</button>
+          <button type="button" className="button button--primary" onClick={() => void saveAll()} disabled={!canWrite || !dirty || saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
           <button type="button" className="branding-studio__edit" onClick={() => setEditing(true)}>Edit Settings</button>
           <a className="branding-studio__live" href={getDealerVisualizerUrl(dealer.slug)} target="_blank" rel="noreferrer">Open Live Website</a>
         </div>
@@ -942,7 +986,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             {message && <p className="branding-studio__message" role="status">{message}</p>}
             {error && <p className="branding-studio__message is-error" role="alert">{error}</p>}
           </div>
-          <div className="branding-studio__editor-body">{editor}</div>
+          <div className="branding-studio__editor-body">
+            {!canWrite && <p className="studio-lock-hint">Only Dealer Admins can change this. You can still review this dealership.</p>}
+            <fieldset className="studio-lock" disabled={!canWrite}>{editor}</fieldset>
+          </div>
         </aside>
       </div>
     </div>
