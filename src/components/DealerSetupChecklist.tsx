@@ -1,6 +1,7 @@
-import type { MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { dealerSetupChecklist, dealerSetupDestination, type DealerSetupSource, type SetupDestination, type SetupStatus } from '../features/dealer-setup/checklist'
+import { checklistItemChecked, nextChecklistOverrides, readChecklistOverrides, writeChecklistOverrides } from '../features/dealer-setup/checklistChecks'
 import { scrollToDealerDetailTarget } from './dealerDetailSections'
 import { DealerCardIcon, DealerOutlineIcon } from './DealerOutlineIcon'
 
@@ -40,9 +41,32 @@ function destinationHref(destination: SetupDestination, dealerId?: string) {
   return path ? `/admin/dealers/${dealerId}/${path}` : `#${destination.anchorId}`
 }
 
+function checklistStorage() {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return null
+  }
+}
+
 export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetupSource; dealerId?: string }) {
   const items = dealerSetupChecklist(dealer)
-  const completeCount = items.filter((item) => item.status === 'ready').length
+  const [storedDealerId, setStoredDealerId] = useState(dealerId)
+  const [overrides, setOverrides] = useState<Record<string, boolean>>(() => {
+    const storage = checklistStorage()
+    return dealerId && storage ? readChecklistOverrides(storage, dealerId) : {}
+  })
+  if (storedDealerId !== dealerId) {
+    const storage = checklistStorage()
+    setStoredDealerId(dealerId)
+    setOverrides(dealerId && storage ? readChecklistOverrides(storage, dealerId) : {})
+  }
+  useEffect(() => {
+    const storage = checklistStorage()
+    if (!dealerId || !storage) return
+    writeChecklistOverrides(storage, dealerId, overrides)
+  }, [dealerId, overrides])
+  const completeCount = items.filter((item) => checklistItemChecked(item.status, overrides, item.id)).length
   const rows = Math.ceil(items.length / 2)
   const progress = items.length === 0 ? 0 : Math.round((completeCount / items.length) * 100)
 
@@ -78,33 +102,39 @@ export function DealerSetupChecklist({ dealer, dealerId }: { dealer: DealerSetup
       <ol className="dealer-setup__list" style={{ gridTemplateRows: `repeat(${rows}, auto)` }}>
         {items.map((item) => {
           const destination = dealerSetupDestination(item.id)
-          const done = item.status === 'ready'
-          const body = (
-            <>
-              <span className={`dd-check${done ? ' dd-check--ready' : ''}`} aria-hidden="true">
-                {done ? <DealerOutlineIcon name="check" /> : null}
-              </span>
-              <span className="dealer-setup__copy">
-                <strong>{item.title}</strong>
-                <span className="sr-only">{labels[item.status]}. </span>
-                <p>{item.detail}{destination ? '' : ' There is no portal screen for this step, so it stays a manual confirmation.'}</p>
-              </span>
-            </>
+          const done = checklistItemChecked(item.status, overrides, item.id)
+          const copy = (
+            <span className="dealer-setup__copy">
+              <strong>{item.title}</strong>
+              <span className="sr-only">{labels[item.status]}. </span>
+              <p>{item.detail}{destination ? '' : ' There is no portal screen for this step, so it stays a manual confirmation.'}</p>
+            </span>
           )
           return (
             <li key={item.id} data-setup-id={item.id}>
-              {destination ? (
-                <Link
-                  className="dealer-setup__link"
-                  to={destinationHref(destination, dealerId)}
-                  aria-label={`Go to ${destination.tabLabel}: ${destination.targetLabel}`}
-                  onClick={(event) => openDestination(event, destination)}
+              <div className="dealer-setup__row">
+                <button
+                  type="button"
+                  className={`dd-check${done ? ' dd-check--ready' : ''}`}
+                  aria-pressed={done}
+                  aria-label={`${item.title} checklist item`}
+                  onClick={() => setOverrides((current) => nextChecklistOverrides(current, item.id, item.status))}
                 >
-                  {body}
-                </Link>
-              ) : (
-                <div className="dealer-setup__static">{body}</div>
-              )}
+                  {done ? <DealerOutlineIcon name="check" /> : null}
+                </button>
+                {destination ? (
+                  <Link
+                    className="dealer-setup__link"
+                    to={destinationHref(destination, dealerId)}
+                    aria-label={`Go to ${destination.tabLabel}: ${destination.targetLabel}`}
+                    onClick={(event) => openDestination(event, destination)}
+                  >
+                    {copy}
+                  </Link>
+                ) : (
+                  <div className="dealer-setup__static">{copy}</div>
+                )}
+              </div>
             </li>
           )
         })}
