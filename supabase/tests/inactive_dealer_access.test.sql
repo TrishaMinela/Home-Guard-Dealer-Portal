@@ -68,6 +68,27 @@ join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public'
   and p.proname in ('update_my_dealer_profile', 'update_my_dealer_door_builder_appearance', 'submit_public_lead');
 
+create table privilege_before as
+select
+  pg_get_userbyid(p.proowner) as owner,
+  p.prosecdef,
+  p.proconfig::text as proconfig,
+  p.proacl::text as proacl,
+  obj_description(p.oid, 'pg_proc') as comment
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname = 'update_my_dealer_profile';
+
+create table relation_grant_before as
+select n.nspname, c.relname, c.relacl::text as relacl
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where c.relkind = 'r'
+  and (
+    (n.nspname = 'public' and c.relname in ('dealers', 'dealer_users', 'home_guard_admins', 'leads'))
+    or (n.nspname = 'storage' and c.relname = 'objects')
+  );
+
 create table row_before as
 select
   (select count(*) from public.dealers) as dealers,
@@ -281,6 +302,58 @@ select 'rollback removes the new functions and trigger',
       where tgname = 'dealers_reject_inactive_member_write' and not tgisinternal
     ),
   'objects remain';
+
+insert into test_results (name, ok, detail)
+select 'rollback restores profile privileges',
+  exists (
+    select 1
+    from privilege_before before
+    join pg_proc p on p.proname = 'update_my_dealer_profile'
+    join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
+    where pg_get_userbyid(p.proowner) = before.owner
+      and p.prosecdef = before.prosecdef
+      and p.proconfig::text is not distinct from before.proconfig
+      and p.proacl::text is not distinct from before.proacl
+      and obj_description(p.oid, 'pg_proc') is not distinct from before.comment
+      and p.proacl::text like '%anon=%'
+      and p.proacl::text like '%authenticated=%'
+      and p.proacl::text like '%service_role=%'
+      and p.proacl::text !~ '(^|[{,])='
+  ),
+  coalesce((
+    select p.proacl::text
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'update_my_dealer_profile'
+  ), 'missing profile privileges');
+
+insert into test_results (name, ok, detail)
+select 'rollback restores table and storage grants',
+  not exists (
+    select nspname, relname, relacl from relation_grant_before
+    except
+    select n.nspname, c.relname, c.relacl::text
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind = 'r'
+      and (
+        (n.nspname = 'public' and c.relname in ('dealers', 'dealer_users', 'home_guard_admins', 'leads'))
+        or (n.nspname = 'storage' and c.relname = 'objects')
+      )
+  )
+  and not exists (
+    select n.nspname, c.relname, c.relacl::text
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind = 'r'
+      and (
+        (n.nspname = 'public' and c.relname in ('dealers', 'dealer_users', 'home_guard_admins', 'leads'))
+        or (n.nspname = 'storage' and c.relname = 'objects')
+      )
+    except
+    select nspname, relname, relacl from relation_grant_before
+  ),
+  'table or storage grants differ';
 
 insert into test_results (name, ok, detail)
 select 'rollback restores paused users because the old rule did',

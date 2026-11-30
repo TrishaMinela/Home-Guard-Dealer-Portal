@@ -69,9 +69,22 @@ begin
 end;
 $$;
 
+-- Restore the live privileges exactly. On HGI Portal Dev the function is
+-- owned by postgres, SECURITY DEFINER, search_path=pg_catalog, with no
+-- comment, and EXECUTE granted to anon, authenticated, and service_role
+-- (not to PUBLIC). The previous rollback revoked anon and left that grant off.
+alter function public.update_my_dealer_profile(
+  uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
+) owner to postgres;
+
 revoke all on function public.update_my_dealer_profile(
   uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
-) from public, anon;
+) from public, anon, authenticated, service_role;
+
 grant execute on function public.update_my_dealer_profile(
   uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
-) to authenticated;
+) to anon, authenticated, service_role;
+
+comment on function public.update_my_dealer_profile(
+  uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
+) is null;

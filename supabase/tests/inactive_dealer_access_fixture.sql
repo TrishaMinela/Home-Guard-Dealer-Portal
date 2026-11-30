@@ -421,12 +421,20 @@ begin
 end;
 $$;
 
+-- Live privileges: owner postgres, no comment, EXECUTE for anon, authenticated,
+-- and service_role. PUBLIC does not have EXECUTE.
+alter function public.update_my_dealer_profile(
+  uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
+) owner to postgres;
 revoke all on function public.update_my_dealer_profile(
   uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
-) from public;
+) from public, anon, authenticated, service_role;
 grant execute on function public.update_my_dealer_profile(
   uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
-) to authenticated;
+) to anon, authenticated, service_role;
+comment on function public.update_my_dealer_profile(
+  uuid, text, text, text, text, text, text, text, text, text, text, text, text, text
+) is null;
 
 create or replace function public.update_my_dealer_door_builder_appearance(
   p_dealer_id uuid,
