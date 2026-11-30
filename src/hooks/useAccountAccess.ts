@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import type { AccountAccess } from '../types/account'
+import type { AccountAccess, DealerAccount } from '../types/account'
+import { appearanceFromStorage } from '../utils/doorBuilderAppearance'
 import { dealerWithSavedLogos } from '../utils/dealerSavedLogos'
+import { isDealerAdminRole } from '../utils/dealerRole'
+import { DEALER_UNAVAILABLE_MESSAGE } from '../utils/dealerUnavailable'
 
 export function useAccountAccess(user: User | null) {
   const [access, setAccess] = useState<AccountAccess | null>(null)
@@ -113,7 +116,21 @@ export function useAccountAccess(user: User | null) {
 
       if (!isCurrent) return
 
-      if (dealerError) {
+      if (dealerError || !dealerRecord) {
+        const status = await supabase.rpc('my_dealer_portal_status')
+        const statusRow = Array.isArray(status.data)
+          ? status.data.find((row: { dealer_id?: string; is_active?: boolean }) => row.dealer_id === membership.dealer_id)
+          : null
+        if (!isCurrent) return
+        if (statusRow && statusRow.is_active === false) {
+          setAccess({
+            userId: authenticatedUser.id,
+            type: 'dealer_unavailable',
+            dealer: null,
+            message: DEALER_UNAVAILABLE_MESSAGE,
+          })
+          return
+        }
         console.error('Unable to load dealer information.', dealerError)
         setAccess({
           userId: authenticatedUser.id,
@@ -124,18 +141,31 @@ export function useAccountAccess(user: User | null) {
         return
       }
 
-      const [lightLogos, blackLogos, secondaryLogos, logoWebsites] = await Promise.all([
+      if (dealerRecord.is_active === false) {
+        setAccess({
+          userId: authenticatedUser.id,
+          type: 'dealer_unavailable',
+          dealer: null,
+          message: DEALER_UNAVAILABLE_MESSAGE,
+        })
+        return
+      }
+
+      const [lightLogos, blackLogos, secondaryLogos, logoWebsites, savedAppearance] = await Promise.all([
         supabase.from('dealers').select('logo_generated_light_usable').eq('id', dealerRecord.id).maybeSingle(),
         supabase.from('dealers').select('logo_black_url, logo_generated_black_url, logo_generated_black_usable').eq('id', dealerRecord.id).maybeSingle(),
         supabase.from('dealers').select('logo_display, logo_secondary_url, logo_secondary_source_url, logo_secondary_light_url, logo_secondary_generated_light_url, logo_secondary_generated_light_usable, logo_secondary_black_url, logo_secondary_generated_black_url, logo_secondary_generated_black_usable, logo_secondary_header_variant, logo_secondary_pages_variant').eq('id', dealerRecord.id).maybeSingle(),
         supabase.from('dealers').select('logo_website_url, logo_secondary_website_url').eq('id', dealerRecord.id).maybeSingle(),
+        supabase.from('dealers').select('door_builder_appearance').eq('id', dealerRecord.id).maybeSingle(),
       ])
       if (!isCurrent) return
+      const dealer = dealerWithSavedLogos(dealerRecord, lightLogos, blackLogos, secondaryLogos, logoWebsites) as DealerAccount
+      if (!savedAppearance.error) dealer.door_builder_appearance = appearanceFromStorage(savedAppearance.data?.door_builder_appearance)
       setAccess({
         userId: authenticatedUser.id,
         type: 'dealer',
-        dealer: dealerWithSavedLogos(dealerRecord, lightLogos, blackLogos, secondaryLogos, logoWebsites),
-        dealerRole: membership.role === 'dealer_admin' ? 'dealer_admin' : 'member',
+        dealer,
+        dealerRole: isDealerAdminRole(membership.role) ? 'dealer_admin' : 'member',
         message: '',
       })
     }
