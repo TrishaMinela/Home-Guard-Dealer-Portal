@@ -1,5 +1,12 @@
--- NOT APPLIED. Do not run this with supabase db push.
--- This file is outside supabase/migrations on purpose so it cannot apply by accident.
+-- =============================================================================
+-- APPLIED to HGI Portal Dev (udbcnpjtwhmjzpjjhoph) on November 30, 2026 at 11:05:48 AM EST.
+-- Live schema_migrations version: 20261130160548
+-- Source commit: 2491716
+-- DO NOT REAPPLY. This version is already in the live migration history.
+-- The rollback file is only for recovery:
+-- supabase/proposed/NOT_APPLIED_20261127000000_block_inactive_dealer_portal_access_rollback.sql
+-- =============================================================================
+--
 -- It does not update, insert, or delete any dealer, user, or lead rows.
 -- Home Guard admins keep their existing policies, including inactive dealerships.
 -- Public lead submission, webhooks, CRM, and Zapier are not changed.
@@ -9,9 +16,6 @@
 -- "infinite recursion detected in policy for relation dealers".
 -- These helpers are SECURITY DEFINER, owned by postgres, with search_path empty and
 -- row_security off, so they read membership and is_active without re-entering that policy.
---
--- After approval, a developer can run this file once in the Supabase SQL editor.
--- To undo it, run NOT_APPLIED_20261127000000_block_inactive_dealer_portal_access_rollback.sql.
 
 create or replace function public.is_active_dealer_member(p_dealer_id uuid)
 returns boolean

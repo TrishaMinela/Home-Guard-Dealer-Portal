@@ -1,6 +1,12 @@
--- NOT APPLIED. Restores company-profile logo handling and removes the dealer logo delete rule.
+-- =============================================================================
+-- RECOVERY ONLY. Do not run this unless the logo permission change must be undone.
+-- The forward file is APPLIED to HGI Portal Dev (udbcnpjtwhmjzpjjhoph)
+-- on November 30, 2026 at 11:06:18 AM EST.
+-- Live schema_migrations version: 20261130160618
+-- This restores company-profile logo handling and removes the dealer logo delete rule.
 -- It does not update, insert, or delete dealer, user, or lead rows.
 -- Home Guard admin logo policies are not changed.
+-- =============================================================================
 
 drop policy if exists "Dealer admins can delete their own dealer logo" on storage.objects;
 

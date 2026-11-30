@@ -1,7 +1,12 @@
--- NOT APPLIED. This restores the dealer, lead, logo, and font rules that existed
--- before NOT_APPLIED_20261127000000_block_inactive_dealer_portal_access.sql.
--- It does not update, insert, or delete dealer, user, or lead rows.
--- Home Guard admin policies are not changed.
+-- =============================================================================
+-- RECOVERY ONLY. Do not run this unless the inactive-dealer block must be undone.
+-- The forward file is APPLIED to HGI Portal Dev (udbcnpjtwhmjzpjjhoph)
+-- on November 30, 2026 at 11:05:48 AM EST.
+-- Live schema_migrations version: 20261130160548
+-- This restores the dealer, lead, logo, and font rules that existed
+-- before the inactive-dealer file. It does not update, insert, or delete
+-- dealer, user, or lead rows. Home Guard admin policies are not changed.
+-- =============================================================================
 
 drop trigger if exists dealers_reject_inactive_member_write on public.dealers;
 

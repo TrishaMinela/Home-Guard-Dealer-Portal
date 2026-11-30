@@ -1,17 +1,19 @@
--- NOT APPLIED. Do not run this with supabase db push.
--- This file is outside supabase/migrations on purpose so it cannot apply by accident.
+-- =============================================================================
+-- APPLIED to HGI Portal Dev (udbcnpjtwhmjzpjjhoph) on November 30, 2026 at 12:32 PM EST.
+-- Live schema_migrations version: 20261130173253
+-- Source commit: 08baac1
+-- DO NOT REAPPLY. This version is already in the live migration history.
+-- The rollback file is only for recovery. Running it deletes the saved checks:
+-- supabase/proposed/NOT_APPLIED_20261130010000_dealer_onboarding_checklist_rollback.sql
+-- =============================================================================
+--
 -- It does not change dealer records, leads, webhooks, CRM, Zapier, Opta, or email settings.
 -- It does not depend on the inactive-dealer file or the logo-permission file.
--- Those are already live. This file only adds a new table for Home Guard's own checklist.
 --
 -- In plain language: Home Guard staff can save the manual setup checks, such as
 -- Zapier and lead routing, so every Home Guard admin sees the same checks for a dealer.
 -- A dealer admin, a dealer member, and the public cannot see or change those checks.
 -- Running this file does not edit any existing row.
---
--- After approval, run this file once in the Supabase SQL editor.
--- To undo it, run NOT_APPLIED_20261130010000_dealer_onboarding_checklist_rollback.sql.
--- Undo deletes only this new checklist. Dealer records stay as they are.
 
 create or replace function public.is_home_guard_admin()
 returns boolean

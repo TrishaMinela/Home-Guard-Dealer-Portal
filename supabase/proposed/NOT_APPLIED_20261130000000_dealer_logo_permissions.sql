@@ -1,11 +1,15 @@
--- NOT APPLIED. Do not run this with supabase db push.
--- This file is outside supabase/migrations on purpose so it cannot apply by accident.
+-- =============================================================================
+-- APPLIED to HGI Portal Dev (udbcnpjtwhmjzpjjhoph) on November 30, 2026 at 11:06:18 AM EST.
+-- Live schema_migrations version: 20261130160618
+-- Source commit: 2491716
+-- DO NOT REAPPLY. This version is already in the live migration history.
+-- The rollback file is only for recovery:
+-- supabase/proposed/NOT_APPLIED_20261130000000_dealer_logo_permissions_rollback.sql
+-- =============================================================================
+--
 -- It does not update, insert, or delete any existing dealer, user, or lead rows.
 -- Home Guard admins keep their existing logo delete policy.
--- Apply after, before, or without the inactive-dealer proposal. The active-admin
--- check below is inlined, so it does not depend on that other file.
---
--- Undo with NOT_APPLIED_20261130000000_dealer_logo_permissions_rollback.sql.
+-- The active-admin check below is inlined, so it does not depend on the inactive-dealer file.
 
 -- A dealer admin may delete files only inside their own logo folder, and only
 -- while that dealership is still active.

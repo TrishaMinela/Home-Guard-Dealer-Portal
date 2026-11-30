@@ -1,5 +1,12 @@
--- NOT APPLIED. Puts back the checklist rights that were live before the tighten file.
--- It does not change checklist rows or dealer records.
+-- =============================================================================
+-- RECOVERY ONLY. Do not run this unless the tighter checklist rights must be undone.
+-- The forward file is APPLIED to HGI Portal Dev (udbcnpjtwhmjzpjjhoph)
+-- on November 30, 2026 at 1:17:59 PM EST.
+-- Live schema_migrations version: 20261130181759
+-- This rollback does not delete checklist rows or dealer records.
+-- =============================================================================
+--
+-- Puts back the checklist rights that were live before the tighten file.
 --
 -- Those rights are: signed-in users can read, add, change, delete, empty,
 -- reference, and add triggers on the checklist table. The save function and

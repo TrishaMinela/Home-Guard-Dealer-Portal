@@ -76,7 +76,7 @@ select 'live-style grants include truncate for signed-in users only',
   ),
   'the mirrored live grants were not what the review described';
 
-\ir ../proposed/NOT_APPLIED_20261130180500_dealer_onboarding_checklist_tighten_grants.sql
+\ir ../migrations/20261130181759_dealer_onboarding_checklist_tighten_grants.sql
 
 insert into test_results (name, ok, detail) values
   ('home guard admin can read, check, uncheck, and see a conflict',
