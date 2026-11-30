@@ -141,6 +141,12 @@ const userPreview: ComponentProps<typeof DealerUserAccess>['previewUsers'] = [
 
 const marketingPreview: ComponentProps<typeof AdminDealerMarketingTools>['previewDealer'] = dealer
 
+function previewStartsOnLeads() {
+  const params = new URLSearchParams(window.location.search)
+  const webhookTest = params.get('webhookTest')
+  return params.get('section') === 'leads' || webhookTest === 'success' || webhookTest === 'failure'
+}
+
 export function DealerDetailPreviewHarness() {
   const requested = new URLSearchParams(window.location.search).get('webhookTest')
   const outcome = requested === 'failure' || requested === 'success' ? requested : null
@@ -161,7 +167,7 @@ export function DealerDetailPreviewHarness() {
     />
   )
   return (
-    <MemoryRouter initialEntries={[`/admin/dealers/${dealer.id}/leads`]}>
+    <MemoryRouter initialEntries={[previewStartsOnLeads() ? `/admin/dealers/${dealer.id}/leads` : `/admin/dealers/${dealer.id}`]}>
       <div className="portal-shell dd-preview-shell">
         <main className="portal-main">
           <Routes>
