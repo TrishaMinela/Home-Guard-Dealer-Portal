@@ -180,6 +180,10 @@
 .branding-studio__advanced { margin-top: 12px; color: #5d6b68; font-size: 12px; }
 .branding-studio__advanced summary { cursor: pointer; font-weight: 700; color: #14201f; }
 .studio-lock { min-width: 0; margin: 0; padding: 0; border: 0; }
+.studio-lock-hint { margin: 0 0 12px; color: #6b7280; font-size: 13px; font-weight: 600; }
+fieldset.studio-lock:disabled :is(input, select, textarea, button) {
+  color: #6b7280; background: #f3f4f6; border-color: #d1d5db; cursor: not-allowed; box-shadow: none;
+}
 @media (max-width: 1023px) {
   .branding-studio { height: 100dvh; max-height: 100dvh; overflow: hidden; }
   .branding-studio__toolbar { padding: 12px 16px; }

@@ -243,6 +243,19 @@ with check (
   )
 );
 
+create policy "Home Guard admins can delete dealer logos"
+on storage.objects
+for delete
+to authenticated
+using (
+  bucket_id = 'dealer-logos'
+  and exists (
+    select 1
+    from public.home_guard_admins
+    where home_guard_admins.user_id = (select auth.uid())
+  )
+);
+
 create policy "Dealer admins can upload their own dealer logo"
 on storage.objects for insert to authenticated
 with check (
@@ -386,7 +399,16 @@ begin
   update public.dealers
   set
     company_name = btrim(p_company_name),
+    primary_contact_name = nullif(btrim(p_primary_contact_name), ''),
+    email = nullif(btrim(p_email), ''),
+    phone = nullif(btrim(p_phone), ''),
+    website = nullif(btrim(p_website), ''),
+    address = nullif(btrim(p_address), ''),
+    city = nullif(btrim(p_city), ''),
+    state = nullif(btrim(p_state), ''),
+    zip = nullif(btrim(p_zip), ''),
     primary_color = nullif(btrim(p_primary_color), ''),
+    secondary_color = nullif(btrim(p_secondary_color), ''),
     logo_url = nullif(btrim(p_logo_url), ''),
     logo_light_url = nullif(btrim(p_logo_light_url), ''),
     updated_at = now()

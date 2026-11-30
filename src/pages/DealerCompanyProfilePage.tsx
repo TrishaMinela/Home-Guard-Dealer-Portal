@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import '../styles/brandingStudio.css'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import type { DealerAccount } from '../types/account'
@@ -202,7 +203,7 @@ export function DealerCompanyProfilePage({
         <a href="#website-address">Website Address</a>
       </nav>
 
-      {!canEditProfile && <div className="portal-alert" role="status">Company details and the Visualizer URL can be changed by a dealer admin. You can still review this dealership.</div>}
+      {!canEditProfile && <div className="portal-alert studio-lock-hint" role="status">Only Dealer Admins can change this. Company details and the Visualizer URL can be changed by a dealer admin. You can still review this dealership.</div>}
       <form onSubmit={handleSave}>
       <fieldset className="studio-lock" disabled={!canEditProfile}>
       <section className="content-card dealer-form" id="company-details">

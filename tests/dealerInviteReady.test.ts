@@ -451,7 +451,7 @@ test('a dealer member can review the dealership but cannot save company or brand
   await page.getByRole('link', { name: 'Customize Door Builder' }).click()
   await page.getByRole('button', { name: 'Colors', exact: true }).click()
   await page.getByText('Appearance settings are available to dealer admins.').waitFor()
-  await page.getByText('Logo, color, and placement changes are available to dealer admins.').waitFor()
+  await page.getByText('Only Dealer Admins can change this.').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Save Changes' }).first().isDisabled(), true)
   await shot(page, 'branding-member-desktop')
   await page.close()
