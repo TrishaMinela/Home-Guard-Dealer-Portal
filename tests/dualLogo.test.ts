@@ -68,8 +68,11 @@ test('the second logo matches Door Builder and stays on the selected file', () =
     ...dealer,
     logo_display: 'dual',
     logo_placement: 'header',
-    logo_header_variant: 'original',
-    logo_secondary_header_variant: 'white',
+    // Every header reads the header choices (logo_pages_variant); the hero choices below are ignored here.
+    logo_pages_variant: 'original',
+    logo_secondary_pages_variant: 'white',
+    logo_header_variant: 'black',
+    logo_secondary_header_variant: 'black',
   }, 'home-header')
   assert.equal(mixedHeader?.primaryUrl, 'https://cdn.example/original.png')
   assert.equal(mixedHeader?.secondaryUrl, 'https://cdn.example/second-white.png')
@@ -99,8 +102,8 @@ test('the second logo matches Door Builder and stays on the selected file', () =
     ...dealer,
     logo_display: 'dual',
     logo_placement: 'header',
-    logo_header_variant: 'original',
-    logo_secondary_header_variant: 'white',
+    logo_pages_variant: 'original',
+    logo_secondary_pages_variant: 'white',
     logo_secondary_light_url: null,
     logo_secondary_generated_light_usable: false,
   }, 'home-header')
@@ -111,7 +114,7 @@ test('the second logo matches Door Builder and stays on the selected file', () =
 test('dual logo migration is additive and marketing banners stay on the first logo', () => {
   const migration = readFileSync('supabase/migrations/20261119000000_add_dealer_dual_logo.sql', 'utf8')
   const banners = readFileSync('src/features/marketing-banners/logos.ts', 'utf8')
-  const studio = readFileSync('src/pages/BrandingStudioPage.tsx', 'utf8')
+  const studio = ['src/pages/BrandingStudioPage.tsx', 'src/components/StudioLogoManager.tsx', 'src/features/branding-studio/logoChoices.ts'].map((file) => readFileSync(file, 'utf8')).join('\n')
   assert.match(migration, /logo_display text not null default 'single'/)
   assert.match(migration, /logo_display in \('single', 'dual'\)/)
   assert.match(migration, /update_my_dealer_logo_display/)
@@ -133,13 +136,13 @@ test('dual logo migration is additive and marketing banners stay on the first lo
   assert.match(migration, /logo-secondary\(-light\|-black\|-source\)\?/)
   assert.match(migration, /Rollback:/)
   assert.doesNotMatch(banners, /logo_secondary_/)
-  assert.match(studio, /DealerLogoDisplaySettings/)
+  assert.match(studio, /name="studio-logo-display"/)
   assert.match(studio, /Marketing banners do not use these choices/)
 })
 
 test('dual logo choices save together and a failure restores the saved choices', () => {
   const migration = readFileSync('supabase/migrations/20261119000000_add_dealer_dual_logo.sql', 'utf8')
-  const studio = readFileSync('src/pages/BrandingStudioPage.tsx', 'utf8')
+  const studio = ['src/pages/BrandingStudioPage.tsx', 'src/components/StudioLogoManager.tsx', 'src/features/branding-studio/logoChoices.ts'].map((file) => readFileSync(file, 'utf8')).join('\n')
   const component = readFileSync('src/components/DealerLogoVariantSettings.tsx', 'utf8')
   const fnStart = migration.indexOf('create or replace function public.update_my_dealer_all_logo_variants')
   const fnEnd = migration.indexOf('revoke all on function public.update_my_dealer_all_logo_variants')
@@ -170,7 +173,7 @@ test('dual logo choices save together and a failure restores the saved choices',
   })
 
   assert.match(studio, /plan\.mode === 'primary'/)
-  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, variants\.header, variants\.pages, variants\.secondaryHeader, variants\.secondaryPages\)/)
+  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, columns\.logo_header_variant, columns\.logo_pages_variant, columns\.logo_secondary_header_variant, columns\.logo_secondary_pages_variant\)/)
   assert.doesNotMatch(studio, /update_my_dealer_secondary_logo_variants/)
   assert.match(studio, /update_my_dealer_logo_variants/)
   assert.match(studio, /update_my_dealer_all_logo_variants/)

@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import type { AccountAccess, DealerAccount } from '../types/account'
 import { appearanceFromStorage } from '../utils/doorBuilderAppearance'
-import { dealerWithSavedLogos } from '../utils/dealerSavedLogos'
+import { LOGO_WIDTH_COLUMNS, dealerWithSavedLogos, savedLogoWidthFields } from '../utils/dealerSavedLogos'
 import { isDealerAdminRole } from '../utils/dealerRole'
 import { DEALER_UNAVAILABLE_MESSAGE } from '../utils/dealerUnavailable'
 
@@ -151,15 +151,16 @@ export function useAccountAccess(user: User | null) {
         return
       }
 
-      const [lightLogos, blackLogos, secondaryLogos, logoWebsites, savedAppearance] = await Promise.all([
+      const [lightLogos, blackLogos, secondaryLogos, logoWebsites, savedAppearance, logoWidths] = await Promise.all([
         supabase.from('dealers').select('logo_generated_light_usable').eq('id', dealerRecord.id).maybeSingle(),
         supabase.from('dealers').select('logo_black_url, logo_generated_black_url, logo_generated_black_usable').eq('id', dealerRecord.id).maybeSingle(),
         supabase.from('dealers').select('logo_display, logo_secondary_url, logo_secondary_source_url, logo_secondary_light_url, logo_secondary_generated_light_url, logo_secondary_generated_light_usable, logo_secondary_black_url, logo_secondary_generated_black_url, logo_secondary_generated_black_usable, logo_secondary_header_variant, logo_secondary_pages_variant').eq('id', dealerRecord.id).maybeSingle(),
         supabase.from('dealers').select('logo_website_url, logo_secondary_website_url').eq('id', dealerRecord.id).maybeSingle(),
         supabase.from('dealers').select('door_builder_appearance').eq('id', dealerRecord.id).maybeSingle(),
+        supabase.from('dealers').select(LOGO_WIDTH_COLUMNS).eq('id', dealerRecord.id).maybeSingle(),
       ])
       if (!isCurrent) return
-      const dealer = dealerWithSavedLogos(dealerRecord, lightLogos, blackLogos, secondaryLogos, logoWebsites) as DealerAccount
+      const dealer = { ...dealerWithSavedLogos(dealerRecord, lightLogos, blackLogos, secondaryLogos, logoWebsites), ...savedLogoWidthFields(logoWidths) } as DealerAccount
       if (!savedAppearance.error) dealer.door_builder_appearance = appearanceFromStorage(savedAppearance.data?.door_builder_appearance)
       setAccess({
         userId: authenticatedUser.id,

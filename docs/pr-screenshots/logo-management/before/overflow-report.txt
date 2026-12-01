@@ -1,0 +1,15 @@
+legacy-logos-tab-1440: scrollWidth=1440 viewport=1440
+legacy-logo-display-tab-header-1440: scrollWidth=1440 viewport=1440
+legacy-logo-display-tab-hero-1440: scrollWidth=1440 viewport=1440
+legacy-logo-display-tab-back-to-header-1440: scrollWidth=1440 viewport=1440
+dual-manage-variants-1440: scrollWidth=1440 viewport=1440
+legacy-logos-tab-768: scrollWidth=768 viewport=768
+legacy-logo-display-tab-header-768: scrollWidth=768 viewport=768
+legacy-logo-display-tab-hero-768: scrollWidth=768 viewport=768
+legacy-logo-display-tab-back-to-header-768: scrollWidth=768 viewport=768
+dual-manage-variants-768: scrollWidth=768 viewport=768
+legacy-logos-tab-390: scrollWidth=390 viewport=390
+legacy-logo-display-tab-header-390: scrollWidth=390 viewport=390
+legacy-logo-display-tab-hero-390: scrollWidth=390 viewport=390
+legacy-logo-display-tab-back-to-header-390: scrollWidth=390 viewport=390
+dual-manage-variants-390: scrollWidth=390 viewport=390

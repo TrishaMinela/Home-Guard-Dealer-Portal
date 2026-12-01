@@ -1,3 +1,5 @@
+import { logoLocations, surfaceLogoSlots, type LogoLocations, type LogoSlotName } from './logoLocations.ts'
+
 export const DOOR_BUILDER_PAGE_BACKGROUND = '#f5f7f7'
 export const DOOR_BUILDER_HEADER_FALLBACK = '#05040b'
 export const DOOR_BUILDER_PRIMARY_FALLBACK = '#0d666c'
@@ -126,9 +128,11 @@ export function doorBuilderLogoPreview(
   const placement = dealer.logo_placement === 'header' ? 'header' : 'hero'
   if (surface === 'home-header' && placement !== 'header') return null
   if (surface === 'home-hero' && placement !== 'hero') return null
-  const pageVariant = surface === 'home-header' || surface === 'home-hero'
-  const variant = normalizeLogoVariant(pageVariant ? dealer.logo_header_variant : dealer.logo_pages_variant)
-  const secondaryChoice = normalizeLogoVariant(pageVariant ? dealer.logo_secondary_header_variant : dealer.logo_secondary_pages_variant)
+  // Header and Hero have independent choices: the hero reads logo_header_variant, every header (homepage header
+  // and the top bar of other pages) reads logo_pages_variant. Matches Door Builder `dealerSurfaceLogo`.
+  const heroVariant = surface === 'home-hero'
+  const variant = normalizeLogoVariant(heroVariant ? dealer.logo_header_variant : dealer.logo_pages_variant)
+  const secondaryChoice = normalizeLogoVariant(heroVariant ? dealer.logo_secondary_header_variant : dealer.logo_secondary_pages_variant)
   const primaryUrl = surface === 'home-hero'
     ? (variant ? resolveDisplayedLogo(dealer, variant) : doorBuilderLogoWhenVariantUnset(dealer, 'light-surface'))
     : previewLogoUrl(dealer, variant, 'header')
@@ -142,6 +146,60 @@ export function doorBuilderLogoPreview(
       : doorBuilderHeaderSurface(dealer)
   const color = isLightBrandColor(background) || background === '#ffffff' ? '#101417' : '#ffffff'
   return { primaryUrl, secondaryUrl, showPair: Boolean(secondaryUrl), background, color }
+}
+
+type DoorBuilderLocationSource = Parameters<typeof doorBuilderLogoPreview>[0] & {
+  logo_header_choice?: string | null
+  logo_hero_choice?: string | null
+}
+
+/** Header and Hero logo choices: the saved picker choices or, until one is saved, logo_placement + logo_display. */
+export function dealerLogoLocations(dealer: DoorBuilderLocationSource): LogoLocations {
+  return logoLocations({ headerChoice: dealer.logo_header_choice, heroChoice: dealer.logo_hero_choice, placement: dealer.logo_placement, display: dealer.logo_display })
+}
+
+export type DoorBuilderLocationPreview = {
+  /** Shown logo files, first and second position. */
+  urls: string[]
+  /** Which logo is in each position, for its link and its saved width. */
+  slots: LogoSlotName[]
+  /** Legacy only: this surface shows the logo spot, so a dealer without a logo file sees the company name there. */
+  showsName: boolean
+}
+
+/**
+ * Logos one preview surface shows. Matches Door Builder `dealerLocationLogos`: dealers who never used the picker
+ * get exactly doorBuilderLogoPreview; saved choices show the chosen logos with each one's own variation for that
+ * location, and a logo whose chosen file is missing is left out, never swapped for another logo or color.
+ */
+export function doorBuilderLocationPreview(dealer: DoorBuilderLocationSource, surface: DoorBuilderPreviewSurface): DoorBuilderLocationPreview {
+  const locations = dealerLogoLocations(dealer)
+  if (!locations.explicit) {
+    const legacy = doorBuilderLogoPreview(dealer, surface)
+    if (!legacy?.primaryUrl) return { urls: [], slots: [], showsName: Boolean(legacy) }
+    return legacy.showPair && legacy.secondaryUrl
+      ? { urls: [legacy.primaryUrl, legacy.secondaryUrl], slots: ['primary', 'secondary'], showsName: true }
+      : { urls: [legacy.primaryUrl], slots: ['primary'], showsName: true }
+  }
+  const hero = surface === 'home-hero'
+  const variant = normalizeLogoVariant(hero ? dealer.logo_header_variant : dealer.logo_pages_variant)
+  const secondaryChoice = normalizeLogoVariant(hero ? dealer.logo_secondary_header_variant : dealer.logo_secondary_pages_variant)
+  const locationSurface = surface === 'find-my-door' ? 'page-header' : surface
+  const shown = surfaceLogoSlots(locations, locationSurface)
+    .map((slot) => ({
+      slot,
+      url: slot === 'primary'
+        ? (hero ? (variant ? resolveDisplayedLogo(dealer, variant) : doorBuilderLogoWhenVariantUnset(dealer, 'light-surface')) : previewLogoUrl(dealer, variant, 'header'))
+        : selectedSecondaryLogoUrl(dealer, secondaryChoice ?? variant, hero ? 'hero' : 'header'),
+    }))
+    .filter((item): item is { slot: LogoSlotName; url: string } => Boolean(item.url))
+  return { urls: shown.map((item) => item.url), slots: shown.map((item) => item.slot), showsName: false }
+}
+
+/** True when the homepage hero shows a dealer logo. Matches Door Builder `dealerHeroShowsLogo`. */
+export function dealerHeroShowsLogo(dealer: DoorBuilderLocationSource): boolean {
+  if (!dealerLogoLocations(dealer).explicit) return dealer.logo_placement !== 'header'
+  return doorBuilderLocationPreview(dealer, 'home-hero').urls.length > 0
 }
 
 export function previewLogoUrl(dealer: DealerLogoVariantSource, variant: DealerLogoVariant | null, surface: 'header' | 'hero') {
@@ -196,39 +254,26 @@ export function doorBuilderPagesSurface(dealer: DealerLogoVariantSource) {
 
 export type LogoInkStatus = { transparent: boolean; contrasts: boolean; contrastingShare: number } | 'missing' | 'pending' | 'unreadable'
 
-export type LogoVariantOffer = { enabled: boolean; reason: string | null }
+export type LogoVariantOffer = { enabled: boolean; reason: string | null; note?: string }
 
-const solidBackground = 'This file still has a solid background, so it is not offered. Upload it again to save a transparent PNG.'
-const unreadableGenerated = 'A generated file is offered only when it is marked readable. An unreadable or unchecked file is never selected.'
-
-function offerFromInk(
-  status: LogoInkStatus,
-  options: { allowWithoutContrast: boolean; blockedReason: string | null; missingReason: string; contrastReason: string },
-): LogoVariantOffer {
-  if (options.blockedReason) return { enabled: false, reason: options.blockedReason }
-  if (status === 'missing') return { enabled: false, reason: options.missingReason }
-  if (status === 'pending') return { enabled: false, reason: 'Checking this logo against the header color.' }
-  if (status === 'unreadable') return { enabled: false, reason: 'This logo could not be checked, so it is not offered.' }
-  if (!status.transparent) return { enabled: false, reason: solidBackground }
-  if (!options.allowWithoutContrast && !status.contrasts) return { enabled: false, reason: options.contrastReason }
-  return { enabled: true, reason: null }
-}
+const solidBackground = 'This file has a solid background box around it. You can still use it; a transparent PNG usually looks cleaner.'
+const unreadableGenerated = 'Generate it first. A generated file can be chosen once it is marked usable.'
 
 /**
- * A transparent file can be chosen on any background. Contrast does not disable a choice.
- * A missing file, a solid background, or a generated file that is unreadable or unchecked stays unavailable.
+ * A variation is selectable exactly when its file exists (and, for a generated file, is marked usable, which is what
+ * the Door Builder requires to draw it). Transparency and contrast checks never disable a choice: they only add a
+ * note. `note` carries that informational text.
  */
 export function logoVariantOffers(_surfaceIsLight: boolean, ink: { original: LogoInkStatus; white: LogoInkStatus; black: LogoInkStatus }): Record<DealerLogoVariant, LogoVariantOffer> {
-  const available = (status: LogoInkStatus, missingReason: string) => offerFromInk(status, {
-    allowWithoutContrast: true,
-    blockedReason: null,
-    missingReason,
-    contrastReason: missingReason,
-  })
+  const offer = (status: LogoInkStatus, missingReason: string): LogoVariantOffer => {
+    if (status === 'missing') return { enabled: false, reason: missingReason }
+    if (status === 'pending' || status === 'unreadable') return { enabled: true, reason: null }
+    return { enabled: true, reason: null, note: status.transparent ? undefined : solidBackground }
+  }
   return {
-    original: available(ink.original, 'Upload a primary logo before choosing Original.'),
-    white: available(ink.white, `White is not offered. ${unreadableGenerated}`),
-    black: available(ink.black, `Black is not offered. ${unreadableGenerated}`),
+    original: offer(ink.original, 'Upload a primary logo before choosing Original.'),
+    white: offer(ink.white, `White is not available yet. ${unreadableGenerated}`),
+    black: offer(ink.black, `Black is not available yet. ${unreadableGenerated}`),
   }
 }
 

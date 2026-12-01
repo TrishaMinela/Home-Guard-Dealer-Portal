@@ -158,9 +158,12 @@ test('the first-time guide matches the studio controls and remembers Hide per us
     'Save your changes',
   ])
   // Every control the guide names exists in the studio.
-  for (const name of ['Logos', 'Logo Display', 'Colors', 'Desktop', 'Mobile', 'Discard Changes', 'Save Changes']) {
+  for (const name of ['Logos', 'Colors', 'Desktop', 'Mobile', 'Discard Changes', 'Save Changes']) {
     assert.ok(await page.getByRole('button', { name, exact: true }).count() > 0, name)
   }
+  // Logo Display was merged into Logos; the guide no longer names a tab that does not exist.
+  assert.equal(await page.getByRole('button', { name: 'Logo Display', exact: true }).count(), 0)
+  assert.doesNotMatch(await guide.textContent() ?? '', /Logo Display/)
   await page.getByText('Replace Logo', { exact: true }).first().waitFor()
   assert.match(await guide.textContent() ?? '', /Upload Original or Replace Logo/)
   assert.doesNotMatch(await guide.textContent() ?? '', /automatically|instantly updates|live Door Builder/i)
@@ -170,7 +173,8 @@ test('the first-time guide matches the studio controls and remembers Hide per us
   await showMe.nth(2).click()
   await page.getByLabel('Header color').waitFor()
   await showMe.nth(1).click()
-  await page.getByRole('heading', { name: 'Logo placement' }).waitFor()
+  await page.getByRole('heading', { name: 'Header', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Hero', exact: true }).waitFor()
 
   await guide.getByRole('button', { name: 'Hide guide' }).click()
   await page.getByRole('button', { name: /Show the 5-step setup guide/ }).waitFor()

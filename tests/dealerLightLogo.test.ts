@@ -80,10 +80,11 @@ test('primary-logo URL validation prevents external fetches and cross-dealer acc
 })
 
 test('Portal light-logo UI preserves custom override and generated fallback controls', async () => {
-  const studio = await readFile(new URL('../src/pages/BrandingStudioPage.tsx', import.meta.url), 'utf8')
-  assert.match(studio, /logo_light_url \?\? dealer\.logo_generated_light_url/)
+  const studio = (await Promise.all(['../src/pages/BrandingStudioPage.tsx', '../src/components/StudioLogoManager.tsx'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')))).join('\n')
+  assert.match(studio, /variantFile\(dealer\.logo_light_url, dealer\.logo_generated_light_url, dealer\.logo_generated_light_usable\)/)
+  assert.match(studio, /resolveWhiteLogoUrl\(dealer\)/)
   assert.match(studio, /Generate White/)
-  assert.match(studio, /Remove Custom Logo/)
+  assert.match(studio, /Remove Custom White/)
 })
 
 test('light logo keeps interior lettering, transparency, and source dimensions', async () => {
