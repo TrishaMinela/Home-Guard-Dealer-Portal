@@ -1,54 +1,20 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { VISUALIZER_BASE_URL } from '../config/visualizer'
 import type { Lead } from '../types/lead'
 import { formatPortalDateTime } from '../utils/dateTime'
+import { leadConfigurationImages, safeHttpUrl } from '../utils/leadAssets'
+import { asRecord, configurationTypeLabels, displayValue, lockOptionLabels, read, titleCase } from '../utils/leadConfiguration'
 
-type AdminLeadDetailProps = {
+type LeadSubmissionDetailsProps = {
   lead: Lead
   dealerName: string
-  onClose: () => void
 }
 
 type DetailItem = { label: string; value: string }
-type UnknownRecord = Record<string, unknown>
-
-const configurationTypeLabels: Record<string, string> = {
-  single: 'Single Door',
-  french: 'French Door',
-  savannah: 'Savannah Door',
-}
-
-const lockOptionLabels: Record<string, string> = {
-  DDLLBO: 'Locks on Both Doors',
-  DDLLAC: 'Lock on Main Door Only',
-  DDLLKP: 'Knob Prep Only',
-}
-
-function asRecord(value: unknown): UnknownRecord | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as UnknownRecord : null
-}
-
-function read(source: UnknownRecord | null, ...paths: string[][]): unknown {
-  for (const path of paths) {
-    let value: unknown = source
-    for (const key of path) value = asRecord(value)?.[key]
-    if (value !== undefined && value !== null && value !== '') return value
-  }
-  return null
-}
-
-function displayValue(value: unknown): string {
-  if (typeof value === 'string') return value.trim()
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return ''
-}
 
 function item(label: string, value: unknown, transform?: (value: string) => string): DetailItem | null {
   const displayed = displayValue(value)
   return displayed ? { label, value: transform ? transform(displayed) : displayed } : null
-}
-
-function titleCase(value: string) {
-  return value.replaceAll('-', ' ').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
 function DetailSection({ title, items }: { title: string; items: Array<DetailItem | null> }) {
@@ -70,21 +36,13 @@ function DetailSection({ title, items }: { title: string; items: Array<DetailIte
   )
 }
 
-export function AdminLeadDetail({ lead, dealerName, onClose }: AdminLeadDetailProps) {
+export function LeadSubmissionDetails({ lead, dealerName }: LeadSubmissionDetailsProps) {
   const snapshot = asRecord(lead.door_configuration)
   const configuration = asRecord(snapshot?.configuration)
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    document.body.classList.add('has-dialog')
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.body.classList.remove('has-dialog')
-    }
-  }, [onClose])
+  const visualizerUrl = safeHttpUrl(lead.visualizer_url)
+  const images = useMemo(() => leadConfigurationImages(lead.door_configuration, VISUALIZER_BASE_URL), [lead.door_configuration])
+  const [hiddenImages, setHiddenImages] = useState<string[]>([])
+  const visibleImages = images.filter((image) => !hiddenImages.includes(image.url))
 
   const configurationItems = useMemo(() => {
     const configurationType = displayValue(read(
@@ -140,61 +98,65 @@ export function AdminLeadDetail({ lead, dealerName, onClose }: AdminLeadDetailPr
   }, [configuration])
 
   return (
-    <div className="lead-detail-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose()
-    }}>
-      <article className="lead-detail" role="dialog" aria-modal="true" aria-labelledby="lead-detail-title">
-        <header className="lead-detail__header">
-          <div>
-            <p className="eyebrow">Lead details</p>
-            <h2 id="lead-detail-title">{lead.first_name} {lead.last_name}</h2>
-            <p>{lead.email}</p>
-          </div>
-          <button className="lead-detail__close" type="button" aria-label="Close lead details" onClick={onClose}>×</button>
-        </header>
-
-        <div className="lead-detail__body">
-          <DetailSection title="Customer" items={[
-            item('Name', `${lead.first_name} ${lead.last_name}`.trim()),
-            item('Email', lead.email),
-            item('Phone', lead.phone),
-            item('Address', lead.address),
-            item('City', lead.city),
-            item('State', lead.state),
-            item('ZIP', lead.zip),
-            item('Preferred contact method', lead.preferred_contact_method, titleCase),
-            item('Comments / notes', lead.comments),
-          ]} />
-          <DetailSection title="Lead" items={[
-            item('Dealer', dealerName),
-            item('Source', lead.source, titleCase),
-            item('Status', lead.status, titleCase),
-            item('Project timeline', lead.project_timeline),
-            item('Date Entered', formatPortalDateTime(lead.created_at)),
-            item('Submission ID', lead.submission_id),
-            item('Configuration schema', snapshot?.schemaVersion ? `Version ${snapshot.schemaVersion}` : null),
-          ]} />
-          <DetailSection title="Attribution" items={[
-            item('UTM source', lead.utm_source),
-            item('UTM medium', lead.utm_medium),
-            item('UTM campaign', lead.utm_campaign),
-            item('UTM content', lead.utm_content),
-          ]} />
-          {configurationItems.some(Boolean) ? (
-            <DetailSection title="Door Configuration" items={configurationItems} />
-          ) : (
-            <section className="lead-detail__section">
-              <h3>Door Configuration</h3>
-              <p className="lead-detail__empty">Configuration details are not available for this older lead.</p>
-            </section>
-          )}
-          {lead.visualizer_url && (
-            <a className="button button--primary lead-detail__visualizer" href={lead.visualizer_url} target="_blank" rel="noreferrer">
-              Open visualization
-            </a>
-          )}
-        </div>
-      </article>
+    <div className="lead-submission-details">
+      <DetailSection title="Customer" items={[
+        item('Name', `${lead.first_name} ${lead.last_name}`.trim()),
+        item('Email', lead.email),
+        item('Phone', lead.phone),
+        item('Address', lead.address),
+        item('City', lead.city),
+        item('State', lead.state),
+        item('ZIP', lead.zip),
+        item('Preferred contact method', lead.preferred_contact_method, titleCase),
+        item('Comments / notes', lead.comments),
+      ]} />
+      <DetailSection title="Lead" items={[
+        item('Dealer', dealerName),
+        item('Source', lead.source, titleCase),
+        item('Status', lead.status, titleCase),
+        item('Project timeline', lead.project_timeline),
+        item('Date Entered', formatPortalDateTime(lead.created_at)),
+        item('Submission ID', lead.submission_id),
+        item('Lead record ID', lead.id),
+        item('Configuration schema', snapshot?.schemaVersion ? `Version ${snapshot.schemaVersion}` : null),
+      ]} />
+      <DetailSection title="Attribution" items={[
+        item('UTM source', lead.utm_source),
+        item('UTM medium', lead.utm_medium),
+        item('UTM campaign', lead.utm_campaign),
+        item('UTM content', lead.utm_content),
+      ]} />
+      {configurationItems.some(Boolean) ? (
+        <DetailSection title="Door Configuration" items={configurationItems} />
+      ) : (
+        <section className="lead-detail__section">
+          <h3>Door Configuration</h3>
+          <p className="lead-detail__empty">Configuration details are not available for this older lead.</p>
+        </section>
+      )}
+      {visibleImages.length > 0 && (
+        <section className="lead-detail__section">
+          <h3>Selected Options</h3>
+          <ul className="lead-option-images">
+            {visibleImages.map((image) => (
+              <li key={`${image.label}-${image.url}`}>
+                <img
+                  src={image.url}
+                  alt={image.name ? `${image.label}: ${image.name}` : image.label}
+                  loading="lazy"
+                  onError={() => setHiddenImages((current) => current.includes(image.url) ? current : [...current, image.url])}
+                />
+                <span><strong>{image.label}</strong>{image.name && <> {image.name}</>}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {visualizerUrl && (
+        <a className="button button--primary lead-detail__visualizer" href={visualizerUrl} target="_blank" rel="noreferrer">
+          Open visualization
+        </a>
+      )}
     </div>
   )
 }
