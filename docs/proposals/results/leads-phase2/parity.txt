@@ -1,0 +1,9 @@
+PASS 1000: export chunks of 37 return every dealer-1 submission once, newest first
+{"scenarios":55,"metrics":2,"failures":0} 
+PASS 1000: SQL contacts, order, counts and metrics equal the TypeScript (55 contact scenarios, 2 metric scopes)
+PASS 1000: new leads during a walk cause no duplicate and no missing contact
+PASS 10000: export chunks of 37 return every dealer-1 submission once, newest first
+{"scenarios":39,"metrics":2,"failures":0} 
+PASS 10000: SQL contacts, order, counts and metrics equal the TypeScript (39 contact scenarios, 2 metric scopes)
+PASS 10000: new leads during a walk cause no duplicate and no missing contact
+{"checks": 6, "failed": []}
