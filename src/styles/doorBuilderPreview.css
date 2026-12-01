@@ -167,6 +167,8 @@
 .db-appearance-preview .db-home .home-preview-caption { display: flex; justify-content: space-between; width: min(1180px, 100%); margin: 0 auto; padding: 18px 28px 36px; color: #05040b; }
 .db-appearance-preview .db-home .home-preview-caption p { margin: 0; font-size: 16px; font-weight: 400; }
 .db-appearance-preview.is-mobile .db-home .hero-composite { aspect-ratio: 4 / 3; }
+/* Live home.css uses 20px side padding below 700px. Matching it keeps the hero logo the same width as the live site. */
+.db-appearance-preview.is-mobile .db-home .home-hero-copy { padding-left: 20px; padding-right: 20px; }
 .db-appearance-preview.is-mobile .db-home .home-preview-caption { flex-direction: column; align-items: flex-start; gap: 8px; }
 .db-appearance-preview .db-find { background: #f7faff; color: #05040b; }
 .db-appearance-preview .db-find .find-my-door-header { display: flex; height: 94px; min-height: 94px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 28px; background: var(--db-header-background, #05040b); color: var(--db-header-text, #fff); border-bottom: 4px solid var(--db-header-accent, #f8d30e); }

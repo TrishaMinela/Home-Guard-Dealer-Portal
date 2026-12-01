@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type ReactNode, type SyntheticEvent } from 'react'
 import type { AdminDealer } from '../types/admin'
 import { inspectLogoAgainstSurface } from '../utils/readLogoForRemoval'
 import type { LogoInkSample } from '../utils/logoBackground'
@@ -21,12 +21,15 @@ import {
   effectiveLogo,
   logoLocationSummary,
   slotChoicesChanged,
+  slotWidthsChanged,
   type HomepageSpot,
   type LogoArea,
   type LogoChoiceKey,
   type LogoChoices,
   type LogoSlot,
+  type LogoWidths,
 } from '../features/branding-studio/logoChoices'
+import { automaticLogoWidth, clampLogoWidth, logoWidthRange, type LogoNaturalSize } from '../utils/logoWidth'
 import { LogoFileStatus, type LogoFileStatusState } from './LogoFileStatus'
 
 const VARIANTS: DealerLogoVariant[] = ['original', 'white', 'black']
@@ -49,6 +52,10 @@ type Props = {
   draftDealer: AdminDealer
   choices: LogoChoices
   savedChoices: LogoChoices
+  widths: LogoWidths
+  savedWidths: LogoWidths
+  /** False until the logo width columns exist. The width controls stay off and nothing changes. */
+  widthsSupported: boolean
   spot: HomepageSpot
   savedSpot: HomepageSpot
   display: DealerLogoDisplay
@@ -61,6 +68,7 @@ type Props = {
   removalNotice: string
   actions: StudioLogoActions
   onChoice: (key: LogoChoiceKey, value: DealerLogoVariant | null) => void
+  onWidth: (key: LogoChoiceKey, value: number | null) => void
   onSpot: (spot: HomepageSpot) => void
   onDisplay: (display: DealerLogoDisplay) => void
   onPrimaryLink: (value: string) => void
@@ -119,6 +127,92 @@ function offerReason(variant: DealerLogoVariant, offer: LogoVariantOffer, hasLog
   return `Choose Generate ${VARIANT_LABEL[variant]} first.`
 }
 
+function WidthControl({
+  id,
+  area,
+  pair,
+  natural,
+  value,
+  supported,
+  disabled,
+  onChange,
+}: {
+  id: string
+  area: LogoArea
+  pair: boolean
+  natural: LogoNaturalSize | null
+  value: number | null
+  supported: boolean
+  disabled: boolean
+  onChange: (value: number | null) => void
+}) {
+  const range = logoWidthRange(area, pair, natural)
+  const auto = automaticLogoWidth(area, pair, natural)
+  const [typed, setTyped] = useState<string | null>(null)
+  const place = area === 'header' ? 'header' : 'hero'
+  const off = disabled || !supported
+  const shown = value ?? auto
+  const commit = (raw: string) => {
+    setTyped(null)
+    if (raw.trim() === '') return
+    const number = Number(raw)
+    if (Number.isFinite(number)) onChange(clampLogoWidth(number, area, pair, natural))
+  }
+  return (
+    <div className={`studio-width${off ? ' is-disabled' : ''}`}>
+      <div className="studio-width__head">
+        <label htmlFor={`${id}-range`}>Logo width</label>
+        <output htmlFor={`${id}-range ${id}-number`} className="studio-width__value" aria-live="polite">
+          {value != null ? `${value} px` : auto != null ? `Automatic (${auto} px)` : 'Automatic'}
+        </output>
+      </div>
+      <div className="studio-width__inputs">
+        <input
+          id={`${id}-range`}
+          type="range"
+          min={range.min}
+          max={range.max}
+          step={1}
+          value={Math.min(range.max, Math.max(range.min, shown ?? range.max))}
+          disabled={off}
+          aria-valuetext={value != null ? `${value} pixels` : 'Automatic size'}
+          onChange={(event) => onChange(clampLogoWidth(Number(event.target.value), area, pair, natural))}
+        />
+        <input
+          id={`${id}-number`}
+          className="studio-width__number"
+          type="number"
+          inputMode="numeric"
+          min={range.min}
+          max={range.max}
+          step={1}
+          value={typed ?? (value != null ? String(value) : '')}
+          placeholder={auto != null ? String(auto) : 'Auto'}
+          disabled={off}
+          aria-label={`Logo width in the ${place}, in pixels`}
+          onChange={(event) => {
+            const raw = event.target.value
+            setTyped(raw)
+            const number = Number(raw)
+            if (raw.trim() !== '' && Number.isInteger(number) && number >= range.min && number <= range.max) onChange(number)
+          }}
+          onBlur={(event) => commit(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(event.currentTarget.value) } }}
+        />
+        <span className="studio-width__unit" aria-hidden="true">px</span>
+      </div>
+      {!supported ? (
+        <p className="studio-width__hint">Logo width turns on after the website update is installed. Your logo keeps its current size.</p>
+      ) : (
+        <p className="studio-width__hint">
+          {range.min}–{range.max} px fits the {place}. The logo keeps its shape, never gets taller than the {place}, and shrinks to fit phones.
+          {value != null ? <> <button type="button" className="studio-width__reset" disabled={off} onClick={() => { setTyped(null); onChange(null) }}>Use automatic size</button></> : null}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function VariantPicker({
   slot,
   area,
@@ -135,6 +229,7 @@ function VariantPicker({
   disabled,
   onChange,
   onFollow,
+  children,
 }: {
   slot: LogoSlot
   area: LogoArea
@@ -151,6 +246,7 @@ function VariantPicker({
   disabled: boolean
   onChange: (value: DealerLogoVariant) => void
   onFollow?: () => void
+  children?: ReactNode
 }) {
   const name = `studio-${slot}-${area}-variant`
   return (
@@ -215,6 +311,7 @@ function VariantPicker({
       {slot === 'secondary' && value != null && onFollow ? (
         <button type="button" className="studio-variants__follow" onClick={onFollow}>Match Logo 1 instead</button>
       ) : null}
+      {children}
     </fieldset>
   )
 }
@@ -226,10 +323,19 @@ function SaveState({ dirty }: { dirty: boolean }) {
 }
 
 export function StudioLogoManager(props: Props) {
-  const { dealer, draftDealer, choices, savedChoices, spot, savedSpot, display, savedDisplay, uploading, actions, onChoice } = props
+  const { dealer, draftDealer, choices, savedChoices, widths, savedWidths, widthsSupported, spot, savedSpot, display, savedDisplay, uploading, actions, onChoice, onWidth } = props
   const offers = useVariantOffers(dealer)
   const dual = display === 'dual'
-  const [size, setSize] = useState<Record<LogoSlot, string>>({ primary: '', secondary: '' })
+  const pair = dual && Boolean(dealer.logo_url) && Boolean(dealer.logo_secondary_url)
+  const [natural, setNatural] = useState<Record<LogoSlot, LogoNaturalSize | null>>({ primary: null, secondary: null })
+  const size = {
+    primary: natural.primary ? `${natural.primary.width} × ${natural.primary.height}` : '',
+    secondary: natural.secondary ? `${natural.secondary.width} × ${natural.secondary.height}` : '',
+  }
+  const measure = (slot: LogoSlot) => (event: SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth: width, naturalHeight: height } = event.currentTarget
+    setNatural((current) => (current[slot]?.width === width && current[slot]?.height === height ? current : { ...current, [slot]: { width, height } }))
+  }
   const hints: Record<LogoArea, string> = {
     header: spot === 'header'
       ? 'Homepage header and the top bar of every other page.'
@@ -260,18 +366,29 @@ export function StudioLogoManager(props: Props) {
         disabled={disabled}
         onChange={(value) => onChoice(key, value)}
         onFollow={slot === 'secondary' ? () => onChoice(key, null) : undefined}
-      />
+      >
+        <WidthControl
+          id={`studio-${slot}-${area}-width`}
+          area={area}
+          pair={pair}
+          natural={natural[slot]}
+          value={widths[key]}
+          supported={widthsSupported}
+          disabled={disabled || !hasLogo}
+          onChange={(value) => onWidth(key, value)}
+        />
+      </VariantPicker>
     )
   })
 
-  const primaryDirty = slotChoicesChanged('primary', savedChoices, choices) || props.primaryLinkDirty
-  const secondaryDirty = (dual && slotChoicesChanged('secondary', savedChoices, choices)) || display !== savedDisplay || props.secondaryLinkDirty
+  const primaryDirty = slotChoicesChanged('primary', savedChoices, choices) || slotWidthsChanged('primary', savedWidths, widths) || props.primaryLinkDirty
+  const secondaryDirty = (dual && (slotChoicesChanged('secondary', savedChoices, choices) || slotWidthsChanged('secondary', savedWidths, widths))) || display !== savedDisplay || props.secondaryLinkDirty
 
   return (
     <div className="studio-logos">
       <section className="studio-logos__intro" aria-labelledby="studio-logos-how">
         <h3 id="studio-logos-how">How logo choices work</h3>
-        <p>Pick <strong>Original</strong>, <strong>White</strong>, or <strong>Black</strong> for the <strong>header</strong> and for the <strong>hero</strong>. Moving the logo never changes them.</p>
+        <p><strong>Header</strong>: the bar across the top of every page. <strong>Hero</strong>: the big area above the homepage headline. Each logo gets its own color and width in each one, and moving the logo never changes them.</p>
       </section>
 
       <article className="studio-logo studio-logo--slot" id="logo-original" aria-labelledby="studio-logo-1-title">
@@ -281,7 +398,7 @@ export function StudioLogoManager(props: Props) {
         </div>
         {dealer.logo_url ? (
           <div className="studio-logo__row">
-            <div className="studio-logo__thumb"><img src={dealer.logo_url} alt="" onLoad={(event) => { const value = `${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`; setSize((current) => ({ ...current, primary: value })) }} /></div>
+            <div className="studio-logo__thumb"><img src={dealer.logo_url} alt="" onLoad={measure('primary')} /></div>
             <div className="studio-logo__actions">
               <label className="button button--outline">Replace Logo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={actions.uploadPrimary} /></label>
               <span id="logo-white"><button type="button" className="button button--outline" disabled={uploading} onClick={() => actions.generatePrimary('white')}>Generate White</button></span>
@@ -347,7 +464,7 @@ export function StudioLogoManager(props: Props) {
         <p className="studio-logo__hint">Marketing banners do not use these choices. They keep using Logo 1.</p>
         {dealer.logo_secondary_url ? (
           <div className="studio-logo__row">
-            <div className="studio-logo__thumb"><img src={dealer.logo_secondary_url} alt="" onLoad={(event) => { const value = `${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`; setSize((current) => ({ ...current, secondary: value })) }} /></div>
+            <div className="studio-logo__thumb"><img src={dealer.logo_secondary_url} alt="" onLoad={measure('secondary')} /></div>
             <div className="studio-logo__actions">
               <label className="button button--outline">Replace Logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={actions.uploadSecondary} /></label>
               <button type="button" className="button button--outline" disabled={uploading} onClick={() => actions.generateSecondary('white')}>Generate White</button>
@@ -368,7 +485,7 @@ export function StudioLogoManager(props: Props) {
         {dual ? (
           <div className="studio-logo__pickers">{pickers('secondary', Boolean(dealer.logo_secondary_url), !dealer.logo_secondary_url)}</div>
         ) : (
-          <p className="studio-logo__hint">Choose &ldquo;Show next to Logo 1&rdquo; to pick Logo 2&apos;s colors.</p>
+          <p className="studio-logo__hint">Choose &ldquo;Show next to Logo 1&rdquo; to pick Logo 2&apos;s colors and sizes.</p>
         )}
         <label className="studio-logo__link"><span className="studio-logo__link-label">Link when clicked <span>optional</span></span><input value={props.secondaryLink} onChange={(event) => props.onSecondaryLink(event.target.value)} placeholder="https://example.com" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>
         {dealer.logo_secondary_url ? (
@@ -385,7 +502,7 @@ export function StudioLogoManager(props: Props) {
 }
 
 /** One line per website location naming the logo and variation it shows. Sits under the preview so it is always in view. */
-export function LogoLocationStrip({ dealer, choices, spot }: { dealer: AdminDealer; choices: LogoChoices; spot: HomepageSpot }) {
+export function LogoLocationStrip({ dealer, choices, widths, spot }: { dealer: AdminDealer; choices: LogoChoices; widths?: LogoWidths; spot: HomepageSpot }) {
   const rows = logoLocationSummary(dealer, choices, spot)
   return (
     <section className="studio-where" aria-label="Where your logos appear">
@@ -400,6 +517,10 @@ export function LogoLocationStrip({ dealer, choices, spot }: { dealer: AdminDeal
                   {logo.label} · {logo.missing ? 'file missing' : logo.variant ? VARIANT_LABEL[logo.variant] : 'Current file'}
                   {logo.automatic && !logo.followsLogo1 ? ' (automatic)' : ''}
                   {logo.followsLogo1 ? ' (matches Logo 1)' : ''}
+                  {(() => {
+                    const width = widths?.[choiceKey(logo.slot, row.area)]
+                    return width != null ? ` · ${width} px` : ''
+                  })()}
                 </span>
               ))}
             </dd>

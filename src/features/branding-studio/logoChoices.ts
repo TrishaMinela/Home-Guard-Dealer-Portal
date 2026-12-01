@@ -10,6 +10,7 @@ import {
   type DealerLogoVariant,
   type DealerLogoVariantSource,
 } from '../../utils/dealerLogoVariants.ts'
+import { normalizeLogoWidth } from '../../utils/logoWidth.ts'
 
 /**
  * Logo choices the Studio edits: one variation per logo per LOCATION. Header and Hero are independent.
@@ -164,4 +165,59 @@ export function logoLocationSummary(dealer: LogoChoiceDealer, choices: LogoChoic
     row('homepage', spot, spot === 'header' ? 'Homepage header' : 'Homepage hero (above the headline)'),
     row('pages', 'header', 'Top bar on every other page'),
   ]
+}
+
+/**
+ * Optional logo widths the Studio edits: one desktop width (px) per logo per LOCATION, like the variations.
+ * Null keeps the automatic size the website shows today. Columns (added by the proposed logo-widths migration):
+ * - header1 -> logo_header_width, hero1 -> logo_hero_width
+ * - header2 -> logo_secondary_header_width, hero2 -> logo_secondary_hero_width
+ * Moving the homepage spot never writes a width, and a width never writes placement or a variation.
+ */
+export type LogoWidths = Record<LogoChoiceKey, number | null>
+
+export type LogoWidthDealer = {
+  logo_header_width?: number | null
+  logo_hero_width?: number | null
+  logo_secondary_header_width?: number | null
+  logo_secondary_hero_width?: number | null
+}
+
+export function savedLogoWidths(dealer: LogoWidthDealer): LogoWidths {
+  return {
+    header1: normalizeLogoWidth(dealer.logo_header_width),
+    hero1: normalizeLogoWidth(dealer.logo_hero_width),
+    header2: normalizeLogoWidth(dealer.logo_secondary_header_width),
+    hero2: normalizeLogoWidth(dealer.logo_secondary_hero_width),
+  }
+}
+
+/** Dealer columns for a set of widths. Used for the draft preview and for saving. */
+export function widthColumns(widths: LogoWidths) {
+  return {
+    logo_header_width: widths.header1,
+    logo_hero_width: widths.hero1,
+    logo_secondary_header_width: widths.header2,
+    logo_secondary_hero_width: widths.hero2,
+  }
+}
+
+/** Logo 2 widths only count while two logos are shown, the same rule as Logo 2 variations. */
+export function logoWidthsChanged(saved: LogoWidths, draft: LogoWidths | null, dual: boolean) {
+  if (!draft) return false
+  if (draft.header1 !== saved.header1 || draft.hero1 !== saved.hero1) return true
+  return dual && (draft.header2 !== saved.header2 || draft.hero2 !== saved.hero2)
+}
+
+/** Columns to write. A single-logo save keeps Logo 2's saved widths as they are. */
+export function logoWidthSaveFields(saved: LogoWidths, draft: LogoWidths, dual: boolean) {
+  const next = dual ? draft : { ...draft, header2: saved.header2, hero2: saved.hero2 }
+  return widthColumns(next)
+}
+
+export function slotWidthsChanged(slot: LogoSlot, saved: LogoWidths, draft: LogoWidths | null) {
+  if (!draft) return false
+  return slot === 'primary'
+    ? draft.header1 !== saved.header1 || draft.hero1 !== saved.hero1
+    : draft.header2 !== saved.header2 || draft.hero2 !== saved.hero2
 }

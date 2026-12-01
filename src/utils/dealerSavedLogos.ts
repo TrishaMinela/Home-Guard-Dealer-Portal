@@ -1,3 +1,5 @@
+import { normalizeLogoWidth } from './logoWidth.ts'
+
 type QueryResult<T> = { data: T | null; error: unknown }
 
 type SavedLogoFields = {
@@ -80,4 +82,38 @@ export function dealerWithSavedLogos<T extends object>(
       logo_secondary_website_url: websites.data?.logo_secondary_website_url ?? null,
     } : {}),
   } as T & SavedLogoFields
+}
+
+export const LOGO_WIDTH_COLUMNS = 'logo_header_width, logo_hero_width, logo_secondary_header_width, logo_secondary_hero_width'
+
+export type LogoWidthRow = {
+  logo_header_width?: unknown
+  logo_hero_width?: unknown
+  logo_secondary_header_width?: unknown
+  logo_secondary_hero_width?: unknown
+}
+
+export type SavedLogoWidthFields = {
+  logo_header_width: number | null
+  logo_hero_width: number | null
+  logo_secondary_header_width: number | null
+  logo_secondary_hero_width: number | null
+  logo_widths_supported: boolean
+}
+
+/**
+ * Saved logo widths from their own query. If the columns are not in the database yet the query fails:
+ * every width stays automatic (null) and the Studio keeps the width controls switched off.
+ */
+export function savedLogoWidthFields(result: QueryResult<LogoWidthRow> | null | undefined): SavedLogoWidthFields {
+  if (!result || result.error) {
+    return { logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_widths_supported: false }
+  }
+  return {
+    logo_header_width: normalizeLogoWidth(result.data?.logo_header_width),
+    logo_hero_width: normalizeLogoWidth(result.data?.logo_hero_width),
+    logo_secondary_header_width: normalizeLogoWidth(result.data?.logo_secondary_header_width),
+    logo_secondary_hero_width: normalizeLogoWidth(result.data?.logo_secondary_hero_width),
+    logo_widths_supported: true,
+  }
 }

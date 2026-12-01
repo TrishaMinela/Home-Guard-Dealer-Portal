@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { LOGO_WIDTH_COLUMNS, savedLogoWidthFields, type LogoWidthRow } from '../utils/dealerSavedLogos'
 import type { AdminDataState, AdminDealer, AdminLead } from '../types/admin'
 
 export function useAdminData(): AdminDataState {
@@ -72,12 +73,19 @@ export function useAdminData(): AdminDataState {
       const websiteById = !logoWebsites || logoWebsites.error
         ? null
         : new Map(logoWebsites.data?.map((row) => [row.id, row]) ?? [])
+      const logoWidths = dealerResult.error
+        ? null
+        : await supabase.from('dealers').select(`id, ${LOGO_WIDTH_COLUMNS}`)
+      const widthsById = !logoWidths || logoWidths.error
+        ? null
+        : new Map((logoWidths.data as Array<LogoWidthRow & { id: string }> | null)?.map((row) => [row.id, row]) ?? [])
       if (!isCurrent) return
       setDealers(loadedDealers.map((dealer) => ({
         ...dealer,
         ...(usableById ? { logo_generated_light_usable: usableById.get(dealer.id) ?? null } : {}),
         ...(secondaryById?.get(dealer.id) ?? {}),
         ...(websiteById?.get(dealer.id) ?? {}),
+        ...savedLogoWidthFields(widthsById ? { data: widthsById.get(dealer.id) ?? null, error: null } : null),
       })))
       setLeads(leadResult.data ?? [])
       setIsLoading(false)

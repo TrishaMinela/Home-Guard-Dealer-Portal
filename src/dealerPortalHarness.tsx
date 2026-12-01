@@ -14,6 +14,18 @@ const blackLogo = mark('#000000', 'Sample Doors', '#000000')
 const partner = svg('<circle cx="52" cy="60" r="44" fill="#C2410C"/><text x="112" y="72" fill="#7C2D12" font-size="30" font-family="Arial" font-weight="700">Partner Co</text>')
 const partnerWhite = svg('<circle cx="52" cy="60" r="44" fill="#ffffff"/><text x="112" y="72" fill="#ffffff" font-size="30" font-family="Arial" font-weight="700">Partner Co</text>')
 
+// Synthetic shapes for logo width checks. Large files, so the location limits decide the automatic size.
+const shaped = (width: number, height: number, label: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="none"/><rect x="${width * 0.02}" y="${height * 0.08}" width="${Math.min(width, height) * 0.84}" height="${height * 0.84}" rx="${height * 0.12}" fill="#1D4E89"/><text x="${width * 0.02 + Math.min(width, height) * 0.42}" y="${height * 0.62}" text-anchor="middle" fill="#fff" font-size="${height * 0.36}" font-family="Arial" font-weight="700">PS</text>${width > height * 1.4 ? `<text x="${Math.min(width, height) * 0.95}" y="${height * 0.62}" fill="#12233d" font-size="${height * 0.34}" font-family="Arial" font-weight="700" textLength="${width - Math.min(width, height) * 0.95 - width * 0.03}" lengthAdjust="spacingAndGlyphs">${label}</text>` : ''}</svg>`)}`
+const shapes: Record<string, string> = {
+  wide: shaped(1600, 400, 'Prairie Sample'),
+  square: shaped(800, 800, ''),
+  tall: shaped(400, 900, ''),
+  small: shaped(120, 40, 'PS'),
+  large: shaped(2400, 760, 'Prairie Sample'),
+}
+// PSW-like hero layout with synthetic branding only: one large wide logo above the headline, nothing chosen yet.
+const pswLike = shaped(1500, 470, 'Prairie Sample')
+
 const sampleDealer = {
   id: '99999999-0000-4000-8000-000000000057',
   company_name: 'Sample Doors & Windows (TEST ONLY)',
@@ -40,6 +52,7 @@ const sampleDealer = {
   requested_slug: null,
   slug_request_status: null,
   slug_requested_at: null,
+  logo_widths_supported: true,
 } satisfies DealerAccount
 
 // ?fixture=legacy mirrors a dealer saved before explicit logo choices existed (variants unset, header placement,
@@ -72,6 +85,28 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
     logo_header_variant: null,
     logo_pages_variant: null,
   },
+  'psw-like': {
+    company_name: 'Prairie Sample Windows (TEST ONLY)',
+    logo_url: pswLike,
+    logo_placement: 'hero',
+    logo_header_variant: null,
+    logo_pages_variant: null,
+    logo_website_url: null,
+    primary_color: '#1D4E89',
+    secondary_color: '#12233D',
+  },
+  'psw-like-saved': {
+    company_name: 'Prairie Sample Windows (TEST ONLY)',
+    logo_url: pswLike,
+    logo_placement: 'hero',
+    logo_header_variant: null,
+    logo_pages_variant: null,
+    logo_website_url: null,
+    primary_color: '#1D4E89',
+    secondary_color: '#12233D',
+    logo_hero_width: 300,
+    logo_header_width: 200,
+  },
 }
 
 export function DealerPortalHarness() {
@@ -79,7 +114,15 @@ export function DealerPortalHarness() {
   const role = params.get('role') === 'member' ? 'member' : 'dealer_admin'
   const path = params.get('path') ?? '/company'
   const fixture = fixtures[params.get('fixture') ?? ''] ?? {}
-  const [dealer, setDealer] = useState<DealerAccount>({ ...sampleDealer, ...fixture })
+  // ?logo=wide|square|tall|small|large swaps Logo 1 for a synthetic shape. ?widths=off: width columns not installed yet.
+  const shape = shapes[params.get('logo') ?? '']
+  const widthsOff = params.get('widths') === 'off'
+  const [dealer, setDealer] = useState<DealerAccount>({
+    ...sampleDealer,
+    ...fixture,
+    ...(shape ? { logo_url: shape, logo_generated_light_url: null, logo_generated_black_url: null } : {}),
+    ...(widthsOff ? { logo_widths_supported: false, logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null } : {}),
+  })
   return (
     <MemoryRouter initialEntries={[path]}>
       <PortalLayout

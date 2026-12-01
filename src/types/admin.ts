@@ -32,6 +32,13 @@ export type AdminDealer = {
   logo_secondary_pages_variant?: 'original' | 'black' | 'white' | null
   logo_website_url?: string | null
   logo_secondary_website_url?: string | null
+  /** Optional desktop logo widths in px (proposed columns). Null keeps the automatic size. */
+  logo_header_width?: number | null
+  logo_hero_width?: number | null
+  logo_secondary_header_width?: number | null
+  logo_secondary_hero_width?: number | null
+  /** False when the width columns are not in the database yet. Not a column. */
+  logo_widths_supported?: boolean
   door_builder_appearance?: DoorBuilderAppearance | null
   website: string | null
   address: string | null

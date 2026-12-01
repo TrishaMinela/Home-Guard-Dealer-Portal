@@ -3,6 +3,7 @@ import type { AdminDealer } from '../types/admin'
 import { doorBuilderLogoPreview, isLightBrandColor, type DoorBuilderPreviewSurface } from '../utils/dealerLogoVariants'
 import { fontStacks } from '../utils/dealerTypography'
 import { logoWebsiteHref } from '../utils/logoWebsiteUrl'
+import { logoWidthAttributes, type LogoWidthArea } from '../utils/logoWidth'
 import {
   appearanceCssVars,
   appearanceEditorPayload,
@@ -13,6 +14,7 @@ import {
   type DoorBuilderAppearance,
 } from '../utils/doorBuilderAppearance'
 import '../styles/logoPair.css'
+import '../styles/logoWidth.css'
 import '../styles/doorBuilderPreview.css'
 import '../styles/dealerAppearance.css'
 
@@ -73,20 +75,27 @@ function LogoPair({
   primaryHref,
   secondaryHref,
   companyName,
+  area,
+  primaryWidth = null,
+  secondaryWidth = null,
 }: {
   primaryUrl: string | null
   secondaryUrl: string | null
   primaryHref: string | null
   secondaryHref: string | null
   companyName: string
+  /** Location, for the optional saved width. Same attributes and CSS as the live Door Builder. */
+  area: LogoWidthArea
+  primaryWidth?: number | null
+  secondaryWidth?: number | null
 }) {
   if (!primaryUrl) return <strong>{companyName}</strong>
-  const image = <img src={primaryUrl} alt={primaryHref ? '' : `${companyName} logo`} />
+  const image = <img src={primaryUrl} alt={primaryHref ? '' : `${companyName} logo`} {...logoWidthAttributes(area, primaryWidth)} />
   const linkedPrimary = primaryHref
     ? <a className="dealer-logo-link logo-pair__link" href={primaryHref} target="_blank" rel="noopener noreferrer" aria-label={`${companyName} website (opens in a new tab)`}>{image}</a>
     : image
   if (!secondaryUrl) return <span className="dealer-brand-mark">{linkedPrimary}</span>
-  const second = <img src={secondaryUrl} alt={secondaryHref ? '' : `${companyName} partner logo`} />
+  const second = <img src={secondaryUrl} alt={secondaryHref ? '' : `${companyName} partner logo`} {...logoWidthAttributes(area, secondaryWidth)} />
   return (
     <span className="dealer-brand-mark dealer-brand-mark--pair logo-pair">
       {linkedPrimary}
@@ -215,6 +224,9 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                     primaryHref={primaryHref}
                     secondaryHref={secondaryHref}
                     companyName={dealer.company_name}
+                    area="header"
+                    primaryWidth={dealer.logo_header_width}
+                    secondaryWidth={dealer.logo_secondary_header_width}
                   />}
                 </div>
                 <div className="dealer-header-actions">
@@ -229,7 +241,7 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                     <div className="home-hero-copy">
                       {heroLogos && (
                         <div className="dealer-hero-logo">
-                          <LogoPair primaryUrl={heroLogos.primaryUrl} secondaryUrl={heroLogos.showPair ? heroLogos.secondaryUrl : null} primaryHref={primaryHref} secondaryHref={secondaryHref} companyName={dealer.company_name} />
+                          <LogoPair primaryUrl={heroLogos.primaryUrl} secondaryUrl={heroLogos.showPair ? heroLogos.secondaryUrl : null} primaryHref={primaryHref} secondaryHref={secondaryHref} companyName={dealer.company_name} area="hero" primaryWidth={dealer.logo_hero_width} secondaryWidth={dealer.logo_secondary_hero_width} />
                         </div>
                       )}
                       <h1>Build a Door Made for <em>Your Home.</em></h1>
@@ -252,7 +264,7 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                 <div className="db-find find-my-door-app dealer-cobranded" data-appearance-mode={appearanceModeValue} style={style}>
                   <header className="find-my-door-header">
                     <div className="brand">
-                      {logos ? <LogoPair primaryUrl={logos.primaryUrl} secondaryUrl={logos.showPair ? logos.secondaryUrl : null} primaryHref={primaryHref} secondaryHref={secondaryHref} companyName={dealer.company_name} /> : <strong>{dealer.company_name}</strong>}
+                      {logos ? <LogoPair primaryUrl={logos.primaryUrl} secondaryUrl={logos.showPair ? logos.secondaryUrl : null} primaryHref={primaryHref} secondaryHref={secondaryHref} companyName={dealer.company_name} area="header" primaryWidth={dealer.logo_header_width} secondaryWidth={dealer.logo_secondary_header_width} /> : <strong>{dealer.company_name}</strong>}
                       <span className="app-name"><strong>HGI Door Finder</strong></span>
                     </div>
                     <a className="home-return find-my-door-builder-link" href="#builder" onClick={stop}>Door Builder</a>

@@ -1,0 +1,44 @@
+/* Optional dealer logo widths. Keep this file identical in the Portal and the Door Builder,
+   next to src/utils/logoWidth.ts, which explains the numbers.
+   Only an <img> with data-logo-width is affected. Without it (no saved width) nothing here
+   applies and each location keeps its automatic size.
+   The width is the saved desktop width times --logo-w-scale. The existing max-width and
+   max-height of each location still apply, so the logo never overflows or grows taller than
+   its location. object-fit: contain means it is never stretched or cropped. */
+
+/* The class is doubled on purpose: it must outrank the existing width: auto !important rules
+   (up to three classes, e.g. .db-appearance-preview.is-mobile .dealer-brand-mark img). */
+.dealer-brand-mark.dealer-brand-mark img[data-logo-area][data-logo-width] {
+  --logo-w-scale: 1;
+  width: calc(var(--logo-w) * var(--logo-w-scale)) !important;
+  height: auto !important;
+  object-fit: contain;
+}
+
+/* Two logos: the 46% share cap is measured against the pair's own width, which shrinks to fit sized
+   logos, so it would cut a saved width short. A sized logo drops that cap. The pair keeps max-width: 100%
+   and its logos may still shrink (flex), so the pair never overflows its location. */
+.dealer-brand-mark.dealer-brand-mark--pair > img[data-logo-area][data-logo-width] { max-width: none !important; }
+.dealer-brand-mark.dealer-brand-mark--pair > .dealer-logo-link:has(> img[data-logo-area][data-logo-width]) { max-width: none !important; }
+.dealer-brand-mark.dealer-brand-mark--pair > .dealer-logo-link > img[data-logo-area][data-logo-width] { max-width: 100% !important; }
+
+/* Live Door Builder breakpoints (styles.css, home.css, logoPair.css). Never inside the Portal preview. */
+@media (max-width: 900px) {
+  .dealer-brand-mark img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.666667; }
+  .dealer-brand-mark--pair img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.6875; }
+}
+@media (max-width: 700px) {
+  .dealer-brand-mark img[data-logo-area="hero"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.642857; }
+  .dealer-brand-mark--pair img[data-logo-area="hero"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.823529; }
+}
+@media (max-width: 560px) {
+  .dealer-brand-mark img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.469697; }
+  .dealer-brand-mark--pair img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.46875; }
+  .dealer-brand-mark--pair img[data-logo-area="hero"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.529412; }
+}
+
+/* Portal draft preview. Its simulated 390px mobile page follows the live site's 560px rules. */
+.db-appearance-preview.is-mobile .dealer-brand-mark img[data-logo-area="header"][data-logo-width] { --logo-w-scale: 0.469697; }
+.db-appearance-preview.is-mobile .dealer-brand-mark--pair img[data-logo-area="header"][data-logo-width] { --logo-w-scale: 0.46875; }
+.db-appearance-preview.is-mobile .dealer-brand-mark img[data-logo-area="hero"][data-logo-width] { --logo-w-scale: 0.642857; }
+.db-appearance-preview.is-mobile .dealer-brand-mark--pair img[data-logo-area="hero"][data-logo-width] { --logo-w-scale: 0.529412; }
