@@ -25,6 +25,12 @@ dual-logos-375: scrollWidth=375 viewport=375
 empty-logos-375: scrollWidth=375 viewport=375
 member-logos-375: scrollWidth=375 viewport=375
 legacy-moved-to-hero-1440: scrollWidth=1440 viewport=1440
-dual-header-logo1-original-logo2-white-1440: scrollWidth=1440 viewport=1440
+dual-independent-spot-hero-1440: scrollWidth=1440 viewport=1440
+dual-independent-spot-header-1440: scrollWidth=1440 viewport=1440
+dual-hero-white-contrast-tip-1440: scrollWidth=1440 viewport=1440
+dual-hero-white-contrast-tip-panel-1440: scrollWidth=1440 viewport=1440
 legacy-moved-to-hero-390: scrollWidth=390 viewport=390
-dual-header-logo1-original-logo2-white-390: scrollWidth=390 viewport=390
+dual-independent-spot-hero-390: scrollWidth=390 viewport=390
+dual-independent-spot-header-390: scrollWidth=390 viewport=390
+dual-hero-white-contrast-tip-390: scrollWidth=390 viewport=390
+dual-hero-white-contrast-tip-panel-390: scrollWidth=390 viewport=390
