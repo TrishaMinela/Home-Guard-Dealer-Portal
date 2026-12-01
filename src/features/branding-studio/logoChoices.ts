@@ -255,3 +255,46 @@ export function logoLocationsChanged(saved: LogoLocationChoices, draft: LogoLoca
 }
 
 export const LOCATION_CHOICE_LABEL: Record<LogoLocationChoice, string> = { primary: 'Logo 1', secondary: 'Logo 2', both: 'Both logos', none: 'None' }
+
+/** The four variation arguments, in logoVariantSavePlan order (hero1, header1, hero2, header2), for a set of choices. */
+export function variantArgs(choices: LogoChoices): [DealerLogoVariant | null, DealerLogoVariant | null, DealerLogoVariant | null, DealerLogoVariant | null] {
+  const columns = choiceColumns(choices)
+  return [columns.logo_header_variant, columns.logo_pages_variant, columns.logo_secondary_header_variant, columns.logo_secondary_pages_variant]
+}
+
+/**
+ * Logo layout columns one Studio save writes together (update_my_dealer_logo_layout): all of them or none of them.
+ * A column that is not present keeps its saved value.
+ */
+export type LogoLayoutChanges = Partial<{
+  logo_header_choice: LogoLocationChoice | null
+  logo_hero_choice: LogoLocationChoice | null
+  logo_display: 'single' | 'dual'
+  logo_placement: HomepageSpot
+  logo_header_variant: DealerLogoVariant | null
+  logo_pages_variant: DealerLogoVariant | null
+  logo_secondary_header_variant: DealerLogoVariant | null
+  logo_secondary_pages_variant: DealerLogoVariant | null
+  logo_header_width: number | null
+  logo_hero_width: number | null
+  logo_secondary_header_width: number | null
+  logo_secondary_hero_width: number | null
+}>
+
+/** Combines the changed logo settings into one write. Unchanged groups are passed as null and add nothing. */
+export function logoLayoutChanges(changed: {
+  locations: LogoLocationChoices | null
+  display: 'single' | 'dual' | null
+  placement: HomepageSpot | null
+  variants: Partial<Record<'logo_header_variant' | 'logo_pages_variant' | 'logo_secondary_header_variant' | 'logo_secondary_pages_variant', DealerLogoVariant | null>> | null
+  widths: ReturnType<typeof widthColumns> | null
+}): LogoLayoutChanges | null {
+  const changes: LogoLayoutChanges = {
+    ...(changed.locations ? { logo_header_choice: changed.locations.header, logo_hero_choice: changed.locations.hero } : {}),
+    ...(changed.display ? { logo_display: changed.display } : {}),
+    ...(changed.placement ? { logo_placement: changed.placement } : {}),
+    ...(changed.variants ?? {}),
+    ...(changed.widths ?? {}),
+  }
+  return Object.keys(changes).length ? changes : null
+}

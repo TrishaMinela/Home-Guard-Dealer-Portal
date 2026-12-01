@@ -7,7 +7,7 @@ import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
 import { LogoLocationStrip, StudioLogoManager } from '../components/StudioLogoManager'
 import { getDealerVisualizerUrl } from '../config/visualizer'
-import { choiceColumns, logoChoicesChanged, logoLocationsChanged, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoLocations, savedLogoWidths, widthColumns, type LogoArea, type LogoChoiceKey, type LogoChoices, type LogoWidths } from '../features/branding-studio/logoChoices'
+import { choiceColumns, logoChoicesChanged, logoLayoutChanges, logoLocationsChanged, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoLocations, savedLogoWidths, variantArgs, widthColumns, type LogoArea, type LogoChoiceKey, type LogoChoices, type LogoLayoutChanges, type LogoWidths } from '../features/branding-studio/logoChoices'
 import { legacyColumnsForLocations, type LogoLocationChoice, type LogoLocationChoices } from '../utils/logoLocations'
 import { STUDIO_SECTIONS, isLegacyBrandingTarget, runBrandingSave, studioSectionFromValue, type StudioSectionId } from '../features/branding-studio/sections'
 import { supabase } from '../lib/supabase'
@@ -294,15 +294,31 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     try {
     let current = dealer
     const tasks: Array<{ id: string; label: string; run: () => Promise<void> }> = []
-    if (pendingLocations) {
-      const next = pendingLocations
-      tasks.push({ id: 'locations', label: 'Header and Hero logos', run: async () => { current = await saveLocations(current, next) } })
-    }
-    if (display !== normalizeLogoDisplay(dealer.logo_display)) {
-      tasks.push({ id: 'display', label: 'Logo 2 display', run: async () => { current = await saveDisplay(current, display) } })
-    }
-    if (placement !== savedPlacement) {
-      tasks.push({ id: 'placement', label: 'Homepage logo spot', run: async () => { current = await savePlacement(current, placement) } })
+    const displayChanged = display !== normalizeLogoDisplay(dealer.logo_display)
+    const placementChanged = placement !== savedPlacement
+    const variantsChanged = choicesDraft != null && logoChoicesChanged(savedChoices, choicesDraft, display === 'dual')
+    if (widthsSupported) {
+      // Header/Hero logos, Logo 2 display, homepage spot, variations and widths are saved together in one write:
+      // all of them or none of them. Only changed columns are sent.
+      const changes = logoLayoutChanges({
+        locations: pendingLocations,
+        display: displayChanged ? display : null,
+        placement: placementChanged ? placement : null,
+        variants: variantsChanged && choicesDraft ? logoVariantSavePlan(display, ...variantArgs(choicesDraft)).fields : null,
+        widths: widthsDraft && logoWidthsChanged(savedWidths, widthsDraft, display === 'dual') ? logoWidthSaveFields(savedWidths, widthsDraft, display === 'dual') : null,
+      })
+      if (changes) tasks.push({ id: 'logo-layout', label: 'Logo settings', run: async () => { current = await saveLayout(current, changes) } })
+    } else {
+      // Before the logo layout database update: the existing functions, exactly as today.
+      if (displayChanged) {
+        tasks.push({ id: 'display', label: 'Logo 2 display', run: async () => { current = await saveDisplay(current, display) } })
+      }
+      if (placementChanged) {
+        tasks.push({ id: 'placement', label: 'Homepage logo spot', run: async () => { current = await savePlacement(current, placement) } })
+      }
+      if (variantsChanged && choicesDraft) {
+        tasks.push({ id: 'variants', label: 'Logo colors', run: async () => { current = await saveVariants(current, choicesDraft) } })
+      }
     }
     for (const link of [
       { id: 'primary-link', label: 'Logo 1 link', slot: 'primary' as const, draft: primaryLinkDraft, saved: dealer.logo_website_url },
@@ -318,13 +334,6 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
           current = await saveWebsite(link.slot, parsed.url)
         },
       })
-    }
-    if (choicesDraft && logoChoicesChanged(savedChoices, choicesDraft, display === 'dual')) {
-      tasks.push({ id: 'variants', label: 'Logo colors', run: async () => { current = await saveVariants(current, choicesDraft) } })
-    }
-    if (widthsDraft && logoWidthsChanged(savedWidths, widthsDraft, display === 'dual')) {
-      const fields = logoWidthSaveFields(savedWidths, widthsDraft, display === 'dual')
-      tasks.push({ id: 'widths', label: 'Logo sizes', run: async () => { current = await saveWidths(current, fields) } })
     }
     if (canEditAppearance && appearanceDraft !== undefined && !appearanceEquals(appearanceDraft, dealer.door_builder_appearance ?? null)) {
       tasks.push({ id: 'appearance', label: 'Colors', run: async () => { current = await saveAppearance(current, appearanceDraft) } })
@@ -363,21 +372,20 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     }
   }
 
-  /** Writes only the two Header/Hero logo choice columns. Variations, widths, spot and display are separate tasks. */
-  async function saveLocations(current: AdminDealer, value: LogoLocationChoices) {
-    const fields = { logo_header_choice: value.header, logo_hero_choice: value.hero }
+  /**
+   * Saves every changed logo layout column (Header/Hero logos, Logo 2 display, homepage spot, variations, widths)
+   * in ONE write, so a failure saves none of them. Dealer Admins use update_my_dealer_logo_layout (one UPDATE inside
+   * the database); Home Guard admins use one table update, which is also a single statement.
+   */
+  async function saveLayout(current: AdminDealer, changes: LogoLayoutChanges) {
     if (mode === 'admin') {
-      const { error: updateError } = await supabase.from('dealers').update(fields).eq('id', current.id)
+      const { error: updateError } = await supabase.from('dealers').update(changes).eq('id', current.id)
       if (updateError) throw updateError
-      return { ...current, ...fields }
+    } else {
+      const { error: saveError } = await supabase.rpc('update_my_dealer_logo_layout', { p_dealer_id: current.id, p_changes: changes })
+      if (saveError) throw saveError
     }
-    const { error: saveError } = await supabase.rpc('update_my_dealer_logo_locations', {
-      p_dealer_id: current.id,
-      p_logo_header_choice: value.header,
-      p_logo_hero_choice: value.hero,
-    })
-    if (saveError) throw saveError
-    return { ...current, ...fields }
+    return { ...current, ...changes }
   }
 
   async function saveDisplay(current: AdminDealer, value: DealerLogoDisplay) {
@@ -429,24 +437,6 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
       if (saveError) throw saveError
     }
     return { ...current, ...plan.fields }
-  }
-
-  /** Writes only the four width columns. Placement, display and variations are separate tasks and columns. */
-  async function saveWidths(current: AdminDealer, fields: ReturnType<typeof widthColumns>) {
-    if (mode === 'admin') {
-      const { error: updateError } = await supabase.from('dealers').update(fields).eq('id', current.id)
-      if (updateError) throw updateError
-      return { ...current, ...fields }
-    }
-    const { error: saveError } = await supabase.rpc('update_my_dealer_logo_widths', {
-      p_dealer_id: current.id,
-      p_logo_header_width: fields.logo_header_width,
-      p_logo_hero_width: fields.logo_hero_width,
-      p_logo_secondary_header_width: fields.logo_secondary_header_width,
-      p_logo_secondary_hero_width: fields.logo_secondary_hero_width,
-    })
-    if (saveError) throw saveError
-    return { ...current, ...fields }
   }
 
   async function saveAppearance(current: AdminDealer, value: DoorBuilderAppearance | null) {

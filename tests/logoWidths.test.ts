@@ -93,13 +93,17 @@ test.after(async () => {
 
 type Write = { url: string; body: Record<string, unknown> | null }
 
-async function open(query: string, { role = 'admin', width = 1440 }: { role?: 'admin' | 'member'; width?: number } = {}) {
+async function open(query: string, { role = 'admin', width = 1440, failLayout = false }: { role?: 'admin' | 'member'; width?: number; failLayout?: boolean } = {}) {
   const context = await browser!.newContext({ viewport: { width, height: 900 } })
   await context.addInitScript(() => window.localStorage.setItem('hgi:branding-studio-guide:v1:harness-dealer_admin', 'collapsed'))
   const writes: Write[] = []
   await context.route(`${supabase}/**`, async (route) => {
     const request = route.request()
     if (request.method() !== 'GET' && request.method() !== 'HEAD') writes.push({ url: request.url(), body: request.postDataJSON() as Record<string, unknown> | null })
+    if (failLayout && request.url().includes('/rpc/update_my_dealer_logo_layout')) {
+      await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: '22023', message: 'Logo width must be a whole number between 16 and 720 pixels.', details: null, hint: null }) })
+      return
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
   const page = await context.newPage()
@@ -160,8 +164,8 @@ test('a PSW-like large hero logo can be made smaller without a new file, and the
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
   const rpcs = writes.filter((write) => write.url.includes('/rpc/'))
-  assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_widths'])
-  assert.deepEqual(rpcs[0].body, { p_dealer_id: '99999999-0000-4000-8000-000000000057', p_logo_header_width: null, p_logo_hero_width: 300, p_logo_secondary_header_width: null, p_logo_secondary_hero_width: null })
+  assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_layout'])
+  assert.deepEqual(rpcs[0].body, { p_dealer_id: '99999999-0000-4000-8000-000000000057', p_changes: { logo_header_width: null, logo_hero_width: 300, logo_secondary_header_width: null, logo_secondary_hero_width: null } })
   assert.equal((await heroLogo(page)).width, 300)
   assert.equal(await save(page).isDisabled(), true)
   await context.close()
@@ -185,9 +189,8 @@ test('header and hero widths are independent, and moving the logo keeps both', a
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
   const rpcs = writes.filter((write) => write.url.includes('/rpc/'))
-  assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_widths'], 'moving back and forth saves no logo choice or placement')
-  assert.equal(rpcs[0].body?.p_logo_header_width, 150)
-  assert.equal(rpcs[0].body?.p_logo_hero_width, 300)
+  assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_layout'])
+  assert.deepEqual(rpcs[0].body?.p_changes, { logo_header_width: 150, logo_hero_width: 300, logo_secondary_header_width: null, logo_secondary_hero_width: null }, 'moving back and forth saves no logo choice or placement')
   await context.close()
 })
 
@@ -208,9 +211,10 @@ test('Discard restores the saved widths, and Use automatic size goes back to the
   assert.equal((await heroLogo(page)).width, 527)
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
-  const rpc = writes.find((write) => write.url.includes('update_my_dealer_logo_widths'))
-  assert.equal(rpc?.body?.p_logo_hero_width, null)
-  assert.equal(rpc?.body?.p_logo_header_width, null)
+  const rpc = writes.find((write) => write.url.includes('update_my_dealer_logo_layout'))
+  const changes = rpc?.body?.p_changes as Record<string, unknown> | undefined
+  assert.equal(changes?.logo_hero_width, null)
+  assert.equal(changes?.logo_header_width, null)
   await context.close()
 })
 
@@ -234,7 +238,8 @@ test('before the database update the width controls stay off and nothing else ch
   await page.locator('fieldset.studio-variants', { has: page.locator(heroNumber) }).locator('label.studio-variant', { has: page.locator('input[value="original"]') }).click()
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
-  assert.equal(writes.some((write) => write.url.includes('update_my_dealer_logo_widths')), false)
+  assert.equal(writes.some((write) => write.url.includes('update_my_dealer_logo_widths') || write.url.includes('update_my_dealer_logo_layout')), false)
+  assert.ok(writes.some((write) => write.url.includes('update_my_dealer_logo_variants')), 'the existing variation function still saves')
   await context.close()
 })
 
@@ -249,8 +254,30 @@ test('a low-contrast choice and a width save together; nothing blocks Save', asy
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
   const names = writes.filter((write) => write.url.includes('/rpc/')).map((write) => write.url.split('/rpc/')[1])
-  assert.ok(names.includes('update_my_dealer_logo_widths'))
-  assert.ok(names.includes('update_my_dealer_all_logo_variants'))
+  assert.deepEqual(names, ['update_my_dealer_logo_layout'], 'the color and the width are one write')
+  const changes = writes.find((write) => write.url.includes('/rpc/update_my_dealer_logo_layout'))?.body?.p_changes as Record<string, unknown>
+  assert.equal(changes.logo_header_width, 180)
+  assert.equal(changes.logo_pages_variant, 'black')
+  await context.close()
+})
+
+test('if the logo save fails, no logo setting is saved and the draft stays for another try', async () => {
+  const { page, context, writes } = await open('fixture=dual', { failLayout: true })
+  const header = page.locator('fieldset.studio-variants', { has: page.locator(headerNumber) })
+  await header.locator('label.studio-variant', { has: page.locator('input[value="black"]') }).click()
+  await page.locator(headerNumber).fill('180')
+  await chooseLocation(page, 'hero', 'none')
+  await save(page).click()
+  await page.getByText(/Logo settings failed/).first().waitFor()
+  const rpcs = writes.filter((write) => write.url.includes('/rpc/'))
+  assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_layout'], 'one write was tried; no other logo function ran before or after it')
+  const changes = rpcs[0].body?.p_changes as Record<string, unknown>
+  assert.equal(changes.logo_pages_variant, 'black')
+  assert.equal(changes.logo_header_width, 180)
+  assert.equal(changes.logo_hero_choice, 'none')
+  assert.equal(await save(page).isDisabled(), false, 'the unsaved changes are kept so Save can be tried again')
+  assert.equal(await page.locator(headerNumber).inputValue(), '180')
+  assert.equal(await header.locator('input[value="black"]').isChecked(), true)
   await context.close()
 })
 
@@ -262,8 +289,8 @@ test('Logo 2 has its own widths while two logos show', async () => {
   assert.deepEqual(pair, [null, '150'])
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
-  const rpc = writes.find((write) => write.url.includes('update_my_dealer_logo_widths'))
-  assert.deepEqual(rpc?.body, { p_dealer_id: '99999999-0000-4000-8000-000000000057', p_logo_header_width: null, p_logo_hero_width: null, p_logo_secondary_header_width: null, p_logo_secondary_hero_width: 150 })
+  const rpc = writes.find((write) => write.url.includes('update_my_dealer_logo_layout'))
+  assert.deepEqual(rpc?.body, { p_dealer_id: '99999999-0000-4000-8000-000000000057', p_changes: { logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: 150 } })
   await context.close()
 })
 

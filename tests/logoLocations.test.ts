@@ -238,14 +238,18 @@ test('a PSW-like dealer looks the same, then puts Logo 2 in the Header and keeps
 
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
-  assert.deepEqual(rpcNames(writes).sort(), ['update_my_dealer_all_logo_variants', 'update_my_dealer_logo_display', 'update_my_dealer_logo_locations', 'update_my_dealer_logo_widths'])
-  const locations = writes.find((write) => write.url.endsWith('/rpc/update_my_dealer_logo_locations'))
-  assert.deepEqual(locations?.body, { p_dealer_id: '99999999-0000-4000-8000-000000000057', p_logo_header_choice: 'secondary', p_logo_hero_choice: 'primary' })
-  assert.equal(writes.find((write) => write.url.endsWith('/rpc/update_my_dealer_logo_display'))?.body?.p_logo_display, 'dual')
-  assert.equal(rpcNames(writes).includes('update_my_dealer_logo_placement'), false, 'the hero stays the old spot, so placement is not written')
-  const variants = writes.find((write) => write.url.endsWith('/rpc/update_my_dealer_all_logo_variants'))?.body
-  assert.equal(variants?.p_logo_secondary_pages_variant, 'white')
-  assert.equal(variants?.p_logo_header_variant, null, 'Logo 1 hero color stays unset')
+  // Choices, Logo 2 display, colors and widths are ONE write: all of it is saved or none of it.
+  assert.deepEqual(rpcNames(writes), ['update_my_dealer_logo_layout'])
+  assert.equal(writes[0].body?.p_dealer_id, '99999999-0000-4000-8000-000000000057')
+  const changes = writes[0].body?.p_changes as Record<string, unknown>
+  assert.equal(changes.logo_header_choice, 'secondary')
+  assert.equal(changes.logo_hero_choice, 'primary')
+  assert.equal(changes.logo_display, 'dual')
+  assert.equal('logo_placement' in changes, false, 'the hero stays the old spot, so placement is not written')
+  assert.equal(changes.logo_secondary_pages_variant, 'white')
+  assert.equal(changes.logo_header_variant, null, 'Logo 1 hero color stays unset')
+  assert.equal(changes.logo_secondary_header_width, 150)
+  assert.equal(changes.logo_hero_width, 300)
   // After saving, the exact choices stay.
   assert.equal(await chosen(page, 'header'), 'secondary')
   assert.equal(await chosen(page, 'hero'), 'primary')
