@@ -295,7 +295,7 @@ export function DoorBuilderLeadWebhook({ dealerId, preview }: { dealerId: string
                 <div className="door-builder-webhook__actions">
                   <button className="button button--primary" type="submit" disabled={busy || !encryptionConfigured || !draft.trim()}>{isSaving ? 'Saving securely…' : 'Save Webhook'}</button>
                   <button className="button button--outline" type="button" disabled={busy || !configured} aria-describedby={warningId} onClick={() => setConfirmTest(true)}>{isTesting ? 'Testing…' : 'Test Connection'}</button>
-                  <a className="button button--outline" href="#door-builder-webhook-history">View Recent Leads</a>
+                  <a className="button button--outline" href="#door-builder-webhook-history">View Delivery History</a>
                   <button className="button button--outline door-builder-webhook__remove" type="button" disabled={busy || !configured} onClick={() => setConfirmRemove(true)}>Remove Webhook</button>
                 </div>
                 <dl className="door-builder-webhook__stats">
