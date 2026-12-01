@@ -1629,3 +1629,13 @@ body.admin-drawer-open { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .admin-sidebar, .admin-nav__chevron { transition: none; }
 }
+
+/* Notifications: unread first and highlighted, read ones kept as history, older ones paged. */
+.notification-summary { padding: 10px 18px 6px; color: var(--color-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.notification-entry--unread .notification-copy strong { font-weight: 800; }
+.notification-entry--read { opacity: .72; }
+.notification-entry--read .notification-copy strong { font-weight: 600; }
+.notification-unread-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--color-primary, #0d666c); vertical-align: middle; }
+.notification-read-tag { margin-left: 8px; padding: 1px 6px; border-radius: 999px; background: #eef1f1; color: var(--color-muted); font-size: 10px; font-weight: 700; }
+.notification-show-older { display: block; width: calc(100% - 36px); margin: 10px 18px 14px; padding: 9px 12px; border: 1px solid #d5dcdc; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.notification-show-older:hover, .notification-show-older:focus-visible { background: #f3f6f6; }

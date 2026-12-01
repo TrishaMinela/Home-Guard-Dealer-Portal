@@ -9,9 +9,7 @@ import {
   filterLeadContacts,
   findContactForLead,
   groupLeadsByContact,
-  LEAD_QUERY_ROW_LIMIT,
   leadContactMetrics,
-  leadTotalsMayBeIncomplete,
   matchingSubmissions,
   normalizePhone,
   paginate,
@@ -218,10 +216,4 @@ test('a returning contact is not new again, and admin totals keep dealerships ap
     [admin.totalContacts, admin.totalSubmissions, admin.newContactsThisMonth, admin.newContactsLast30Days, admin.submissionsMarkedNew],
     [33, 38, 9, 11, 34],
   )
-})
-
-test('totals are flagged as possibly incomplete only at the per-request row limit', () => {
-  assert.equal(LEAD_QUERY_ROW_LIMIT, 1000)
-  assert.equal(leadTotalsMayBeIncomplete(999), false)
-  assert.equal(leadTotalsMayBeIncomplete(1000), true)
 })

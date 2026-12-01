@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { NOTIFICATION_PAGE_SIZE, orderNotifications, unreadNotificationCount } from '../utils/notificationList'
 
 export type PortalNotification = {
   id: string
@@ -11,6 +12,8 @@ export type PortalNotification = {
   severity?: 'critical' | 'warning'
   occurredAt?: string
   occurrenceCount?: number
+  // Read notifications stay listed as history. Unset means unread.
+  isRead?: boolean
 }
 
 type NotificationLauncherProps = {
@@ -31,7 +34,11 @@ function BellIcon() {
 export function NotificationLauncher({ notifications, error = '', onNotificationOpen }: NotificationLauncherProps) {
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
-  const count = notifications.length
+  const [visibleCount, setVisibleCount] = useState(NOTIFICATION_PAGE_SIZE)
+  const ordered = orderNotifications(notifications)
+  const visible = ordered.slice(0, visibleCount)
+  const olderCount = ordered.length - visible.length
+  const count = unreadNotificationCount(notifications)
   const badgeLabel = count > 99 ? '99+' : String(count)
 
   function openNotification(notification: PortalNotification) {
@@ -61,13 +68,14 @@ export function NotificationLauncher({ notifications, error = '', onNotification
 
           {error && <div className="notification-drawer__error" role="alert">{error}</div>}
 
-          {count === 0 ? (
+          {ordered.length === 0 ? (
             <div className="notification-drawer__empty">No new notifications.</div>
           ) : (
             <div className="notification-drawer__list">
-              {notifications.map((notification) => (
+              <p className="notification-summary">{count === 0 ? 'No unread notifications' : `${count} unread`}</p>
+              {visible.map((notification) => (
                 <article
-                  className="notification-drawer__item"
+                  className={`notification-drawer__item notification-entry--${notification.isRead ? 'read' : 'unread'}`}
                   key={notification.id}
                   role="link"
                   tabIndex={0}
@@ -83,7 +91,7 @@ export function NotificationLauncher({ notifications, error = '', onNotification
                     {notification.type === 'request' ? 'URL' : notification.type === 'ai_issue' ? 'AI' : 'Lead'}
                   </div>
                   <div className="notification-copy">
-                    <p>{notification.title}{notification.severity && <span className={`issue-severity issue-severity--${notification.severity}`}>{notification.severity}</span>}</p>
+                    <p>{!notification.isRead && <span className="notification-unread-dot" aria-hidden="true" />}{notification.title}{notification.isRead && <span className="notification-read-tag">Read</span>}{notification.severity && <span className={`issue-severity issue-severity--${notification.severity}`}>{notification.severity}</span>}</p>
                     <strong>{notification.message}</strong>
                     {notification.occurrenceCount && notification.occurrenceCount > 1 ? <small>Occurred {notification.occurrenceCount} times</small> : null}
                     {notification.occurredAt && <small>{new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(notification.occurredAt))}</small>}
@@ -96,6 +104,11 @@ export function NotificationLauncher({ notifications, error = '', onNotification
                   </div>
                 </article>
               ))}
+              {olderCount > 0 && (
+                <button className="notification-show-older" type="button" onClick={() => setVisibleCount((current) => current + NOTIFICATION_PAGE_SIZE)}>
+                  Show older notifications ({olderCount} more)
+                </button>
+              )}
             </div>
           )}
         </aside>

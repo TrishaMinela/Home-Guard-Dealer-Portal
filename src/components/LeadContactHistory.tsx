@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Lead } from '../types/lead'
 import { formatPortalDateTime } from '../utils/dateTime'
 import {
@@ -23,6 +23,8 @@ type LeadContactHistoryProps = {
   related?: RelatedContact[]
   onOpenRelated?: (contact: LeadContact) => void
   onClose: () => void
+  // Called once for each submission the first time it is shown expanded.
+  onSubmissionViewed?: (leadId: string) => void
 }
 
 export function LeadStatusBadge({ status }: { status: string }) {
@@ -42,6 +44,7 @@ export function LeadContactHistory({
   related = [],
   onOpenRelated,
   onClose,
+  onSubmissionViewed,
 }: LeadContactHistoryProps) {
   const initiallyOpen = contact.submissions.some((lead) => lead.id === focusLeadId) ? focusLeadId! : contact.latest.id
   const [expanded, setExpanded] = useState<string[]>([initiallyOpen])
@@ -59,6 +62,16 @@ export function LeadContactHistory({
       document.body.classList.remove('has-dialog')
     }
   }, [onClose])
+
+  const reportedViews = useRef(new Set<string>())
+  useEffect(() => {
+    if (!onSubmissionViewed) return
+    for (const leadId of expanded) {
+      if (reportedViews.current.has(leadId)) continue
+      reportedViews.current.add(leadId)
+      onSubmissionViewed(leadId)
+    }
+  }, [expanded, onSubmissionViewed])
 
   useEffect(() => {
     // Opening an older submission's link scrolls to it; the latest one is already at the top.

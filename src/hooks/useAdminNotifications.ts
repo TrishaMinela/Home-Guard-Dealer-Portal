@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { PortalNotification } from '../components/NotificationLauncher'
+import { loadAllPages, ROW_PAGE_SIZE } from '../utils/rowPages'
 
 export type PersistedAdminNotification = PortalNotification & {
   receipt?: {
@@ -11,6 +12,7 @@ export type PersistedAdminNotification = PortalNotification & {
 }
 
 type NotificationRead = {
+  id: string
   notification_type: string
   source_id: string
   source_version: string
@@ -24,6 +26,8 @@ function rowKey(row: NotificationRead) {
   return `${row.notification_type}:${row.source_id}:${row.source_version}`
 }
 
+// Read receipts only record that this admin opened a notification. They never change a
+// lead's status; the lead record is not written at all.
 export function useAdminNotifications(allNotifications: PersistedAdminNotification[]) {
   const [readKeys, setReadKeys] = useState<Set<string>>(new Set())
   const [isLoading, setIsLoading] = useState(true)
@@ -33,19 +37,22 @@ export function useAdminNotifications(allNotifications: PersistedAdminNotificati
     let isCurrent = true
 
     async function loadReadReceipts() {
-      const { data, error: queryError } = await supabase
-        .from('notification_reads')
-        .select('notification_type, source_id, source_version')
+      // Row-level security returns only this admin's own receipts. They are read page by
+      // page (by id) so a long history is never cut at the per-request row limit.
+      const result = await loadAllPages<NotificationRead, string>((afterId) => {
+        const query = supabase.from('notification_reads').select('id, notification_type, source_id, source_version')
+        return (afterId ? query.gt('id', afterId) : query).order('id', { ascending: true }).limit(ROW_PAGE_SIZE)
+      }, (row) => row.id, (row) => row.id)
 
       if (!isCurrent) return
 
-      if (queryError) {
-        console.error('Failed to load notification read receipts.', queryError)
+      if (result.error) {
+        console.error('Failed to load notification read receipts.', result.error)
         setError('We could not load your notification history. Please refresh and try again.')
         setReadKeys(new Set())
       } else {
         setError('')
-        setReadKeys(new Set((data as NotificationRead[]).map(rowKey)))
+        setReadKeys(new Set(result.rows.map(rowKey)))
       }
 
       setIsLoading(false)
@@ -55,8 +62,12 @@ export function useAdminNotifications(allNotifications: PersistedAdminNotificati
     return () => { isCurrent = false }
   }, [])
 
+  // Every notification stays in the list; opened ones are marked read instead of removed.
   const notifications = useMemo(
-    () => allNotifications.filter((notification) => !notification.receipt || !readKeys.has(receiptKey(notification.receipt))),
+    () => allNotifications.map((notification) => ({
+      ...notification,
+      isRead: Boolean(notification.receipt && readKeys.has(receiptKey(notification.receipt))),
+    })),
     [allNotifications, readKeys],
   )
 
@@ -93,4 +104,3 @@ export function useAdminNotifications(allNotifications: PersistedAdminNotificati
 
   return { notifications, markAsRead, isLoading, error }
 }
-

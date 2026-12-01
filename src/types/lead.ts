@@ -32,4 +32,6 @@ export type LeadDataState = {
   leads: Lead[]
   isLoading: boolean
   error: string
+  // True only if loading stopped before the last page (a safety stop); see utils/rowPages.ts.
+  incomplete: boolean
 }

@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { LOGO_WIDTH_COLUMNS, savedLogoWidthFields, type LogoWidthRow } from '../utils/dealerSavedLogos'
 import type { AdminDataState, AdminDealer, AdminLead } from '../types/admin'
+import { leadCursorOf, leadsAfterCursorFilter, loadAllPages, ROW_PAGE_SIZE, type LeadCursor } from '../utils/rowPages'
 
 export function useAdminData(): AdminDataState {
   const [dealers, setDealers] = useState<AdminDealer[]>([])
   const [leads, setLeads] = useState<AdminLead[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [leadsIncomplete, setLeadsIncomplete] = useState(false)
   const [refreshVersion, setRefreshVersion] = useState(0)
 
   const refresh = useCallback(() => {
@@ -34,10 +36,16 @@ export function useAdminData(): AdminDataState {
           .from('dealers')
           .select('id, company_name, slug, logo_url, logo_light_url, logo_generated_light_url, logo_placement, primary_contact_name, email, phone, website, address, city, state, zip, primary_color, secondary_color, is_active, created_at, requested_slug, slug_request_status, slug_requested_at, heading_font_family, heading_font_weight, heading_font_size, body_font_family, body_font_weight, body_font_size, custom_heading_font_url, custom_heading_font_name, custom_heading_font_weight, custom_body_font_url, custom_body_font_name, custom_body_font_weight')
           .order('company_name', { ascending: true }),
-        supabase
-          .from('leads')
-          .select('id, submission_id, dealer_id, first_name, last_name, email, phone, address, city, state, zip, preferred_contact_method, project_timeline, comments, status, source, visualizer_url, utm_source, utm_medium, utm_campaign, utm_content, door_configuration, created_at, updated_at')
-          .order('created_at', { ascending: false }),
+        // Every page of leads, newest first, so nothing is cut at the per-request row limit.
+        loadAllPages<AdminLead, LeadCursor>((cursor) => {
+          const query = supabase
+            .from('leads')
+            .select('id, submission_id, dealer_id, first_name, last_name, email, phone, address, city, state, zip, preferred_contact_method, project_timeline, comments, status, source, visualizer_url, utm_source, utm_medium, utm_campaign, utm_content, door_configuration, created_at, updated_at')
+          return (cursor ? query.or(leadsAfterCursorFilter(cursor)) : query)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(ROW_PAGE_SIZE)
+        }, leadCursorOf, (lead) => lead.id),
       ])
 
       if (!isCurrent) return
@@ -87,7 +95,8 @@ export function useAdminData(): AdminDataState {
         ...(websiteById?.get(dealer.id) ?? {}),
         ...savedLogoWidthFields(widthsById ? { data: widthsById.get(dealer.id) ?? null, error: null } : null),
       })))
-      setLeads(leadResult.data ?? [])
+      setLeads(leadResult.error ? [] : leadResult.rows)
+      setLeadsIncomplete(!leadResult.error && !leadResult.complete)
       setIsLoading(false)
     }
 
@@ -98,5 +107,5 @@ export function useAdminData(): AdminDataState {
     }
   }, [refreshVersion])
 
-  return { dealers, leads, isLoading, error, refresh, replaceDealer }
+  return { dealers, leads, isLoading, error, leadsIncomplete, refresh, replaceDealer }
 }

@@ -93,3 +93,23 @@ export const syntheticLeads: Lead[] = [
     created_at: new Date(Date.UTC(2026, 9, 8 + index, 15)).toISOString(),
   })),
 ]
+
+// Many synthetic TEST ONLY leads for the "no silent truncation" tests. Every 7 leads share
+// one created_at (to exercise the id tie-break), and every email repeats 3 times so some
+// contacts have several submissions. Ids are deterministic and sort after the main fixture.
+export function bulkSyntheticLeads(count: number, dealerId: string | null, prefix = 'bbbbbbbb', newest = '2026-10-31T12:00:00.000Z'): Lead[] {
+  const start = Date.parse(newest)
+  return Array.from({ length: count }, (_, index) => {
+    const created = new Date(start - Math.floor(index / 7) * 60 * 60 * 1000).toISOString()
+    const person = Math.floor(index / 3)
+    return lead({
+      id: `${prefix}-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      dealer_id: dealerId,
+      first_name: `Bulk${person}`,
+      last_name: 'Sample',
+      email: `bulk${person}@${prefix}.example`,
+      created_at: created,
+      status: index % 5 === 0 ? 'contacted' : 'new',
+    })
+  })
+}

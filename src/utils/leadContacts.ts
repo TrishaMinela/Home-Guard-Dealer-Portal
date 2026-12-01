@@ -256,15 +256,6 @@ export function contactMatchLabel(matchedBy: LeadContactMatch): string {
   return 'No email: shown on its own'
 }
 
-// The lead lists are read with one request each, and Supabase returns at most this many
-// rows per request. Until server-side paging lands (a separate follow-up), contact and
-// submission totals only cover the newest rows that were loaded once this is reached.
-export const LEAD_QUERY_ROW_LIMIT = 1000
-
-export function leadTotalsMayBeIncomplete(loadedSubmissions: number): boolean {
-  return loadedSubmissions >= LEAD_QUERY_ROW_LIMIT
-}
-
 // The dashboards' reporting periods: the calendar month so far (browser time) and the
 // rolling last 30 days, the same periods the dealer dashboard has always used.
 export function leadReportingPeriods(now = new Date()) {
