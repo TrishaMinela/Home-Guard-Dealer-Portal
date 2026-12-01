@@ -29,7 +29,7 @@ test('saving one color keeps the other saved color keys', () => {
 
 test('dealer members see a disabled hint instead of editable company and branding controls', () => {
   const profile = readFileSync('src/pages/DealerCompanyProfilePage.tsx', 'utf8')
-  const studio = readFileSync('src/pages/BrandingStudioPage.tsx', 'utf8')
+  const studio = ['src/pages/BrandingStudioPage.tsx', 'src/components/StudioLogoManager.tsx', 'src/features/branding-studio/logoChoices.ts'].map((file) => readFileSync(file, 'utf8')).join('\n')
   const css = readFileSync('src/styles/brandingStudio.css', 'utf8')
   assert.match(profile, /Only Dealer Admins can change this/)
   assert.match(profile, /fieldset className="studio-lock" disabled=\{!canEditProfile\}/)

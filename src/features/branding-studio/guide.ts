@@ -1,4 +1,4 @@
-import type { StudioSectionId } from './sections'
+import type { StudioSectionId } from './sections.ts'
 
 export type GuideStep = {
   title: string
@@ -15,8 +15,8 @@ export const BRANDING_GUIDE_STEPS: readonly GuideStep[] = [
   },
   {
     title: 'Choose where it appears',
-    body: 'In Logo Display, pick one or two logos and place them in the header or above the headline.',
-    open: { section: 'placement', label: 'Open Logo Display' },
+    body: 'In Logos, pick Header or Hero for the homepage, then Original, White, or Black for each logo. Moving a logo never changes its color.',
+    open: { section: 'logos', label: 'Open Logos' },
   },
   {
     title: 'Adjust your colors',

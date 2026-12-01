@@ -6,7 +6,9 @@ test('legacy branding targets map onto studio categories', () => {
   assert.equal(studioSectionFromValue('#door-builder-appearance'), 'colors')
   assert.equal(studioSectionFromValue('heading-font-family'), 'typography')
   assert.equal(studioSectionFromValue('homepage-logo-selection'), 'logos')
-  assert.equal(studioSectionFromValue('pages-logo-selection'), 'placement')
+  assert.equal(studioSectionFromValue('pages-logo-selection'), 'logos')
+  // Logo Display & Placement was merged into Logos.
+  assert.equal(studioSectionFromValue('placement'), 'logos')
   assert.equal(studioSectionFromValue('not-a-section'), null)
 })
 

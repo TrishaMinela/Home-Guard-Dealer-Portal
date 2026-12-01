@@ -1,0 +1,396 @@
+import { useEffect, useState, type ChangeEvent } from 'react'
+import type { AdminDealer } from '../types/admin'
+import { inspectLogoAgainstSurface } from '../utils/readLogoForRemoval'
+import type { LogoInkSample } from '../utils/logoBackground'
+import {
+  doorBuilderHeaderSurface,
+  isLightBrandColor,
+  logoVariantOffers,
+  resolveBlackLogoUrl,
+  resolveWhiteLogoUrl,
+  secondaryLogoSource,
+  type DealerLogoDisplay,
+  type DealerLogoVariant,
+  type LogoInkStatus,
+  type LogoVariantOffer,
+} from '../utils/dealerLogoVariants'
+import {
+  VARIANT_LABEL,
+  areaBackground,
+  choiceKey,
+  effectiveLogo,
+  logoLocationSummary,
+  slotChoicesChanged,
+  type HomepageSpot,
+  type LogoArea,
+  type LogoChoiceKey,
+  type LogoChoices,
+  type LogoSlot,
+} from '../features/branding-studio/logoChoices'
+import { LogoFileStatus, type LogoFileStatusState } from './LogoFileStatus'
+
+const VARIANTS: DealerLogoVariant[] = ['original', 'white', 'black']
+
+export type StudioLogoActions = {
+  uploadPrimary: (event: ChangeEvent<HTMLInputElement>) => void
+  uploadSecondary: (event: ChangeEvent<HTMLInputElement>) => void
+  generatePrimary: (tone: 'white' | 'black') => void
+  generateSecondary: (tone: 'white' | 'black') => void
+  removePrimary: () => void
+  removeSecondary: () => void
+  removeCustomWhite: () => void
+  restoreOriginal: () => void
+}
+
+type Props = {
+  /** Saved dealer record (files, saved choices). */
+  dealer: AdminDealer
+  /** Dealer with every unsaved draft applied, used for backgrounds and the location summary. */
+  draftDealer: AdminDealer
+  choices: LogoChoices
+  savedChoices: LogoChoices
+  spot: HomepageSpot
+  savedSpot: HomepageSpot
+  display: DealerLogoDisplay
+  savedDisplay: DealerLogoDisplay
+  primaryLink: string
+  secondaryLink: string
+  primaryLinkDirty: boolean
+  secondaryLinkDirty: boolean
+  uploading: boolean
+  removalNotice: string
+  actions: StudioLogoActions
+  onChoice: (key: LogoChoiceKey, value: DealerLogoVariant | null) => void
+  onSpot: (spot: HomepageSpot) => void
+  onDisplay: (display: DealerLogoDisplay) => void
+  onPrimaryLink: (value: string) => void
+  onSecondaryLink: (value: string) => void
+}
+
+function fileName(url: string | null | undefined) {
+  if (!url) return ''
+  if (url.startsWith('data:')) return 'Current logo'
+  const path = url.split('?')[0] ?? url
+  return decodeURIComponent(path.split('/').pop() || 'logo')
+}
+
+function variantFile(customUrl: string | null | undefined, generatedUrl: string | null | undefined, usable: boolean | null | undefined): { state: LogoFileStatusState; name: string } {
+  if (customUrl) return { state: 'saved', name: fileName(customUrl) }
+  if (!generatedUrl) return { state: 'unavailable', name: '' }
+  if (usable === false) return { state: 'failed', name: fileName(generatedUrl) }
+  if (usable == null) return { state: 'unsaved', name: fileName(generatedUrl) }
+  return { state: 'saved', name: fileName(generatedUrl) }
+}
+
+/** Reads each logo file once to confirm it is transparent. Missing, unreadable or solid files stay disabled. */
+function useVariantOffers(dealer: AdminDealer) {
+  const background = doorBuilderHeaderSurface(dealer)
+  const second = secondaryLogoSource(dealer)
+  const urls = {
+    primary: { original: dealer.logo_url ?? null, white: resolveWhiteLogoUrl(dealer), black: resolveBlackLogoUrl(dealer) },
+    secondary: { original: second.logo_url ?? null, white: resolveWhiteLogoUrl(second), black: resolveBlackLogoUrl(second) },
+  }
+  const all = [...Object.values(urls.primary), ...Object.values(urls.secondary)].filter((url): url is string => Boolean(url))
+  const key = `${background}::${[...new Set(all)].join('|')}`
+  const [samples, setSamples] = useState<Record<string, LogoInkSample | 'unreadable'>>({})
+  useEffect(() => {
+    const [surface, list = ''] = key.split('::')
+    let active = true
+    for (const url of list.split('|').filter(Boolean)) {
+      void inspectLogoAgainstSurface(url, surface ?? background).then((sample) => {
+        if (active) setSamples((current) => ({ ...current, [url]: sample ?? 'unreadable' }))
+      })
+    }
+    return () => { active = false }
+  }, [key, background])
+  const status = (url: string | null): LogoInkStatus => (url ? samples[url] ?? 'pending' : 'missing')
+  const offers = (slot: LogoSlot) => logoVariantOffers(false, {
+    original: status(urls[slot].original),
+    white: status(urls[slot].white),
+    black: status(urls[slot].black),
+  })
+  return { urls, primary: offers('primary'), secondary: offers('secondary') }
+}
+
+function offerReason(variant: DealerLogoVariant, offer: LogoVariantOffer, hasLogo: boolean) {
+  if (offer.enabled) return null
+  if (!hasLogo) return 'Upload this logo first.'
+  if (offer.reason?.startsWith('Checking')) return 'Checking this file…'
+  if (variant === 'original') return offer.reason
+  return `Choose Generate ${VARIANT_LABEL[variant]} first.`
+}
+
+function VariantPicker({
+  slot,
+  area,
+  legend,
+  value,
+  shownVariant,
+  automatic,
+  followsLogo1,
+  offers,
+  urls,
+  background,
+  hasLogo,
+  disabled,
+  onChange,
+  onFollow,
+}: {
+  slot: LogoSlot
+  area: LogoArea
+  legend: string
+  value: DealerLogoVariant | null
+  shownVariant: DealerLogoVariant | null
+  automatic: boolean
+  followsLogo1: boolean
+  offers: Record<DealerLogoVariant, LogoVariantOffer>
+  urls: Record<DealerLogoVariant, string | null>
+  background: string
+  hasLogo: boolean
+  disabled: boolean
+  onChange: (value: DealerLogoVariant) => void
+  onFollow?: () => void
+}) {
+  const name = `studio-${slot}-${area}-variant`
+  return (
+    <fieldset className="studio-variants" disabled={disabled}>
+      <legend>{legend}</legend>
+      <div className="studio-variants__options">
+        {VARIANTS.map((variant) => {
+          const offer = offers[variant]
+          const reason = offerReason(variant, offer, hasLogo)
+          const url = urls[variant]
+          const selected = value === variant
+          const reasonId = `${name}-${variant}-reason`
+          return (
+            <label key={variant} className={`studio-variant${selected ? ' is-selected' : ''}${offer.enabled ? '' : ' is-disabled'}`}>
+              <input
+                type="radio"
+                name={name}
+                value={variant}
+                checked={selected}
+                disabled={!offer.enabled}
+                aria-describedby={reason ? reasonId : undefined}
+                onChange={() => onChange(variant)}
+              />
+              <span className="studio-variant__swatch" style={{ background }} aria-hidden="true">
+                {url && offer.enabled ? <img src={url} alt="" /> : <span>Not available</span>}
+              </span>
+              <span className="studio-variant__label">{VARIANT_LABEL[variant]}</span>
+              {reason ? <span id={reasonId} className="studio-variant__reason">{reason}</span> : null}
+              {!value && shownVariant === variant ? <span className="studio-variant__auto">Showing now</span> : null}
+            </label>
+          )
+        })}
+      </div>
+      {value == null && slot === 'primary' && hasLogo ? (
+        <p className="studio-variants__note">
+          {automatic && shownVariant
+            ? `Not chosen yet. The website picks automatically and shows ${VARIANT_LABEL[shownVariant]} here now. Choose one to keep it no matter where the logo sits.`
+            : 'Not chosen yet. Choose one to keep it no matter where the logo sits.'}
+        </p>
+      ) : null}
+      {value == null && slot === 'secondary' && followsLogo1 && hasLogo ? (
+        <p className="studio-variants__note">Not chosen yet, so Logo 2 follows Logo 1{shownVariant ? ` and shows ${VARIANT_LABEL[shownVariant]} here now` : ''}.</p>
+      ) : null}
+      {(() => {
+        const showing = value ?? shownVariant
+        if (!showing || showing === 'original') return null
+        const light = background === '#ffffff' || isLightBrandColor(background)
+        if ((showing === 'white' && light) || (showing === 'black' && !light)) {
+          return <p className="studio-variants__note studio-variants__note--warn">{VARIANT_LABEL[showing]} may be hard to see on this {light ? 'light' : 'dark'} background. Check the preview.</p>
+        }
+        return null
+      })()}
+      {value != null && !offers[value].enabled && !offers[value].reason?.startsWith('Checking') ? (
+        <p className="studio-variants__note">This saved choice&apos;s file is not available right now. It stays saved until you pick another.</p>
+      ) : null}
+      {slot === 'secondary' && value != null && onFollow ? (
+        <button type="button" className="studio-variants__follow" onClick={onFollow}>Match Logo 1 instead</button>
+      ) : null}
+    </fieldset>
+  )
+}
+
+function SaveState({ dirty }: { dirty: boolean }) {
+  return dirty
+    ? <span className="studio-logo__status studio-logo__status--unsaved" role="status">Unsaved changes</span>
+    : <span className="studio-logo__status studio-logo__status--saved" role="status"><span aria-hidden="true">✓ </span>Up to date</span>
+}
+
+export function StudioLogoManager(props: Props) {
+  const { dealer, draftDealer, choices, savedChoices, spot, savedSpot, display, savedDisplay, uploading, actions, onChoice } = props
+  const offers = useVariantOffers(dealer)
+  const dual = display === 'dual'
+  const [size, setSize] = useState<Record<LogoSlot, string>>({ primary: '', secondary: '' })
+  const homepageLabel = spot === 'header' ? 'Homepage header' : 'Homepage hero'
+
+  const pickers = (slot: LogoSlot, hasLogo: boolean, disabled: boolean) => (['homepage', 'pages'] as const).map((area) => {
+    const key = choiceKey(slot, area)
+    const shown = effectiveLogo({ ...draftDealer, logo_display: display }, choices, slot, area, spot)
+    return (
+      <VariantPicker
+        key={area}
+        slot={slot}
+        area={area}
+        legend={area === 'homepage' ? `${homepageLabel}` : 'Other pages (top bar)'}
+        value={choices[key]}
+        shownVariant={shown.variant}
+        automatic={shown.automatic}
+        followsLogo1={shown.followsLogo1}
+        offers={offers[slot]}
+        urls={offers.urls[slot]}
+        background={areaBackground(draftDealer, area, spot)}
+        hasLogo={hasLogo}
+        disabled={disabled}
+        onChange={(value) => onChoice(key, value)}
+        onFollow={slot === 'secondary' ? () => onChoice(key, null) : undefined}
+      />
+    )
+  })
+
+  const primaryDirty = slotChoicesChanged('primary', savedChoices, choices) || props.primaryLinkDirty
+  const secondaryDirty = (dual && slotChoicesChanged('secondary', savedChoices, choices)) || display !== savedDisplay || props.secondaryLinkDirty
+
+  return (
+    <div className="studio-logos">
+      <section className="studio-logos__intro" aria-labelledby="studio-logos-how">
+        <h3 id="studio-logos-how">How logo choices work</h3>
+        <p>Pick <strong>Header</strong> or <strong>Hero</strong> for the homepage, then <strong>Original</strong>, <strong>White</strong>, or <strong>Black</strong> for each spot. Moving a logo never changes its color.</p>
+      </section>
+
+      <article className="studio-logo studio-logo--slot" id="logo-original" aria-labelledby="studio-logo-1-title">
+        <div className="studio-logo__title">
+          <h3 id="studio-logo-1-title">Logo 1 <span className="studio-logo__role">Main logo</span></h3>
+          <SaveState dirty={primaryDirty} />
+        </div>
+        {dealer.logo_url ? (
+          <div className="studio-logo__row">
+            <div className="studio-logo__thumb"><img src={dealer.logo_url} alt="" onLoad={(event) => { const value = `${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`; setSize((current) => ({ ...current, primary: value })) }} /></div>
+            <div className="studio-logo__actions">
+              <label className="button button--outline">Replace Logo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={actions.uploadPrimary} /></label>
+              <span id="logo-white"><button type="button" className="button button--outline" disabled={uploading} onClick={() => actions.generatePrimary('white')}>Generate White</button></span>
+              <span id="logo-black"><button type="button" className="button button--outline" disabled={uploading} onClick={() => actions.generatePrimary('black')}>Generate Black</button></span>
+            </div>
+          </div>
+        ) : (
+          <div className="studio-logo__empty">
+            <p className="studio-logo__hint">No logo yet. Upload a logo first to unlock White, Black, and the color choices.</p>
+            <label className="button button--outline">Upload Original<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={actions.uploadPrimary} /></label>
+            <span id="logo-white"><button type="button" className="button button--outline" disabled title="Upload a logo first">Generate White</button></span>
+            <span id="logo-black"><button type="button" className="button button--outline" disabled title="Upload a logo first">Generate Black</button></span>
+          </div>
+        )}
+        <ul className="studio-logo__files" aria-label="Logo 1 files">
+          <li><span className="studio-logo__kind">Original</span>{dealer.logo_url ? <LogoFileStatus state="saved" name={fileName(dealer.logo_url)} detail={size.primary} /> : <LogoFileStatus state="unavailable" />}</li>
+          <li><span className="studio-logo__kind">White</span><LogoFileStatus {...variantFile(dealer.logo_light_url, dealer.logo_generated_light_url, dealer.logo_generated_light_usable)} /></li>
+          <li><span className="studio-logo__kind">Black</span><LogoFileStatus {...variantFile(dealer.logo_black_url, dealer.logo_generated_black_url, dealer.logo_generated_black_usable)} /></li>
+        </ul>
+        <section className="studio-logos__spot" id="homepage-logo-selection" tabIndex={-1} aria-labelledby="studio-logos-spot">
+          <div className="studio-logo__title">
+            <h4 id="studio-logos-spot">Homepage logo spot</h4>
+            <SaveState dirty={spot !== savedSpot} />
+          </div>
+          <p className="studio-logo__hint">Where the homepage shows your logo. Logo 2 sits next to it. Other pages always use the top bar.</p>
+          <div className="studio-segment-group" role="radiogroup" aria-label="Homepage logo spot">
+            {(['header', 'hero'] as const).map((value) => (
+              <label key={value} className={`studio-segment-option${spot === value ? ' is-selected' : ''}`}>
+                <input type="radio" name="studio-homepage-spot" value={value} checked={spot === value} onChange={() => props.onSpot(value)} />
+                <span><strong>{value === 'header' ? 'Header' : 'Hero'}</strong><small>{value === 'header' ? 'Top bar of the homepage' : 'Above the main headline'}</small></span>
+              </label>
+            ))}
+          </div>
+        </section>
+        <div className="studio-logo__pickers" id="pages-logo-selection" tabIndex={-1}>{pickers('primary', Boolean(dealer.logo_url), false)}</div>
+        <label className="studio-logo__link"><span className="studio-logo__link-label">Link when clicked <span>optional</span></span><input value={props.primaryLink} onChange={(event) => props.onPrimaryLink(event.target.value)} placeholder="https://example.com" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>
+        {dealer.logo_url ? (
+          <details className="studio-logo__more">
+            <summary>More file options</summary>
+            <div className="studio-logo__more-actions">
+              {dealer.logo_source_url ? <button type="button" className="button button--outline" onClick={actions.restoreOriginal}>Restore Original</button> : null}
+              {dealer.logo_light_url ? <button type="button" className="button button--outline" onClick={actions.removeCustomWhite}>Remove Custom White</button> : null}
+              <button type="button" className="button button--outline" onClick={actions.removePrimary}>Remove logo</button>
+            </div>
+          </details>
+        ) : null}
+        {props.removalNotice ? <p role="status" className="studio-logo__hint">{props.removalNotice}</p> : null}
+      </article>
+
+      <article className="studio-logo studio-logo--slot" id="logo-secondary" aria-labelledby="studio-logo-2-title">
+        <div className="studio-logo__title">
+          <h3 id="studio-logo-2-title">Logo 2 <span className="studio-logo__role">Optional partner logo</span></h3>
+          <SaveState dirty={secondaryDirty} />
+        </div>
+        <div className="studio-segment-group" role="radiogroup" aria-label="Show Logo 2">
+          {(['dual', 'single'] as const).map((value) => (
+            <label key={value} className={`studio-segment-option${display === value ? ' is-selected' : ''}`}>
+              <input type="radio" name="studio-logo-display" value={value} checked={display === value} onChange={() => props.onDisplay(value)} />
+              <span><strong>{value === 'dual' ? 'Show next to Logo 1' : 'Not shown'}</strong><small>{value === 'dual' ? 'Same spots as Logo 1' : 'Only Logo 1 appears'}</small></span>
+            </label>
+          ))}
+        </div>
+        <p className="studio-logo__hint">Marketing banners do not use these choices. They keep using Logo 1.</p>
+        {dealer.logo_secondary_url ? (
+          <div className="studio-logo__row">
+            <div className="studio-logo__thumb"><img src={dealer.logo_secondary_url} alt="" onLoad={(event) => { const value = `${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`; setSize((current) => ({ ...current, secondary: value })) }} /></div>
+            <div className="studio-logo__actions">
+              <label className="button button--outline">Replace Logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={actions.uploadSecondary} /></label>
+              <button type="button" className="button button--outline" disabled={uploading} onClick={() => actions.generateSecondary('white')}>Generate White</button>
+              <button type="button" className="button button--outline" disabled={uploading} onClick={() => actions.generateSecondary('black')}>Generate Black</button>
+            </div>
+          </div>
+        ) : (
+          <div className="studio-logo__empty">
+            <p className="studio-logo__hint">No second logo yet.{dual ? ' Until you add one, only Logo 1 appears.' : ''}</p>
+            <label className="button button--outline">Add Second Logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={actions.uploadSecondary} /></label>
+          </div>
+        )}
+        <ul className="studio-logo__files" aria-label="Logo 2 files">
+          <li><span className="studio-logo__kind">Original</span>{dealer.logo_secondary_url ? <LogoFileStatus state="saved" name={fileName(dealer.logo_secondary_url)} detail={size.secondary} /> : <LogoFileStatus state="unavailable" />}</li>
+          <li><span className="studio-logo__kind">White</span><LogoFileStatus {...variantFile(dealer.logo_secondary_light_url, dealer.logo_secondary_generated_light_url, dealer.logo_secondary_generated_light_usable)} /></li>
+          <li><span className="studio-logo__kind">Black</span><LogoFileStatus {...variantFile(dealer.logo_secondary_black_url, dealer.logo_secondary_generated_black_url, dealer.logo_secondary_generated_black_usable)} /></li>
+        </ul>
+        {dual ? (
+          <div className="studio-logo__pickers">{pickers('secondary', Boolean(dealer.logo_secondary_url), !dealer.logo_secondary_url)}</div>
+        ) : (
+          <p className="studio-logo__hint">Choose &ldquo;Show next to Logo 1&rdquo; to pick Logo 2&apos;s colors.</p>
+        )}
+        <label className="studio-logo__link"><span className="studio-logo__link-label">Link when clicked <span>optional</span></span><input value={props.secondaryLink} onChange={(event) => props.onSecondaryLink(event.target.value)} placeholder="https://example.com" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>
+        {dealer.logo_secondary_url ? (
+          <details className="studio-logo__more">
+            <summary>More file options</summary>
+            <div className="studio-logo__more-actions">
+              <button type="button" className="button button--outline" onClick={actions.removeSecondary}>Remove second logo</button>
+            </div>
+          </details>
+        ) : null}
+      </article>
+    </div>
+  )
+}
+
+/** One line per website location naming the logo and variation it shows. Sits under the preview so it is always in view. */
+export function LogoLocationStrip({ dealer, choices, spot }: { dealer: AdminDealer; choices: LogoChoices; spot: HomepageSpot }) {
+  const rows = logoLocationSummary(dealer, choices, spot)
+  return (
+    <section className="studio-where" aria-label="Where your logos appear">
+      <h3 className="studio-where__title">Where your logos appear</h3>
+      <dl>
+        {rows.map((row) => (
+          <div key={row.id} className="studio-where__row">
+            <dt>{row.id === 'homepage' ? (spot === 'header' ? 'Homepage header' : 'Homepage hero') : 'Other pages'}</dt>
+            <dd>
+              {row.logos.length === 0 ? <span className="studio-where__empty">No logo yet</span> : row.logos.map((logo) => (
+                <span key={logo.slot} className="studio-where__chip">
+                  {logo.label} · {logo.missing ? 'file missing' : logo.variant ? VARIANT_LABEL[logo.variant] : 'Current file'}
+                  {logo.automatic && !logo.followsLogo1 ? ' (automatic)' : ''}
+                  {logo.followsLogo1 ? ' (matches Logo 1)' : ''}
+                </span>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}

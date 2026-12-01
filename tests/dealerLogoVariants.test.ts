@@ -142,9 +142,10 @@ test('null logo variants keep the Door Builder legacy choice and the Portal does
 
 test('admin and dealer branding settings share the same choices and saved fields', async () => {
   const component = await readFile(new URL('../src/components/DealerLogoVariantSettings.tsx', import.meta.url), 'utf8')
-  const studio = await readFile(new URL('../src/pages/BrandingStudioPage.tsx', import.meta.url), 'utf8')
-  assert.match(studio, /<DealerLogoVariantSettings/)
-  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, variants\.header, variants\.pages/)
+  const studio = (await Promise.all(['../src/pages/BrandingStudioPage.tsx', '../src/components/StudioLogoManager.tsx'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')))).join('\n')
+  assert.match(studio, /<StudioLogoManager/)
+  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, next\.homepage1, next\.pages1/)
+  assert.match(studio, /!offer\.enabled/)
   assert.doesNotMatch(studio, /Homepage\/Header Logo|Normal Pages Logo|Original Colored Logo|White\/Light Logo/)
   assert.match(component, /!offer\.enabled/)
   assert.match(studio, /\.update\(plan\.fields\)/)
@@ -168,7 +169,7 @@ test('branding settings expose independent homepage and pages logo choices', asy
   assert.match(component, /secondary color/)
   assert.doesNotMatch(component, /DOOR_BUILDER_PAGE_BACKGROUND/)
   assert.doesNotMatch(component, /headerContrastPlate|logo-variant-preview__plate/)
-  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, variants\.header, variants\.pages/)
+  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, next\.homepage1, next\.pages1/)
   assert.match(studio, /update_my_dealer_logo_variants/)
   const styles = await readFile(new URL('../src/App.css', import.meta.url), 'utf8')
   assert.match(styles, /@media\(max-width:720px\)\{\.logo-variant-settings/)

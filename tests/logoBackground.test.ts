@@ -88,11 +88,11 @@ test('an already transparent logo is left unchanged and the reason is shown', as
   assert.equal(result.confident, false)
   if (result.confident) return
   assert.match(result.reason, /already has a transparent background/)
-  const studio = await readFile(new URL('../src/pages/BrandingStudioPage.tsx', import.meta.url), 'utf8')
+  const studio = (await Promise.all(['../src/pages/BrandingStudioPage.tsx', '../src/components/StudioLogoManager.tsx'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')))).join('\n')
   for (const page of [studio]) {
     assert.match(page, /setRemovalNotice\(inspected\.confident/)
     assert.match(page, /: inspected\.reason\)/)
-    assert.match(page, /role="status">\{removalNotice\}/)
+    assert.match(page, /role="status"[^>]*>\{props\.removalNotice\}/)
     assert.match(page, /Restore Original/)
     const preview = page.slice(page.indexOf('if (inspected.confident && inspected.png)'), page.indexOf('setRemovalNotice(inspected.confident'))
     assert.match(preview, /setRemoval\(\{/)

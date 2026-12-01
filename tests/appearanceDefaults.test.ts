@@ -333,7 +333,7 @@ async function openStudio(page: Page, role: 'admin' | 'member' = 'admin') {
 test('the branding studio keeps a large preview and moves the homepage logo between header and hero', async () => {
   const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } })
   await openStudio(page)
-  await page.getByRole('button', { name: 'Logo Display' }).click()
+  // Logo Display & Placement now lives in the Logos tab, which opens first.
   await page.getByRole('radio', { name: /Hero/ }).check()
   assert.equal(await page.locator('.branding-studio__status').innerText(), 'Unsaved changes')
   assert.equal(await page.locator('.db-appearance-preview header .logo-pair, .db-appearance-preview header .dealer-brand-mark').count(), 0)
@@ -503,7 +503,6 @@ test('studio drafts survive categories and discard, and a partial save names the
   await openStudio(page)
   await page.getByRole('button', { name: 'Mobile', exact: true }).click()
   assert.deepEqual(writes, [])
-  await page.getByRole('button', { name: 'Logo Display' }).click()
   await page.getByRole('radio', { name: /Hero/ }).check()
   await page.getByRole('button', { name: 'Colors', exact: true }).click()
   await page.locator('#studio-header-color').fill('#ff0000')
@@ -512,7 +511,7 @@ test('studio drafts survive categories and discard, and a partial save names the
   await page.getByRole('button', { name: 'Save Changes' }).click()
   await page.locator('.branding-studio__toolbar .branding-studio__save-alert').waitFor()
   const alert = await page.locator('.branding-studio__toolbar .branding-studio__save-alert').innerText()
-  assert.match(alert, /Saved Logo Display & Placement/)
+  assert.match(alert, /Saved Homepage logo spot/)
   assert.match(alert, /Colors failed: colors rejected/)
   page.once('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: 'Discard' }).click()
@@ -523,7 +522,7 @@ test('studio drafts survive categories and discard, and a partial save names the
 test('leaving the studio with unsaved changes asks first and Back returns to the dealer', async () => {
   const page = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
   await openStudio(page)
-  await page.getByRole('button', { name: 'Logo Display' }).click()
+  // Logo Display & Placement now lives in the Logos tab, which opens first.
   await page.getByRole('radio', { name: /Hero/ }).check()
   let asked = false
   page.once('dialog', (dialog) => { asked = true; void dialog.dismiss() })
@@ -621,7 +620,7 @@ test('a successful studio save clears the colors draft and keeps the save result
     assert.match(await page.locator('.branding-studio__message.is-error').innerText(), /Colors failed: colors rejected/)
     assert.equal(await alertInView(page), true, `${width}px failed save alert is off screen`)
     if (width < 1024) await page.getByRole('button', { name: 'Close', exact: true }).click()
-    await page.getByRole('button', { name: 'Logo Display' }).click()
+    await page.getByRole('button', { name: 'Logos', exact: true }).click()
     if (width < 1024) {
       await page.getByRole('button', { name: 'Edit Settings' }).evaluate((element) => {
         if (element instanceof HTMLButtonElement) element.click()
@@ -636,7 +635,7 @@ test('a successful studio save clears the colors draft and keeps the save result
     })
     await page.locator('.branding-studio__save-alert').first().waitFor()
     const partial = await page.locator('.branding-studio__save-alert').first().innerText()
-    assert.match(partial, /Saved Logo Display & Placement/)
+    assert.match(partial, /Saved Homepage logo spot/)
     assert.match(partial, /Colors failed:/)
     assert.equal(await alertInView(page), true, `${width}px partial save alert is off screen`)
     if (width < 1024) await page.getByRole('button', { name: 'Close', exact: true }).click()
@@ -757,7 +756,7 @@ test('each branding category scrolls its last control into view', async () => {
   await openStudio(page)
   for (const size of [{ width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size)
-    for (const name of ['Logos', 'Logo Display', 'Colors']) {
+    for (const name of ['Logos', 'Colors']) {
       await page.getByRole('button', { name, exact: true }).click()
       const editor = page.locator('.branding-studio__editor')
       const box = await editor.boundingBox()
@@ -864,11 +863,11 @@ test('the preview box stays the same across categories and Save stays clickable'
     }
   })
   const first = await box()
-  for (const name of ['Logo Display', 'Colors', 'Logos']) {
+  for (const name of ['Colors', 'Logos']) {
     await page.getByRole('button', { name, exact: true }).click()
     assert.deepEqual(await box(), first, name)
   }
-  await page.getByRole('button', { name: 'Logo Display' }).click()
+  assert.equal(await page.getByRole('button', { name: 'Logo Display', exact: true }).count(), 0)
   await page.getByRole('radio', { name: /Hero/ }).check()
   const save = page.getByRole('button', { name: 'Save Changes' }).first()
   const hit = await save.evaluate((element) => {

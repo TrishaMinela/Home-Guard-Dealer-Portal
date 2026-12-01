@@ -1,6 +1,5 @@
 export const STUDIO_SECTIONS = [
   { id: 'logos', label: 'Logos' },
-  { id: 'placement', label: 'Logo Display & Placement' },
   { id: 'colors', label: 'Colors' },
   { id: 'typography', label: 'Typography' },
 ] as const
@@ -17,8 +16,10 @@ const LEGACY_SECTION: Record<string, StudioSectionId> = {
   'logo-white': 'logos',
   'logo-black': 'logos',
   'homepage-logo-selection': 'logos',
-  'pages-logo-selection': 'placement',
-  placement: 'placement',
+  'pages-logo-selection': 'logos',
+  // Logo Display & Placement was merged into Logos. Old links still open the right place.
+  placement: 'logos',
+  'logo-display': 'logos',
   colors: 'colors',
   'door-builder-appearance': 'colors',
   design: 'typography',

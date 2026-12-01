@@ -111,7 +111,7 @@ test('the second logo matches Door Builder and stays on the selected file', () =
 test('dual logo migration is additive and marketing banners stay on the first logo', () => {
   const migration = readFileSync('supabase/migrations/20261119000000_add_dealer_dual_logo.sql', 'utf8')
   const banners = readFileSync('src/features/marketing-banners/logos.ts', 'utf8')
-  const studio = readFileSync('src/pages/BrandingStudioPage.tsx', 'utf8')
+  const studio = ['src/pages/BrandingStudioPage.tsx', 'src/components/StudioLogoManager.tsx', 'src/features/branding-studio/logoChoices.ts'].map((file) => readFileSync(file, 'utf8')).join('\n')
   assert.match(migration, /logo_display text not null default 'single'/)
   assert.match(migration, /logo_display in \('single', 'dual'\)/)
   assert.match(migration, /update_my_dealer_logo_display/)
@@ -133,13 +133,13 @@ test('dual logo migration is additive and marketing banners stay on the first lo
   assert.match(migration, /logo-secondary\(-light\|-black\|-source\)\?/)
   assert.match(migration, /Rollback:/)
   assert.doesNotMatch(banners, /logo_secondary_/)
-  assert.match(studio, /DealerLogoDisplaySettings/)
+  assert.match(studio, /name="studio-logo-display"/)
   assert.match(studio, /Marketing banners do not use these choices/)
 })
 
 test('dual logo choices save together and a failure restores the saved choices', () => {
   const migration = readFileSync('supabase/migrations/20261119000000_add_dealer_dual_logo.sql', 'utf8')
-  const studio = readFileSync('src/pages/BrandingStudioPage.tsx', 'utf8')
+  const studio = ['src/pages/BrandingStudioPage.tsx', 'src/components/StudioLogoManager.tsx', 'src/features/branding-studio/logoChoices.ts'].map((file) => readFileSync(file, 'utf8')).join('\n')
   const component = readFileSync('src/components/DealerLogoVariantSettings.tsx', 'utf8')
   const fnStart = migration.indexOf('create or replace function public.update_my_dealer_all_logo_variants')
   const fnEnd = migration.indexOf('revoke all on function public.update_my_dealer_all_logo_variants')
@@ -170,7 +170,7 @@ test('dual logo choices save together and a failure restores the saved choices',
   })
 
   assert.match(studio, /plan\.mode === 'primary'/)
-  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, variants\.header, variants\.pages, variants\.secondaryHeader, variants\.secondaryPages\)/)
+  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, next\.homepage1, next\.pages1, next\.homepage2, next\.pages2\)/)
   assert.doesNotMatch(studio, /update_my_dealer_secondary_logo_variants/)
   assert.match(studio, /update_my_dealer_logo_variants/)
   assert.match(studio, /update_my_dealer_all_logo_variants/)
