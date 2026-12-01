@@ -1,0 +1,29 @@
+PASS applying both proposals changes no lead row
+PASS applying both proposals changes no RLS policy or table grant on leads
+PASS public.lead_contact_key is SECURITY INVOKER
+PASS public.lead_contact_key pins search_path to empty
+PASS public.lead_contact_key is read-only (stable or immutable)
+PASS public.lead_contact_key: anon has no EXECUTE
+PASS public.lead_contact_key: PUBLIC has no EXECUTE
+PASS public.lead_contact_key: authenticated has EXECUTE
+PASS public.lead_contact_metrics is SECURITY INVOKER
+PASS public.lead_contact_metrics pins search_path to empty
+PASS public.lead_contact_metrics is read-only (stable or immutable)
+PASS public.lead_contact_metrics: anon has no EXECUTE
+PASS public.lead_contact_metrics: PUBLIC has no EXECUTE
+PASS public.lead_contact_metrics: authenticated has EXECUTE
+PASS anon cannot call lead_contact_key
+PASS anon cannot call lead_contact_metrics
+PASS admin: metrics count every submission
+PASS admin: metrics count every contact
+PASS admin: HGI-only metrics count only HGI direct
+PASS dealer: metrics count only their dealership
+PASS dealer: metrics for another dealership or HGI direct are zero
+PASS second dealer sees only their own dealership
+PASS member of an inactive dealership sees nothing
+PASS signed-in user with no dealership sees nothing
+PASS rollback removes every proposed function, index and the generated column
+PASS rollback leaves the live indexes on leads
+PASS rollback changes no lead row, policy or grant
+PASS both proposals re-apply cleanly after rollback, and twice in a row
+{"checks": 28, "failed": []}
