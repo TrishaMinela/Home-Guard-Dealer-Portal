@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
-import { buildSampleZapierLead, DEFAULT_SAMPLE_CONTACT, SAMPLE_DOOR_FIELDS, SAMPLE_LEAD_NOTE, sampleContactFromInput } from './sampleDoorBuilderLead.js'
+import { buildSampleZapierLead, DEFAULT_SAMPLE_CONTACT, doorBuilderLeadSource, SAMPLE_DOOR_FIELDS, SAMPLE_LEAD_NOTE, SAMPLE_SUBMITTED_AT_PREVIEW, ZAPIER_TEST_ACCEPTED_NOTE, type SampleZapierLead } from './sampleDoorBuilderLead.js'
+
+export { doorBuilderLeadSource }
 
 // Door Builder Catch Hook rules. Tests load this module directly.
 
@@ -128,52 +130,55 @@ export function maskZapierCatchHookUrl(webhookUrl: string): string {
   return `https://${ZAPIER_CATCH_HOOK_HOST}/hooks/catch/${visible}••••/••••/`
 }
 
-export function doorBuilderLeadSource(slug: string): string {
-  if (slug === 'americas-best-windows-and-doors') return 'AB'
-  if (slug === 'wdm') return 'WDM'
-  return `${slug}-door-builder-lead`
-}
-
 export function doorBuilderWebhookTestPayload(dealer: { slug: string; companyName: string }, submittedAt: string) {
-  return {
-    test: true,
-    submitted_at: submittedAt,
-    first_name: '',
-    last_name: '',
-    full_name: '',
-    email: '',
-    phone: '',
-    postal_code: '',
-    notes: 'Door Builder webhook connection test. This is not a customer lead.',
-    door_configuration: '',
-    door_line: '',
-    door_style: '',
-    sidelite_placement: '',
-    sidelite_slab: '',
-    sidelite_glass: '',
-    main_door_glass: '',
-    door_finish_type: '',
-    door_finish_color: '',
-    jamb_type: '',
-    jamb_finish_type: '',
-    jamb_finish_color: '',
-    hardware: '',
-    lock_setup: '',
-    door_swing: '',
-    hinge_option: '',
-    lead_source: doorBuilderLeadSource(dealer.slug),
-    dealer_name: dealer.companyName,
-    dealer_slug: dealer.slug,
-  }
+  return buildSampleZapierLead({
+    contact: { ...DEFAULT_SAMPLE_CONTACT, note: '' },
+    dealer: { ...dealer, leadSource: doorBuilderLeadSource(dealer.slug) },
+    submittedAt,
+  })
 }
 
 export function testConnectionMessage(httpStatus: number | null, redirected: boolean) {
   if (redirected) return 'Zapier responded with a redirect. The redirect was not followed, so the test was not accepted.'
   if (httpStatus === null) return 'Zapier did not accept the test request. No HTTP status was returned.'
-  if (httpStatus >= 200 && httpStatus < 300) {
-    return `Zapier accepted the test request (HTTP ${httpStatus}). This does not mean the rest of the Zap succeeded.`
+  if (httpStatus >= 200 && httpStatus < 300) return ZAPIER_TEST_ACCEPTED_NOTE
+  return `Zapier did not accept the test (HTTP ${httpStatus}). No lead was saved, and no other systems were contacted.`
+}
+
+export type ConnectionTestResult = {
+  accepted: boolean
+  httpStatus: number | null
+  testedAt: string
+  message: string
+  zapierStatus: string | null
+  zapierId: string | null
+  payload: SampleZapierLead
+}
+
+function zapierToken(value: unknown) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > 80 || !/^[\w.:-]+$/.test(trimmed)) return null
+  return trimmed
+}
+
+async function readZapierReceipt(response: Response) {
+  let text = ''
+  try {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    text = new TextDecoder().decode(bytes.subarray(0, 4096))
+  } catch {
+    return { zapierStatus: null, zapierId: null }
   }
-  return `Zapier did not accept the test request (HTTP ${httpStatus}). No customer lead was sent.`
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>
+    return {
+      zapierStatus: zapierToken(parsed.status),
+      zapierId: zapierToken(parsed.id) ?? zapierToken(parsed.request_id) ?? zapierToken(parsed.attempt),
+    }
+  } catch {
+    return { zapierStatus: null, zapierId: null }
+  }
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -230,7 +235,7 @@ async function publicFailures(store: DoorBuilderWebhookStore, dealerId: string, 
   })
 }
 
-async function snapshot(store: DoorBuilderWebhookStore, dealer: { id: string; slug: string; companyName: string }, encryptionConfigured: boolean, current: { webhookId: string; fingerprint: string } | null, notice?: string, test?: { accepted: boolean; httpStatus: number | null; testedAt: string; message: string }) {
+async function snapshot(store: DoorBuilderWebhookStore, dealer: { id: string; slug: string; companyName: string }, encryptionConfigured: boolean, current: { webhookId: string; fingerprint: string } | null, notice?: string, test?: ConnectionTestResult) {
   const [webhook, audit, failures] = await Promise.all([
     store.findWebhook(dealer.id),
     store.listAudit(dealer.id),
@@ -239,11 +244,10 @@ async function snapshot(store: DoorBuilderWebhookStore, dealer: { id: string; sl
   return {
     encryptionConfigured,
     webhook: webhook ? presentWebhook(webhook) : emptyWebhook(),
-    sampleLead: buildSampleZapierLead({
+    samplePayload: buildSampleZapierLead({
       contact: { ...DEFAULT_SAMPLE_CONTACT, note: '' },
-      dealer: { ...dealer, leadSource: doorBuilderLeadSource(dealer.slug) },
-      submittedAt: 'Set when the test is sent',
-      testSubmissionId: 'test-…',
+      dealer: { ...(safeDealerIdentity(dealer) ?? dealer), leadSource: doorBuilderLeadSource(dealer.slug) },
+      submittedAt: SAMPLE_SUBMITTED_AT_PREVIEW,
     }),
     sampleDoor: SAMPLE_DOOR_FIELDS,
     sampleContact: DEFAULT_SAMPLE_CONTACT,
@@ -300,16 +304,18 @@ async function postCatchHook(destination: string, body: unknown, fetchImpl: type
     })
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
-    return { accepted: false, httpStatus: null as number | null, redirected: false, timedOut }
+    return { accepted: false, httpStatus: null as number | null, redirected: false, timedOut, zapierStatus: null, zapierId: null }
   }
   const redirected = (response.status >= 300 && response.status < 400) || response.type === 'opaqueredirect'
-  await response.arrayBuffer().catch(() => undefined)
+  const receipt = await readZapierReceipt(response)
   const httpStatus = response.status || null
   return {
     accepted: !redirected && response.status >= 200 && response.status < 300,
     httpStatus,
     redirected,
     timedOut: false,
+    zapierStatus: receipt.zapierStatus,
+    zapierId: receipt.zapierId,
   }
 }
 
@@ -324,7 +330,7 @@ export async function executeDoorBuilderWebhookRequest(input: WebhookCommand): P
     if (!dealer || dealer.id !== input.dealerId) return { status: 404, body: { error: 'Dealer not found.' } }
 
     let notice: string | undefined
-    let test: { accepted: boolean; httpStatus: number | null; testedAt: string; message: string } | undefined
+    let test: ConnectionTestResult | undefined
     const current = await currentPin(input.store, dealer.id, input.encryptionKey, input.decrypt)
 
     if (input.method === 'POST') {
@@ -367,10 +373,7 @@ export async function executeDoorBuilderWebhookRequest(input: WebhookCommand): P
         if (!secret) return { status: 404, body: { error: 'Save a Door Builder webhook before testing the connection.' } }
         const identity = safeDealerIdentity(dealer)
         if (!identity) return { status: 500, body: { error: 'Door Builder webhook settings could not be tested.' } }
-        let contact
-        try { contact = sampleContactFromInput(input.contact) } catch (error) {
-          return { status: 400, body: { error: error instanceof Error ? error.message : 'Review the sample contact and try again.' } }
-        }
+        const contact = { ...DEFAULT_SAMPLE_CONTACT, note: '' }
         let destination: string
         try { destination = validateZapierCatchHookUrl(input.decrypt(secret.envelope, input.encryptionKey)) } catch {
           return { status: 500, body: { error: 'The saved webhook could not be used. Save it again.' } }
@@ -381,7 +384,6 @@ export async function executeDoorBuilderWebhookRequest(input: WebhookCommand): P
           contact,
           dealer: { ...identity, leadSource: doorBuilderLeadSource(identity.slug) },
           submittedAt,
-          testSubmissionId,
         })
         const result = await postCatchHook(destination, payload, input.fetchImpl)
         await input.store.recordTest({
@@ -397,9 +399,12 @@ export async function executeDoorBuilderWebhookRequest(input: WebhookCommand): P
           accepted: result.accepted,
           httpStatus: result.httpStatus,
           testedAt: submittedAt,
+          zapierStatus: result.zapierStatus,
+          zapierId: result.zapierId,
+          payload,
           message: timedOut
-            ? 'The sample lead request timed out before Zapier returned a status. No Portal lead was saved.'
-            : `${testConnectionMessage(result.httpStatus, result.redirected)} No Portal lead was saved, and the Home Guard master webhook was not called.`,
+            ? 'The test timed out before Zapier returned a status. No lead was saved, and no other systems were contacted.'
+            : testConnectionMessage(result.httpStatus, result.redirected),
         }
       } else if (input.action === 'retry') {
         if (typeof input.submissionId !== 'string' || !UUID_PATTERN.test(input.submissionId)) {
