@@ -291,3 +291,4 @@ fieldset.studio-lock:disabled label.button { color: #6b7280; background: #f3f4f6
 @media (max-width: 1279px) {
   .studio-where__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+.studio-variants__hint { margin: 0 0 6px; color: #5d6b68; font-size: 11.5px; line-height: 1.45; }

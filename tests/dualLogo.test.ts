@@ -68,8 +68,11 @@ test('the second logo matches Door Builder and stays on the selected file', () =
     ...dealer,
     logo_display: 'dual',
     logo_placement: 'header',
-    logo_header_variant: 'original',
-    logo_secondary_header_variant: 'white',
+    // Every header reads the header choices (logo_pages_variant); the hero choices below are ignored here.
+    logo_pages_variant: 'original',
+    logo_secondary_pages_variant: 'white',
+    logo_header_variant: 'black',
+    logo_secondary_header_variant: 'black',
   }, 'home-header')
   assert.equal(mixedHeader?.primaryUrl, 'https://cdn.example/original.png')
   assert.equal(mixedHeader?.secondaryUrl, 'https://cdn.example/second-white.png')
@@ -99,8 +102,8 @@ test('the second logo matches Door Builder and stays on the selected file', () =
     ...dealer,
     logo_display: 'dual',
     logo_placement: 'header',
-    logo_header_variant: 'original',
-    logo_secondary_header_variant: 'white',
+    logo_pages_variant: 'original',
+    logo_secondary_pages_variant: 'white',
     logo_secondary_light_url: null,
     logo_secondary_generated_light_usable: false,
   }, 'home-header')
@@ -170,7 +173,7 @@ test('dual logo choices save together and a failure restores the saved choices',
   })
 
   assert.match(studio, /plan\.mode === 'primary'/)
-  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, next\.homepage1, next\.pages1, next\.homepage2, next\.pages2\)/)
+  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, columns\.logo_header_variant, columns\.logo_pages_variant, columns\.logo_secondary_header_variant, columns\.logo_secondary_pages_variant\)/)
   assert.doesNotMatch(studio, /update_my_dealer_secondary_logo_variants/)
   assert.match(studio, /update_my_dealer_logo_variants/)
   assert.match(studio, /update_my_dealer_all_logo_variants/)

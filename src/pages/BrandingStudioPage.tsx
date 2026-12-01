@@ -7,7 +7,7 @@ import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
 import { LogoLocationStrip, StudioLogoManager } from '../components/StudioLogoManager'
 import { getDealerVisualizerUrl } from '../config/visualizer'
-import { choiceColumns, logoChoicesChanged, pinChoicesForSpotChange, savedLogoChoices, type LogoChoiceKey, type LogoChoices } from '../features/branding-studio/logoChoices'
+import { choiceColumns, logoChoicesChanged, savedLogoChoices, type LogoChoiceKey, type LogoChoices } from '../features/branding-studio/logoChoices'
 import { STUDIO_SECTIONS, isLegacyBrandingTarget, runBrandingSave, studioSectionFromValue, type StudioSectionId } from '../features/branding-studio/sections'
 import { supabase } from '../lib/supabase'
 import '../styles/brandingStudio.css'
@@ -359,7 +359,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
 
   /** Writes only the four variant columns. Placement and display are separate tasks and separate columns. */
   async function saveVariants(current: AdminDealer, next: LogoChoices) {
-    const plan = logoVariantSavePlan(current.logo_display, next.homepage1, next.pages1, next.homepage2, next.pages2)
+    const columns = choiceColumns(next)
+    const plan = logoVariantSavePlan(current.logo_display, columns.logo_header_variant, columns.logo_pages_variant, columns.logo_secondary_header_variant, columns.logo_secondary_pages_variant)
     if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update(plan.fields).eq('id', current.id)
       if (updateError) throw updateError
@@ -761,14 +762,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     setChoicesDraft((current) => ({ ...(current ?? savedChoices), [key]: value }))
   }
 
-  /**
-   * Changing the homepage spot writes only the placement draft. If a logo has no saved color yet, the color the
-   * website shows right now is pinned in the draft first, so the automatic dark-header rule cannot swap it to White.
-   */
+  /** Changing the homepage spot writes only the placement draft. Header and Hero choices are never touched. */
   function changeSpot(next: DealerLogoPlacement) {
     if (next === placement) return
-    const pinned = pinChoicesForSpotChange({ ...previewDealer, logo_display: display }, choices, placement)
-    if (logoChoicesChanged(choices, pinned, true)) setChoicesDraft(pinned)
     setPlacementDraft(next)
   }
 

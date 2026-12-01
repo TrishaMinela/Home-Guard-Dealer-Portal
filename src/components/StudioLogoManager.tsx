@@ -115,7 +115,6 @@ function useVariantOffers(dealer: AdminDealer) {
 function offerReason(variant: DealerLogoVariant, offer: LogoVariantOffer, hasLogo: boolean) {
   if (offer.enabled) return null
   if (!hasLogo) return 'Upload this logo first.'
-  if (offer.reason?.startsWith('Checking')) return 'Checking this file…'
   if (variant === 'original') return offer.reason
   return `Choose Generate ${VARIANT_LABEL[variant]} first.`
 }
@@ -124,6 +123,7 @@ function VariantPicker({
   slot,
   area,
   legend,
+  hint,
   value,
   shownVariant,
   automatic,
@@ -139,6 +139,7 @@ function VariantPicker({
   slot: LogoSlot
   area: LogoArea
   legend: string
+  hint: string
   value: DealerLogoVariant | null
   shownVariant: DealerLogoVariant | null
   automatic: boolean
@@ -155,6 +156,7 @@ function VariantPicker({
   return (
     <fieldset className="studio-variants" disabled={disabled}>
       <legend>{legend}</legend>
+      <p className="studio-variants__hint">{hint}</p>
       <div className="studio-variants__options">
         {VARIANTS.map((variant) => {
           const offer = offers[variant]
@@ -186,8 +188,8 @@ function VariantPicker({
       {value == null && slot === 'primary' && hasLogo ? (
         <p className="studio-variants__note">
           {automatic && shownVariant
-            ? `Not chosen yet. The website picks automatically and shows ${VARIANT_LABEL[shownVariant]} here now. Choose one to keep it no matter where the logo sits.`
-            : 'Not chosen yet. Choose one to keep it no matter where the logo sits.'}
+            ? `Not chosen yet, so the website picks automatically and shows ${VARIANT_LABEL[shownVariant]} here now. Choose one to lock it in.`
+            : 'Not chosen yet. Choose one to lock it in.'}
         </p>
       ) : null}
       {value == null && slot === 'secondary' && followsLogo1 && hasLogo ? (
@@ -198,11 +200,16 @@ function VariantPicker({
         if (!showing || showing === 'original') return null
         const light = background === '#ffffff' || isLightBrandColor(background)
         if ((showing === 'white' && light) || (showing === 'black' && !light)) {
-          return <p className="studio-variants__note studio-variants__note--warn">{VARIANT_LABEL[showing]} may be hard to see on this {light ? 'light' : 'dark'} background. Check the preview.</p>
+          return <p className="studio-variants__note studio-variants__note--warn" role="note">{VARIANT_LABEL[showing]} may be hard to see on this {light ? 'light' : 'dark'} background. This is only a tip: your choice stays as picked and you can still save it.</p>
         }
         return null
       })()}
-      {value != null && !offers[value].enabled && !offers[value].reason?.startsWith('Checking') ? (
+      {(() => {
+        const showing = value ?? shownVariant
+        const note = showing ? offers[showing].note : undefined
+        return note ? <p className="studio-variants__note" role="note">{note}</p> : null
+      })()}
+      {value != null && !offers[value].enabled ? (
         <p className="studio-variants__note">This saved choice&apos;s file is not available right now. It stays saved until you pick another.</p>
       ) : null}
       {slot === 'secondary' && value != null && onFollow ? (
@@ -223,24 +230,32 @@ export function StudioLogoManager(props: Props) {
   const offers = useVariantOffers(dealer)
   const dual = display === 'dual'
   const [size, setSize] = useState<Record<LogoSlot, string>>({ primary: '', secondary: '' })
-  const homepageLabel = spot === 'header' ? 'Homepage header' : 'Homepage hero'
+  const hints: Record<LogoArea, string> = {
+    header: spot === 'header'
+      ? 'Homepage header and the top bar of every other page.'
+      : 'Top bar on every other page.',
+    hero: spot === 'hero'
+      ? 'Homepage hero, above the main headline.'
+      : 'Not shown now. Used when the spot is Hero.',
+  }
 
-  const pickers = (slot: LogoSlot, hasLogo: boolean, disabled: boolean) => (['homepage', 'pages'] as const).map((area) => {
+  const pickers = (slot: LogoSlot, hasLogo: boolean, disabled: boolean) => (['header', 'hero'] as const).map((area) => {
     const key = choiceKey(slot, area)
-    const shown = effectiveLogo({ ...draftDealer, logo_display: display }, choices, slot, area, spot)
+    const shown = effectiveLogo({ ...draftDealer, logo_display: display }, choices, slot, area)
     return (
       <VariantPicker
         key={area}
         slot={slot}
         area={area}
-        legend={area === 'homepage' ? `${homepageLabel}` : 'Other pages (top bar)'}
+        legend={area === 'header' ? 'In the header' : 'In the hero'}
+        hint={hints[area]}
         value={choices[key]}
         shownVariant={shown.variant}
         automatic={shown.automatic}
         followsLogo1={shown.followsLogo1}
         offers={offers[slot]}
         urls={offers.urls[slot]}
-        background={areaBackground(draftDealer, area, spot)}
+        background={areaBackground(draftDealer, area)}
         hasLogo={hasLogo}
         disabled={disabled}
         onChange={(value) => onChoice(key, value)}
@@ -256,7 +271,7 @@ export function StudioLogoManager(props: Props) {
     <div className="studio-logos">
       <section className="studio-logos__intro" aria-labelledby="studio-logos-how">
         <h3 id="studio-logos-how">How logo choices work</h3>
-        <p>Pick <strong>Header</strong> or <strong>Hero</strong> for the homepage, then <strong>Original</strong>, <strong>White</strong>, or <strong>Black</strong> for each spot. Moving a logo never changes its color.</p>
+        <p>Pick <strong>Original</strong>, <strong>White</strong>, or <strong>Black</strong> for the <strong>header</strong> and for the <strong>hero</strong>. Moving the logo never changes them.</p>
       </section>
 
       <article className="studio-logo studio-logo--slot" id="logo-original" aria-labelledby="studio-logo-1-title">
@@ -291,7 +306,7 @@ export function StudioLogoManager(props: Props) {
             <h4 id="studio-logos-spot">Homepage logo spot</h4>
             <SaveState dirty={spot !== savedSpot} />
           </div>
-          <p className="studio-logo__hint">Where the homepage shows your logo. Logo 2 sits next to it. Other pages always use the top bar.</p>
+          <p className="studio-logo__hint">Where the homepage shows your logo. Logo 2 sits next to it. Other pages always show it in the header.</p>
           <div className="studio-segment-group" role="radiogroup" aria-label="Homepage logo spot">
             {(['header', 'hero'] as const).map((value) => (
               <label key={value} className={`studio-segment-option${spot === value ? ' is-selected' : ''}`}>

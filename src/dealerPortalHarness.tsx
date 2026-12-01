@@ -43,7 +43,8 @@ const sampleDealer = {
 } satisfies DealerAccount
 
 // ?fixture=legacy mirrors a dealer saved before explicit logo choices existed (variants unset, header placement,
-// dark header, readable generated white). ?fixture=dual adds a second logo with a white file and no black file.
+// dark header, readable generated white). ?fixture=dual: Logo 1 header White (logo_pages_variant), hero Black
+// (logo_header_variant), spot Hero; a second logo with a white file and no black file.
 const fixtures: Record<string, Partial<DealerAccount>> = {
   legacy: {
     logo_header_variant: null,

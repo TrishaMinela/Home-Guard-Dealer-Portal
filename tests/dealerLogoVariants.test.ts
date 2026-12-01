@@ -48,7 +48,7 @@ test('logo choices stay available on dark and light headers when the file is tra
   const darkLowOriginal = logoVariantOffers(false, { original: transparentLowContrast, white: 'missing', black: transparentInk })
   assert.equal(darkLowOriginal.original.enabled, true)
   assert.equal(darkLowOriginal.white.enabled, false)
-  assert.match(darkLowOriginal.white.reason ?? '', /marked readable/)
+  assert.match(darkLowOriginal.white.reason ?? '', /Generate it first/)
   assert.equal(darkLowOriginal.black.enabled, true)
 
   const light = logoVariantOffers(true, { original: transparentLowContrast, white: transparentInk, black: transparentInk })
@@ -56,10 +56,11 @@ test('logo choices stay available on dark and light headers when the file is tra
   assert.equal(light.black.enabled, true)
   assert.equal(light.white.enabled, true)
 
+  // A file that exists is always selectable. A solid background only adds a note; a pending check never blocks.
   const solid = logoVariantOffers(false, { original: solidInk, white: 'missing', black: 'missing' })
-  assert.equal(solid.original.enabled, false)
-  assert.match(solid.original.reason ?? '', /solid background/)
-  assert.equal(logoVariantOffers(false, { original: 'pending', white: 'missing', black: 'missing' }).original.enabled, false)
+  assert.equal(solid.original.enabled, true)
+  assert.match(solid.original.note ?? '', /solid background/)
+  assert.equal(logoVariantOffers(false, { original: 'pending', white: 'missing', black: 'missing' }).original.enabled, true)
 })
 
 test('homepage header and normal pages both use the dealer secondary color', () => {
@@ -144,7 +145,7 @@ test('admin and dealer branding settings share the same choices and saved fields
   const component = await readFile(new URL('../src/components/DealerLogoVariantSettings.tsx', import.meta.url), 'utf8')
   const studio = (await Promise.all(['../src/pages/BrandingStudioPage.tsx', '../src/components/StudioLogoManager.tsx'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')))).join('\n')
   assert.match(studio, /<StudioLogoManager/)
-  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, next\.homepage1, next\.pages1/)
+  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, columns\.logo_header_variant, columns\.logo_pages_variant/)
   assert.match(studio, /!offer\.enabled/)
   assert.doesNotMatch(studio, /Homepage\/Header Logo|Normal Pages Logo|Original Colored Logo|White\/Light Logo/)
   assert.match(component, /!offer\.enabled/)
@@ -169,7 +170,7 @@ test('branding settings expose independent homepage and pages logo choices', asy
   assert.match(component, /secondary color/)
   assert.doesNotMatch(component, /DOOR_BUILDER_PAGE_BACKGROUND/)
   assert.doesNotMatch(component, /headerContrastPlate|logo-variant-preview__plate/)
-  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, next\.homepage1, next\.pages1/)
+  assert.match(studio, /logoVariantSavePlan\(current\.logo_display, columns\.logo_header_variant, columns\.logo_pages_variant/)
   assert.match(studio, /update_my_dealer_logo_variants/)
   const styles = await readFile(new URL('../src/App.css', import.meta.url), 'utf8')
   assert.match(styles, /@media\(max-width:720px\)\{\.logo-variant-settings/)

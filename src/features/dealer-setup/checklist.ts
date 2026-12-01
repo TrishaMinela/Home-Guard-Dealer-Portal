@@ -132,19 +132,19 @@ export function dealerSetupChecklist(dealer: DealerSetupSource): SetupItem[] {
     },
     {
       id: 'homepage-logo',
-      title: 'Homepage logo selection',
+      title: 'Hero logo selection',
       status: filled(dealer.logo_header_variant) ? 'ready' : 'needs-info',
       detail: filled(dealer.logo_header_variant)
-        ? `Homepage logo is set to ${dealer.logo_header_variant}.`
-        : 'Choose the Original, White, or Black logo for the Door Builder homepage.',
+        ? `The hero logo is set to ${dealer.logo_header_variant}.`
+        : 'Choose the Original, White, or Black logo for the homepage hero.',
     },
     {
       id: 'pages-logo',
-      title: 'Normal Pages logo selection',
+      title: 'Header logo selection',
       status: filled(dealer.logo_pages_variant) ? 'ready' : 'needs-info',
       detail: filled(dealer.logo_pages_variant)
-        ? `Other pages use the ${dealer.logo_pages_variant} logo.`
-        : 'Choose the logo used on Door Builder pages other than the homepage.',
+        ? `The header logo is set to ${dealer.logo_pages_variant}.`
+        : 'Choose the Original, White, or Black logo for the header.',
     },
     {
       id: 'colors',

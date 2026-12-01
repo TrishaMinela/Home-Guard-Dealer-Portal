@@ -99,62 +99,96 @@ test('the studio has only Logos and Colors, and opening it writes nothing', asyn
   await context.close()
 })
 
-test('moving the homepage logo never changes its saved variation, and changing the variation never moves it', async () => {
-  const { page, context } = await open('dual')
-  assert.deepEqual(await checked(page, 'Logo 1', /Homepage hero/), ['black'])
-  await spot(page, 'header')
-  assert.deepEqual(await checked(page, 'Logo 1', /Homepage header/), ['black'])
-  assert.deepEqual(await checked(page, 'Logo 2', /Homepage header/), ['original'])
-  await spot(page, 'hero')
-  assert.deepEqual(await checked(page, 'Logo 1', /Homepage hero/), ['black'])
-  await pick(page, 'Logo 1', /Homepage hero/, 'white')
+test('Header and Hero keep independent choices; moving the logo never changes either one', async () => {
+  const { page, context, writes } = await open('dual')
+  // Fixture: Logo 1 header White, hero Black; Logo 2 header follows Logo 1, hero Original. Spot: Hero.
+  assert.deepEqual(await checked(page, 'Logo 1', /In the header/), ['white'])
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['black'])
+  const fileFor = (logo: 'Logo 1' | 'Logo 2', legend: RegExp, variant: string) => picker(page, logo, legend).locator(`input[value="${variant}"] ~ .studio-variant__swatch img`).getAttribute('src')
+  assert.equal((await previewLogo(page)).hero, await fileFor('Logo 1', /In the hero/, 'black'))
+  for (let round = 0; round < 2; round += 1) {
+    await spot(page, 'header')
+    assert.deepEqual(await checked(page, 'Logo 1', /In the header/), ['white'])
+    assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['black'])
+    assert.deepEqual(await checked(page, 'Logo 2', /In the hero/), ['original'])
+    assert.equal((await previewLogo(page)).header, await fileFor('Logo 1', /In the header/, 'white'))
+    await spot(page, 'hero')
+    assert.deepEqual(await checked(page, 'Logo 1', /In the header/), ['white'])
+    assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['black'])
+    assert.equal((await previewLogo(page)).hero, await fileFor('Logo 1', /In the hero/, 'black'))
+  }
+  // Changing one location never changes the other location or the spot.
+  await pick(page, 'Logo 1', /In the hero/, 'original')
+  assert.deepEqual(await checked(page, 'Logo 1', /In the header/), ['white'])
   assert.equal(await page.locator('input[name="studio-homepage-spot"]:checked').getAttribute('value'), 'hero')
-  assert.deepEqual(await checked(page, 'Logo 1', /Other pages/), ['white'])
+  await pick(page, 'Logo 1', /In the header/, 'black')
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['original'])
+  assert.equal(writes.length, 0)
   await context.close()
 })
 
-test('every Original, White and Black combination is selectable for Logo 1 and Logo 2 and drives the draft preview', async () => {
+test('every Header x Hero combination of Original, White and Black is selectable for both logos and drives the draft preview', async () => {
   const { page, context, writes } = await open('dual')
+  const fileFor = (logo: 'Logo 1' | 'Logo 2', legend: RegExp, variant: string) => picker(page, logo, legend).locator(`input[value="${variant}"] ~ .studio-variant__swatch img`).getAttribute('src')
   for (const where of ['header', 'hero'] as const) {
     await spot(page, where)
-    const legend = where === 'header' ? /Homepage header/ : /Homepage hero/
-    for (const variant of ['original', 'white', 'black'] as const) {
-      await pick(page, 'Logo 1', legend, variant)
-      assert.deepEqual(await checked(page, 'Logo 1', legend), [variant])
-      const shown = await previewLogo(page)
-      const src = where === 'hero' ? shown.hero : shown.header
-      assert.ok(src, `${where} ${variant} preview`)
-      const expected = await picker(page, 'Logo 1', legend).locator(`input[value="${variant}"] ~ .studio-variant__swatch img`).getAttribute('src')
-      assert.equal(src, expected, `${where} ${variant} preview shows the chosen file`)
+    for (const header of ['original', 'white', 'black'] as const) {
+      for (const hero of ['original', 'white', 'black'] as const) {
+        await pick(page, 'Logo 1', /In the header/, header)
+        await pick(page, 'Logo 1', /In the hero/, hero)
+        assert.deepEqual(await checked(page, 'Logo 1', /In the header/), [header])
+        assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), [hero])
+        const shown = await previewLogo(page)
+        const expected = where === 'hero' ? await fileFor('Logo 1', /In the hero/, hero) : await fileFor('Logo 1', /In the header/, header)
+        assert.equal(where === 'hero' ? shown.hero : shown.header, expected, `${where}: header ${header}, hero ${hero}`)
+      }
     }
-    for (const variant of ['original', 'white'] as const) {
-      await pick(page, 'Logo 2', legend, variant)
-      assert.deepEqual(await checked(page, 'Logo 2', legend), [variant])
+    for (const legend of [/In the header/, /In the hero/]) {
+      for (const variant of ['original', 'white'] as const) {
+        await pick(page, 'Logo 2', legend, variant)
+        assert.deepEqual(await checked(page, 'Logo 2', legend), [variant])
+      }
+      // Logo 2 has no black file, so Black stays disabled until it is generated.
+      assert.equal(await picker(page, 'Logo 2', legend).locator('input[value="black"]').isDisabled(), true)
+      await picker(page, 'Logo 2', legend).getByText('Choose Generate Black first.').waitFor()
     }
-    // Logo 2 has no black file, so Black stays disabled until it is generated.
-    assert.equal(await picker(page, 'Logo 2', legend).locator('input[value="black"]').isDisabled(), true)
-    await picker(page, 'Logo 2', legend).getByText('Choose Generate Black first.').waitFor()
   }
   assert.equal(writes.length, 0, 'nothing publishes before Save Changes')
   await context.close()
 })
 
+test('a low-contrast choice is kept, only warned about, and can be saved', async () => {
+  const { page, context, writes } = await open('dual')
+  await pick(page, 'Logo 1', /In the hero/, 'white')
+  await picker(page, 'Logo 1', /In the hero/).getByText(/may be hard to see.*only a tip/).waitFor()
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['white'])
+  const save = page.locator('.branding-studio__actions').getByRole('button', { name: 'Save Changes' })
+  assert.equal(await save.isDisabled(), false)
+  await save.click()
+  await page.getByText('✓ All changes saved').waitFor()
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].body?.p_logo_header_variant, 'white')
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['white'])
+  await context.close()
+})
+
 test('Save Changes writes only the changed columns; Discard restores the saved choices', async () => {
   const { page, context, writes } = await open('dual')
-  await pick(page, 'Logo 1', /Homepage hero/, 'original')
-  await pick(page, 'Logo 2', /Other pages/, 'white')
+  await pick(page, 'Logo 1', /In the hero/, 'original')
+  await pick(page, 'Logo 2', /In the header/, 'white')
   await page.getByText('Unsaved changes').first().waitFor()
   await page.locator('.branding-studio__actions').getByRole('button', { name: 'Discard Changes' }).click()
-  assert.deepEqual(await checked(page, 'Logo 1', /Homepage hero/), ['black'])
-  assert.deepEqual(await checked(page, 'Logo 2', /Other pages/), [])
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['black'])
+  assert.deepEqual(await checked(page, 'Logo 2', /In the header/), [])
   assert.equal(writes.length, 0)
 
-  await pick(page, 'Logo 1', /Homepage hero/, 'original')
-  await pick(page, 'Logo 2', /Other pages/, 'white')
+  await pick(page, 'Logo 1', /In the hero/, 'original')
+  await pick(page, 'Logo 2', /In the header/, 'white')
   await page.locator('.branding-studio__actions').getByRole('button', { name: 'Save Changes' }).click()
   await page.getByText('✓ All changes saved').waitFor()
   assert.equal(writes.length, 1, JSON.stringify(writes))
   assert.match(writes[0].url, /rpc\/update_my_dealer_all_logo_variants/)
+  // Hero -> logo_header_variant, header -> logo_pages_variant (existing columns).
   assert.deepEqual(writes[0].body, {
     p_dealer_id: '99999999-0000-4000-8000-000000000057',
     p_logo_header_variant: 'original',
@@ -172,22 +206,25 @@ test('Save Changes writes only the changed columns; Discard restores the saved c
   await context.close()
 })
 
-test('a dealer with no saved choice keeps the logo it shows today when it moves between Header and Hero', async () => {
+test('a dealer with no saved choice is never given one automatically; the automatic pick is labeled', async () => {
   const { page, context, writes } = await open('legacy')
-  // Saved before explicit choices existed: the dark header shows the white file automatically.
-  assert.deepEqual(await checked(page, 'Logo 1', /Homepage header/), [])
-  await picker(page, 'Logo 1', /Homepage header/).getByText('Showing now').waitFor()
-  const before = (await previewLogo(page)).header
+  // Saved before explicit choices existed: the live site's fallback shows White in the dark header.
+  assert.deepEqual(await checked(page, 'Logo 1', /In the header/), [])
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), [])
+  await picker(page, 'Logo 1', /In the header/).getByText('Showing now').waitFor()
   await spot(page, 'hero')
-  // The automatic file is pinned as a draft choice, so it does not swap.
-  assert.deepEqual(await checked(page, 'Logo 1', /Homepage hero/), ['white'])
-  assert.equal((await previewLogo(page)).hero, before)
-  await picker(page, 'Logo 1', /Homepage hero/).getByText(/may be hard to see/).waitFor()
-  // Other pages keep their automatic choice untouched.
-  assert.deepEqual(await checked(page, 'Logo 1', /Other pages/), [])
-  // Back to Header with nothing saved: no choice is written by just opening or by Discard.
+  // Nothing is chosen on the dealer's behalf: both locations stay unset and say so.
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), [])
+  assert.deepEqual(await checked(page, 'Logo 1', /In the header/), [])
+  await picker(page, 'Logo 1', /In the hero/).getByText(/Not chosen yet, so the website picks automatically/).waitFor()
+  await page.locator('.studio-where').getByText(/Logo 1 · Original \(automatic\)/).waitFor()
+  // One click locks a choice in; it then stays in both spots.
+  await pick(page, 'Logo 1', /In the hero/, 'white')
+  await spot(page, 'header')
+  await spot(page, 'hero')
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), ['white'])
   await page.locator('.branding-studio__actions').getByRole('button', { name: 'Discard Changes' }).click()
-  assert.deepEqual(await checked(page, 'Logo 1', /Homepage header/), [])
+  assert.deepEqual(await checked(page, 'Logo 1', /In the hero/), [])
   assert.equal(writes.length, 0)
   await context.close()
 })
@@ -196,7 +233,7 @@ test('Dealer Members can review logos but cannot change them', async () => {
   const { page, context, writes } = await open('dual', 'member')
   await page.getByText('Only Dealer Admins can change this.').waitFor()
   assert.equal(await page.locator('input[name="studio-homepage-spot"][value="header"]').isDisabled(), true)
-  assert.equal(await picker(page, 'Logo 1', /Homepage hero/).locator('input[value="white"]').isDisabled(), true)
+  assert.equal(await picker(page, 'Logo 1', /In the hero/).locator('input[value="white"]').isDisabled(), true)
   assert.equal(await page.getByRole('button', { name: 'Save Changes' }).first().isDisabled(), true)
   assert.equal(writes.length, 0)
   await context.close()
