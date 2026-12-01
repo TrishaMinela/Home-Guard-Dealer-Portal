@@ -393,7 +393,8 @@ test('Marketing Tools renders the banner library instead of the version 1 genera
   const standaloneVisualizerAt = tools.indexOf('>Visualizer Link<', libraryAt)
   const embedAt = tools.indexOf('>Embed Code<')
   assert.ok(libraryAt > -1 && embeddedVisualizerAt > -1 && embeddedVisualizerAt < libraryAt)
-  assert.ok(standaloneVisualizerAt > libraryAt && embedAt > standaloneVisualizerAt)
+  assert.equal(standaloneVisualizerAt, -1)
+  assert.ok(embedAt > libraryAt)
   assert.match(tools, /getDealerVisualizerUrl\(dealer\.slug\)/)
   assert.match(tools, /Copy Embed Code/)
 

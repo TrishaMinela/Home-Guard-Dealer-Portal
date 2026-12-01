@@ -62,12 +62,14 @@ test('new dealers open their setup page and marketing explains the website steps
   const embeddedVisualizer = marketing.indexOf('>Visualizer Link<')
   const standaloneVisualizer = marketing.indexOf('>Visualizer Link<', libraryAt)
   assert.ok(intro > -1 && embeddedStart > intro && embeddedVisualizer > embeddedStart && embeddedVisualizer < libraryAt)
-  assert.ok(standaloneVisualizer > libraryAt)
+  // The dealer page no longer repeats the Door Builder link below the banners. Only the admin embed keeps its copy.
+  assert.equal(standaloneVisualizer, -1)
   assert.match(library, /Download PNG/)
   assert.match(library, /Download JPG/)
-  for (const id of ['company-details', 'branding-studio', 'colors-and-typography', 'website-address']) {
+  for (const id of ['company-details', 'branding-studio', 'website-address']) {
     assert.match(profile, new RegExp(`id="${id}"`))
   }
+  assert.doesNotMatch(profile, /colors-and-typography|Edit colors/)
   assert.match(profile, /Cancel/)
   assert.match(profile, /document\.addEventListener\('click', onClick, true\)/)
   assert.match(readFileSync('src/utils/unsavedProfileNavigation.ts', 'utf8'), /unsaved company or color changes/)

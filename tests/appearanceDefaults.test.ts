@@ -823,7 +823,7 @@ test('each branding category scrolls its last control into view', async () => {
       statusOk: !status || hidden || ellipsized,
     }
   })
-  assert.equal(titleFit.title, 'Branding Studio')
+  assert.equal(titleFit.title, 'Website Branding Studio')
   assert.equal(titleFit.fits, true)
   assert.equal(titleFit.statusOk, true)
   await page.evaluate(() => {

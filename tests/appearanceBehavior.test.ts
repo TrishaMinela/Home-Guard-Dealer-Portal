@@ -137,7 +137,9 @@ test('only an admin sees the Door Builder Appearance section link', async () => 
   await member.getByRole('link', { name: 'Company Details' }).waitFor()
   assert.equal(await member.getByRole('link', { name: 'Door Builder Appearance' }).count(), 0)
   assert.equal(await member.getByRole('heading', { name: 'Door Builder Appearance' }).count(), 0)
-  await member.getByRole('link', { name: 'Edit colors', exact: true }).click()
+  assert.equal(await member.getByRole('link', { name: 'Edit colors', exact: true }).count(), 0)
+  await member.getByRole('link', { name: 'Customize Door Builder' }).click()
+  await member.getByRole('button', { name: 'Colors', exact: true }).click()
   await member.getByText('Appearance settings are available to dealer admins.').waitFor()
   await member.close()
 

@@ -1,0 +1,59 @@
+/* Dealer-facing Company Profile layout. Scoped to .company-profile so admin pages that share these classes are unchanged. */
+.company-profile { --cp-pad: 28px; --cp-gap: 20px; }
+.company-profile .page-header { margin-bottom: 24px; }
+.company-profile > .portal-alert { margin-bottom: 16px; }
+.company-profile .dealer-settings-nav { flex-wrap: wrap; margin-bottom: var(--cp-gap); overflow-x: visible; }
+.company-profile .company-profile__sections { display: grid; gap: var(--cp-gap); container-type: inline-size; min-width: 0; }
+.company-profile .company-profile__sections > form { min-width: 0; margin: 0; }
+.company-profile .company-profile__sections .content-card { margin-top: 0; }
+.company-profile .company-profile__card { min-width: 0; padding: var(--cp-pad); overflow: hidden; }
+.company-profile .company-profile__card .dealer-form__section-heading { margin: 0 0 20px; }
+.company-profile .company-profile__card .dealer-form__section-heading h2 { margin-top: 0; font-size: 18px; line-height: 1.3; }
+.company-profile .company-profile__card .dealer-form__section-heading .eyebrow + h2 { margin-top: 6px; }
+.company-profile .company-profile__card .dealer-form__section-heading p:not(.eyebrow) { max-width: 68ch; margin-top: 6px; color: var(--color-muted); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+
+/* Company Details: the form card keeps its own section and footer padding. */
+.company-profile #company-details { padding: 0; }
+.company-profile #company-details .dealer-form__section { padding: var(--cp-pad) var(--cp-pad) 0; }
+.company-profile .company-profile__grid { gap: 18px 20px; }
+.company-profile .company-profile__grid .filter-field { min-width: 0; }
+.company-profile .company-profile__grid input { width: 100%; min-width: 0; }
+.company-profile .company-profile__location { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px 20px; }
+.company-profile .company-profile__actions { flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: var(--cp-pad); padding: 18px var(--cp-pad); }
+.company-profile .company-profile__actions .button { min-width: 120px; white-space: nowrap; }
+
+/* Website Branding Studio: copy on the left, action on the right; stacks when narrow. */
+.company-profile .company-profile__studio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.company-profile .company-profile__studio .dealer-form__section-heading { flex: 1 1 320px; min-width: 0; margin: 0; }
+.company-profile .company-profile__studio > .button { flex: 0 0 auto; }
+
+/* Visualizer URL request. */
+.company-profile .visualizer-request-card > p { color: var(--color-muted); font-size: 13px; line-height: 1.55; }
+.company-profile .visualizer-request-card .dealer-form__section-heading p strong { color: var(--color-ink); }
+.company-profile .slug-request-form { gap: 16px; max-width: 640px; }
+.company-profile .slug-request-form > .button { justify-self: start; min-width: 180px; }
+.company-profile .slug-request-form input { width: 100%; min-width: 0; }
+
+/* Narrow content area: tablets with the sidebar open, and phones. */
+@container (max-width: 620px) {
+  .company-profile .company-profile__grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .company-profile .company-profile__grid .form-field--wide { grid-column: auto; }
+  .company-profile .company-profile__location { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .company-profile .company-profile__location > :first-child { grid-column: 1 / -1; }
+  .company-profile .company-profile__studio > .button { width: 100%; }
+}
+@container (max-width: 480px) {
+  .company-profile .company-profile__actions { flex-wrap: nowrap; }
+  .company-profile .company-profile__actions .button { min-width: 0; padding-inline: 16px; }
+  .company-profile .company-profile__actions .button--outline { flex: 0 0 auto; }
+  .company-profile .company-profile__actions .button--primary { flex: 1 1 auto; }
+  .company-profile .slug-request-form > .button { justify-self: stretch; width: 100%; }
+}
+@media (max-width: 760px) {
+  .company-profile { --cp-pad: 20px; --cp-gap: 16px; }
+  .company-profile.page-content { padding-top: 28px; }
+  .company-profile .page-header { margin-bottom: 20px; }
+}
+@media (max-width: 400px) {
+  .company-profile { --cp-pad: 18px; }
+}

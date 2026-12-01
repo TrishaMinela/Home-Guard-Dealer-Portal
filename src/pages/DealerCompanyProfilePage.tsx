@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import '../styles/brandingStudio.css'
+import '../styles/companyProfile.css'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import type { DealerAccount } from '../types/account'
@@ -185,7 +186,7 @@ export function DealerCompanyProfilePage({
   }
 
   return (
-    <div className="page-content">
+    <div className="page-content company-profile">
       <header className="page-header">
         <p className="eyebrow">Dealer Portal</p>
         <h1>Company Profile</h1>
@@ -198,21 +199,21 @@ export function DealerCompanyProfilePage({
 
       <nav className="dealer-settings-nav" aria-label="Company profile sections">
         <a href="#company-details">Company Details</a>
-        <Link to="/company/branding">Branding Studio</Link>
-        <a href="#colors-and-typography">Colors and Typography</a>
+        <Link to="/company/branding">Website Branding Studio</Link>
         <a href="#website-address">Website Address</a>
       </nav>
 
       {!canEditProfile && <div className="portal-alert studio-lock-hint" role="status">Only Dealer Admins can change this. Company details and the Visualizer URL can be changed by a dealer admin. You can still review this dealership.</div>}
+      <div className="company-profile__sections">
       <form onSubmit={handleSave}>
       <fieldset className="studio-lock" disabled={!canEditProfile}>
-      <section className="content-card dealer-form" id="company-details">
+      <section className="content-card dealer-form company-profile__card" id="company-details">
         <div className="dealer-form__section">
           <div className="dealer-form__section-heading">
             <h2>Company Details</h2>
-            <p>Name, contact, and address for this dealership. Brand colors are edited in the Branding Studio.</p>
+            <p>Name, contact, and address for this dealership. Logos and colors are edited in the Website Branding Studio.</p>
           </div>
-          <div className="form-grid">
+          <div className="form-grid company-profile__grid">
             <div className="filter-field form-field--wide">
               <label htmlFor="profile-company-name">Company Name *</label>
               <input id="profile-company-name" value={form.companyName} onChange={(event) => updateField('companyName', event.target.value)} required />
@@ -222,41 +223,35 @@ export function DealerCompanyProfilePage({
             <div className="filter-field"><label htmlFor="profile-phone">Phone</label><input id="profile-phone" type="tel" value={form.phone} onChange={(event) => updateField('phone', event.target.value)} /></div>
             <div className="filter-field"><label htmlFor="profile-website">Website</label><input id="profile-website" value={form.website} onChange={(event) => updateField('website', event.target.value)} /></div>
             <div className="filter-field form-field--wide"><label htmlFor="profile-address">Address</label><input id="profile-address" value={form.address} onChange={(event) => updateField('address', event.target.value)} /></div>
-            <div className="filter-field"><label htmlFor="profile-city">City</label><input id="profile-city" value={form.city} onChange={(event) => updateField('city', event.target.value)} /></div>
-            <div className="filter-field"><label htmlFor="profile-state">State</label><input id="profile-state" value={form.state} onChange={(event) => updateField('state', event.target.value)} /></div>
-            <div className="filter-field"><label htmlFor="profile-zip">ZIP</label><input id="profile-zip" value={form.zip} onChange={(event) => updateField('zip', event.target.value)} /></div>
+            <div className="form-field--wide company-profile__location">
+              <div className="filter-field"><label htmlFor="profile-city">City</label><input id="profile-city" value={form.city} onChange={(event) => updateField('city', event.target.value)} /></div>
+              <div className="filter-field"><label htmlFor="profile-state">State</label><input id="profile-state" value={form.state} onChange={(event) => updateField('state', event.target.value)} /></div>
+              <div className="filter-field"><label htmlFor="profile-zip">ZIP</label><input id="profile-zip" value={form.zip} onChange={(event) => updateField('zip', event.target.value)} /></div>
+            </div>
           </div>
         </div>
-        <div className="dealer-form__actions">
+        <div className="dealer-form__actions company-profile__actions">
           <button className="button button--outline" type="button" disabled={isSaving || !profileDirty} onClick={() => setForm(dealerToForm(dealer))}>Cancel</button>
           <button className="button button--primary" type="submit" disabled={isSaving || !profileDirty}>
             {isSaving ? 'Saving...' : 'Save Company Details'}
           </button>
         </div>
       </section>
+      </fieldset>
+      </form>
 
-      <section className="content-card dealer-form" id="branding-studio">
+      <section className="content-card company-profile__card company-profile__studio" id="branding-studio" aria-labelledby="branding-studio-title">
         <div className="dealer-form__section-heading">
-          <h2>Branding Studio</h2>
-          <p>{canEditAppearance ? 'Logos, placement, and homepage colors live on their own page so the preview can stay large.' : 'Logo branding lives on its own page. Color settings are available to dealer admins.'}</p>
+          <p className="eyebrow">Branding</p>
+          <h2 id="branding-studio-title">Website Branding Studio</h2>
+          <p>{canEditAppearance
+            ? 'Upload your logos, choose where they appear, and set your Door Builder colors with a large live preview. A short first-time guide inside walks you through each step.'
+            : 'Review your logos and how they appear on your Door Builder. Logo and color changes are available to dealer admins.'}</p>
         </div>
         <Link className="button button--primary" to="/company/branding">Customize Door Builder</Link>
       </section>
-      </fieldset>
 
-      </form>
-
-      <section id="colors-and-typography">
-        <div className="content-card dealer-form">
-          <div className="dealer-form__section-heading">
-            <h2>Colors and Typography</h2>
-            <p>Brand colors, Door Builder colors, and typography are edited in the Branding Studio.</p>
-          </div>
-          <Link className="button button--outline" to="/company/branding?section=colors">Edit colors</Link>
-        </div>
-      </section>
-
-      <section className="content-card visualizer-request-card" id="website-address">
+      <section className="content-card visualizer-request-card company-profile__card" id="website-address">
         <div className="dealer-form__section-heading">
           <p className="eyebrow">Visualizer URL</p>
           <h2>Request New Visualizer URL</h2>
@@ -291,6 +286,7 @@ export function DealerCompanyProfilePage({
           </form>
         )}
       </section>
+      </div>
     </div>
   )
 }
