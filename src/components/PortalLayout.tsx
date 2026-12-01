@@ -23,6 +23,7 @@ const navigation = [
 type PortalLayoutProps = {
   dealer: DealerAccount
   dealerRole: 'dealer_admin' | 'member'
+  userId?: string
   email: string
   signOutError: string
   onSignOut: () => Promise<void>
@@ -32,6 +33,7 @@ type PortalLayoutProps = {
 export function PortalLayout({
   dealer,
   dealerRole,
+  userId,
   email,
   signOutError,
   onSignOut,
@@ -165,6 +167,7 @@ export function PortalLayout({
                 dealer={dealer}
                 canEditAppearance={dealerRole === 'dealer_admin'}
                 backTo="/company"
+                userId={userId}
                 onDealerUpdated={onDealerUpdated}
               />
             }

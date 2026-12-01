@@ -171,6 +171,7 @@ function App() {
       <PortalLayout
         dealer={access.dealer}
         dealerRole={access.dealerRole}
+        userId={access.userId}
         email={user.email ?? ''}
         signOutError={error}
         onSignOut={handleSignOut}

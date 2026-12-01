@@ -79,13 +79,6 @@ export function MarketingToolsPage({
         adminHref={bannerAdminHref}
       />
 
-      {embedded ? null : (
-      <section className="content-card banner-link-card">
-        <div className="content-card__header"><p className="eyebrow">Destination</p><h2>Visualizer Link</h2><p>This is the same Door Builder address copied above.</p></div>
-        <div className="banner-copy-row"><code>{visualizerUrl}</code><button className="button button--outline" type="button" onClick={() => void handleCopy(visualizerUrl, 'Visualizer link copied.')}>Copy Link</button></div>
-      </section>
-      )}
-
       <section className="content-card banner-link-card">
         <div className="content-card__header"><p className="eyebrow">Website</p><h2>Embed Code</h2></div>
         <div className="banner-embed-body">
