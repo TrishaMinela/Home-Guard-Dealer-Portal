@@ -70,7 +70,26 @@
 }
 .lead-option-images strong { display: block; color: var(--color-ink); }
 
+@media (max-width: 1100px) {
+  .lead-contacts-table, .lead-contacts-table tbody, .lead-contacts-table td { display: block; width: 100%; }
+  .lead-contacts-table thead { display: none; }
+  .lead-contacts-table tr.lead-row {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px 24px;
+    padding: 14px 18px; border-bottom: 1px solid var(--color-border);
+  }
+  .lead-contacts-table tbody tr:last-child { border-bottom: 0; }
+  .lead-contacts-table td[data-label] {
+    display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 12px; align-items: baseline;
+    padding: 6px 0; border: 0; white-space: normal; min-width: 0; overflow-wrap: anywhere;
+  }
+  .lead-contacts-table td[data-label]::before {
+    content: attr(data-label); color: var(--color-muted); font-size: 9px;
+    font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .lead-contacts-table td[data-label="Name"] { grid-column: 1 / -1; }
+}
 @media (max-width: 760px) {
+  .lead-contacts-table tr.lead-row { display: block; }
   .lead-filters.lead-filters--contacts { flex-direction: column; align-items: stretch; gap: 13px; }
   .lead-filters--contacts .filter-field, .lead-filters--contacts .filter-field--search { flex: 0 0 auto; }
   .lead-filters--contacts .lead-filters__action--exports { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-left: 0; }
@@ -84,4 +103,20 @@
   .lead-submission__chevron { margin-left: auto; }
   .lead-submission__panel { padding: 0 14px 10px; }
   .lead-option-images { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* Dashboard lead metrics: contacts vs submissions. */
+.lead-metric small { display: block; margin-top: 12px; color: var(--color-muted); font-size: 11px; line-height: 1.45; }
+.metric-grid.lead-metric-grid--admin { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.recent-lead__customer .recent-lead__contact-count { color: var(--color-teal-dark); font-weight: 600; }
+.lead-row-limit-note {
+  margin: 14px 0 0; padding: 10px 14px; border-radius: 10px;
+  background: rgba(13,102,108,.06); color: var(--color-muted); font-size: 12px; line-height: 1.5;
+}
+.leads-card .lead-row-limit-note { margin: 0; border-radius: 0; border-bottom: 1px solid var(--color-border); }
+@media (max-width: 1050px) {
+  .metric-grid.lead-metric-grid--admin { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .metric-grid.lead-metric-grid--admin { grid-template-columns: 1fr; }
 }

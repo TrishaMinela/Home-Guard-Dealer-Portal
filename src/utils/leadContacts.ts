@@ -255,3 +255,52 @@ export function contactMatchLabel(matchedBy: LeadContactMatch): string {
   if (matchedBy === 'phone-name') return 'No email: grouped by matching phone number and name'
   return 'No email: shown on its own'
 }
+
+// The lead lists are read with one request each, and Supabase returns at most this many
+// rows per request. Until server-side paging lands (a separate follow-up), contact and
+// submission totals only cover the newest rows that were loaded once this is reached.
+export const LEAD_QUERY_ROW_LIMIT = 1000
+
+export function leadTotalsMayBeIncomplete(loadedSubmissions: number): boolean {
+  return loadedSubmissions >= LEAD_QUERY_ROW_LIMIT
+}
+
+// The dashboards' reporting periods: the calendar month so far (browser time) and the
+// rolling last 30 days, the same periods the dealer dashboard has always used.
+export function leadReportingPeriods(now = new Date()) {
+  return {
+    monthStart: new Date(now.getFullYear(), now.getMonth(), 1),
+    thirtyDaysAgo: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000),
+  }
+}
+
+export type LeadContactMetrics = {
+  totalContacts: number
+  totalSubmissions: number
+  newContactsThisMonth: number
+  newContactsLast30Days: number
+  submissionsThisMonth: number
+  submissionsLast30Days: number
+  submissionsMarkedNew: number
+  monthStart: Date
+  thirtyDaysAgo: Date
+}
+
+// A contact is "new" in a period when its FIRST submission falls in that period, so a
+// returning customer's later submissions count as submissions but not as a new contact.
+export function leadContactMetrics(contacts: readonly LeadContact[], now = new Date()): LeadContactMetrics {
+  const { monthStart, thirtyDaysAgo } = leadReportingPeriods(now)
+  const since = (value: string, start: Date) => new Date(value) >= start
+  const submissions = contacts.flatMap((contact) => contact.submissions)
+  return {
+    totalContacts: contacts.length,
+    totalSubmissions: submissions.length,
+    newContactsThisMonth: contacts.filter((contact) => since(contact.firstSubmittedAt, monthStart)).length,
+    newContactsLast30Days: contacts.filter((contact) => since(contact.firstSubmittedAt, thirtyDaysAgo)).length,
+    submissionsThisMonth: submissions.filter((lead) => since(lead.created_at, monthStart)).length,
+    submissionsLast30Days: submissions.filter((lead) => since(lead.created_at, thirtyDaysAgo)).length,
+    submissionsMarkedNew: submissions.filter((lead) => normalizeLeadStatus(lead.status) === 'new').length,
+    monthStart,
+    thirtyDaysAgo,
+  }
+}

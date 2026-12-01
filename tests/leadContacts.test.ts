@@ -9,6 +9,9 @@ import {
   filterLeadContacts,
   findContactForLead,
   groupLeadsByContact,
+  LEAD_QUERY_ROW_LIMIT,
+  leadContactMetrics,
+  leadTotalsMayBeIncomplete,
   matchingSubmissions,
   normalizePhone,
   paginate,
@@ -178,10 +181,47 @@ test('the grouped views read leads the same way as before: no new queries or wri
     'src/utils/leadContactCsv.ts',
     'src/utils/leadAssets.ts',
     'src/utils/leadConfiguration.ts',
+    'src/components/LeadRowLimitNote.tsx',
+    'src/pages/DashboardPage.tsx',
+    'src/pages/AdminDashboardPage.tsx',
   ]) {
     const source = readFileSync(path, 'utf8')
     assert.doesNotMatch(source, /supabase|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(|fetch\(/, path)
   }
   const page = readFileSync('src/pages/LeadsPage.tsx', 'utf8')
   assert.match(page, /groupLeadsByContact\(leads\.filter\(\(lead\) => sameDealer\(lead\.dealer_id, dealerId\)\)\)/)
+})
+
+// Fixed "now" for the reporting periods: Nov 28, 2026. Month start is Nov 1 (local time),
+// and the 30-day window starts Oct 29.
+const reportingNow = new Date('2026-11-28T20:00:00.000Z')
+
+test('dealer dashboard counts contacts and submissions with the same grouping as Leads', () => {
+  const metrics = leadContactMetrics(groupLeadsByContact(dealerALeads), reportingNow)
+  assert.equal(metrics.totalContacts, 30)
+  assert.equal(metrics.totalSubmissions, dealerALeads.length)
+  assert.equal(metrics.totalSubmissions, 33)
+  // New contacts: FIRST submission inside the period. Alex's 3 submissions are one new contact.
+  assert.equal(metrics.newContactsThisMonth, 6)
+  assert.equal(metrics.newContactsLast30Days, 8)
+  assert.equal(metrics.submissionsThisMonth, 9)
+  assert.equal(metrics.submissionsLast30Days, 11)
+  assert.equal(metrics.submissionsMarkedNew, 30)
+})
+
+test('a returning contact is not new again, and admin totals keep dealerships apart', () => {
+  const returning = dealerALeads.filter((lead) => lead.email.toLowerCase().includes('alex.sample'))
+  const lateOnly = leadContactMetrics(groupLeadsByContact(returning), new Date('2026-12-20T12:00:00.000Z'))
+  assert.equal(lateOnly.newContactsThisMonth, 0, 'first submission was in November')
+  const admin = leadContactMetrics(groupLeadsByContact(syntheticLeads), reportingNow)
+  assert.deepEqual(
+    [admin.totalContacts, admin.totalSubmissions, admin.newContactsThisMonth, admin.newContactsLast30Days, admin.submissionsMarkedNew],
+    [33, 38, 9, 11, 34],
+  )
+})
+
+test('totals are flagged as possibly incomplete only at the per-request row limit', () => {
+  assert.equal(LEAD_QUERY_ROW_LIMIT, 1000)
+  assert.equal(leadTotalsMayBeIncomplete(999), false)
+  assert.equal(leadTotalsMayBeIncomplete(1000), true)
 })

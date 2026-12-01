@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { LeadContactHistory } from '../components/LeadContactHistory'
 import { LeadContactTable } from '../components/LeadContactTable'
+import { LeadRowLimitNote } from '../components/LeadRowLimitNote'
 import type { AdminDataState, AdminLead } from '../types/admin'
 import { dateStamp, exportCsv } from '../utils/csvExport'
 import { leadContactCsvColumns, leadSubmissionCsvColumns } from '../utils/leadContactCsv'
@@ -201,6 +202,7 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
             {leads.length === 0 ? 'No leads yet.' : 'No leads match your filters.'}
           </div>
         )}
+        {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
         {!isLoading && !error && filteredContacts.length > 0 && (
           <LeadContactTable
             views={filteredContacts}

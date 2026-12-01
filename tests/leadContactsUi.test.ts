@@ -82,8 +82,13 @@ function userRecord() {
 
 // role 'dealer_admin' = a Northwind dealer user; 'hgi' = an HGI admin. Lead reads follow the
 // live row-level security: a dealer user only ever receives their own dealership's leads.
+// The reporting periods are measured from this fixed "now": month start Nov 1, and the
+// 30-day window from Oct 29 (see tests/leadContacts.test.ts for the expected counts).
+const reportingNow = new Date('2026-11-28T20:00:00.000Z')
+
 async function installSupabase(page: Page, role: 'dealer_admin' | 'hgi') {
   const writes: string[] = []
+  await page.clock.setFixedTime(reportingNow)
   await page.route(`${origin}/api/**`, (route) => fulfill(route, 404, { message: 'not mocked' }))
   await page.route('https://www.hgidoorbuilder.com/assets/**', (route) => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname)
@@ -142,10 +147,19 @@ async function signIn(page: Page, landing: RegExp) {
   await page.waitForURL(landing)
 }
 
-async function shot(page: Page, name: string, fullPage = true) {
+async function shot(page: Page, name: string) {
   if (!shots) return
   await page.waitForTimeout(250)
-  await page.screenshot({ path: `${shots}/${name}.png`, fullPage })
+  await page.screenshot({ path: `${shots}/${name}.png` })
+}
+
+async function metricValues(page: Page) {
+  const cards = page.locator('.metric-card')
+  const values: Record<string, string> = {}
+  for (let index = 0; index < await cards.count(); index += 1) {
+    values[(await cards.nth(index).locator('p').innerText()).trim()] = (await cards.nth(index).locator('strong').innerText()).trim()
+  }
+  return values
 }
 
 async function csvRows(page: Page, button: string) {
@@ -171,9 +185,6 @@ test('dealer Leads shows one row per contact at this dealership, with full histo
   assert.equal(await page.getByText('Gale Direct').count(), 0)
   assert.equal(await rows(page).filter({ hasText: 'Eli Unknown' }).count(), 2)
   assert.equal((await rows(page).filter({ hasText: 'Casey NoEmail' }).locator('td[data-label="Submissions"]').innerText()).trim(), '2')
-  await page.setViewportSize({ width: 1440, height: 1400 })
-  await shot(page, 'dealer-desktop-table')
-  await page.setViewportSize({ width: 1440, height: 1000 })
 
   await alexRow.getByRole('button', { name: /View lead history/ }).click()
   await page.waitForURL(`${origin}/leads/${alexLatestId}`)
@@ -192,11 +203,6 @@ test('dealer Leads shows one row per contact at this dealership, with full histo
   await dialog.getByText('Second version with a wider opening.').waitFor()
   await dialog.getByText('French Door').first().waitFor()
   await dialog.locator('.lead-option-images img').first().waitFor()
-  await shot(page, 'dealer-desktop-history')
-  await toggles.nth(1).scrollIntoViewIfNeeded()
-  await dialog.locator('.lead-detail__body').evaluate((body) => { body.scrollTop = (document.getElementById('lead-submission-aaaaaaaa-1111-4000-8000-000000000002')?.offsetTop ?? 0) - 120 })
-  await shot(page, 'dealer-desktop-history-expanded')
-  await dialog.locator('.lead-detail__body').evaluate((body) => { body.scrollTop = 0 })
   await page.keyboard.press('Escape')
   await page.waitForURL(`${origin}/leads`)
 
@@ -240,16 +246,10 @@ test('dealer Leads shows one row per contact at this dealership, with full histo
   assert.equal(await rows(page).count(), 5)
   await page.getByRole('button', { name: 'Previous' }).click()
 
-  await page.setViewportSize({ width: 390, height: 2200 })
-  await page.waitForTimeout(200)
-  await shot(page, 'dealer-mobile-table')
   await page.setViewportSize({ width: 390, height: 844 })
   await rows(page).filter({ hasText: 'Alex Sample' }).getByRole('button', { name: /View lead history/ }).click()
   await page.getByRole('dialog').getByRole('heading', { name: 'Alex Sample' }).waitFor()
-  await shot(page, 'dealer-mobile-history')
   await page.getByRole('dialog').locator('.lead-submission__toggle').nth(1).click()
-  await page.getByRole('dialog').locator('.lead-submission__toggle').nth(1).evaluate((toggle) => toggle.scrollIntoView({ block: 'start' }))
-  await shot(page, 'dealer-mobile-history-expanded')
   assert.deepEqual(supabase.writes, [], 'the Leads page never writes')
   await page.close()
 })
@@ -264,9 +264,6 @@ test('HGI admin Leads groups per dealership and labels each submission with its 
   assert.equal(await alexRows.count(), 2)
   assert.deepEqual((await alexRows.locator('td[data-label="Dealer"]').allInnerTexts()).sort(), ['Northwind Doors (TEST)', 'Prairie Sample Windows (TEST)'])
   assert.equal((await rows(page).filter({ hasText: 'Gale Direct' }).locator('td[data-label="Dealer"]').innerText()).trim(), 'HGI')
-  await page.setViewportSize({ width: 1440, height: 1400 })
-  await shot(page, 'admin-desktop-table')
-  await page.setViewportSize({ width: 1440, height: 1000 })
 
   await alexRows.filter({ hasText: 'Northwind Doors (TEST)' }).getByRole('button', { name: /View lead history/ }).click()
   const dialog = page.getByRole('dialog')
@@ -274,10 +271,7 @@ test('HGI admin Leads groups per dealership and labels each submission with its 
   assert.equal(await dialog.locator('.lead-submission__toggle').count(), 3)
   assert.deepEqual([...new Set(await dialog.locator('.lead-submission__dealer').allInnerTexts())], ['Northwind Doors (TEST)'])
   await dialog.getByText('Same email at other dealerships').waitFor()
-  await shot(page, 'admin-desktop-history')
   await dialog.locator('.lead-submission__toggle').nth(1).click()
-  await dialog.locator('.lead-submission__toggle').nth(1).evaluate((toggle) => toggle.scrollIntoView({ block: 'start' }))
-  await shot(page, 'admin-desktop-history-expanded')
   await dialog.getByRole('button', { name: /Prairie Sample Windows \(TEST\) \(2 submissions\)/ }).click()
   const prairieAlexLatest = syntheticLeads.filter((lead) => lead.dealer_id === dealerB && lead.first_name === 'Alex').sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   await page.waitForURL(`${origin}/admin/leads/${prairieAlexLatest.id}`)
@@ -295,16 +289,112 @@ test('HGI admin Leads groups per dealership and labels each submission with its 
   await page.getByLabel('Dealer', { exact: true }).selectOption('all')
   assert.equal((await csvRows(page, 'Export Contacts')).length, 1 + 33)
 
-  await page.setViewportSize({ width: 390, height: 2200 })
-  await page.waitForTimeout(200)
-  await shot(page, 'admin-mobile-table')
   await page.setViewportSize({ width: 390, height: 844 })
   await rows(page).filter({ hasText: 'Northwind Doors (TEST)' }).filter({ hasText: 'Alex Sample' }).getByRole('button', { name: /View lead history/ }).click()
   await page.getByRole('dialog').getByRole('heading', { name: 'Alex Sample' }).waitFor()
-  await shot(page, 'admin-mobile-history')
   await page.getByRole('dialog').locator('.lead-submission__toggle').nth(1).click()
-  await page.getByRole('dialog').locator('.lead-submission__toggle').nth(1).evaluate((toggle) => toggle.scrollIntoView({ block: 'start' }))
-  await shot(page, 'admin-mobile-history-expanded')
   assert.deepEqual(supabase.writes, [], 'the admin Leads page never writes')
   await page.close()
+})
+
+test('dealer dashboard counts contacts and submissions, and Recent Submissions open that submission', async () => {
+  const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 } })
+  const supabase = await installSupabase(page, 'dealer_admin')
+  await signIn(page, /\/dashboard/)
+  await page.getByRole('heading', { name: 'Recent Submissions' }).waitFor()
+  assert.deepEqual(await metricValues(page), {
+    'Total Contacts': '30',
+    'New Contacts This Month': '6',
+    'New Contacts Last 30 Days': '8',
+    'Total Submissions': '33',
+  })
+  await page.getByText('First submission this month · 9 submissions this month').waitFor()
+  await page.getByText('First submission in the last 30 days · 11 submissions in 30 days').waitFor()
+  await page.getByText('Every Door Builder submission · 30 with status New').waitFor()
+  assert.equal(await page.getByText(/Older submissions are not included/).count(), 0)
+  const recent = page.locator('.recent-lead')
+  assert.equal(await recent.count(), 5)
+  assert.match(await recent.nth(0).innerText(), /Alex Sample[\s\S]*3 submissions from this contact/)
+
+  // The older of Casey's two submissions: the link opens Casey with THAT submission expanded.
+  const caseyFirst = syntheticLeads.find((lead) => lead.first_name === 'Casey' && lead.created_at.startsWith('2026-11-15'))!
+  await page.locator(`a.recent-lead[href="/leads/${caseyFirst.id}"]`).click()
+  await page.waitForURL(`${origin}/leads/${caseyFirst.id}`)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('heading', { name: 'casey noemail' }).waitFor()
+  assert.equal(await dialog.locator(`#lead-submission-${caseyFirst.id} .lead-submission__toggle`).getAttribute('aria-expanded'), 'true')
+  assert.equal(await dialog.locator('.lead-submission__toggle[aria-expanded="true"]').count(), 1)
+  assert.match(await dialog.locator(`#lead-submission-${caseyFirst.id}`).innerText(), /Submission 1 of 2/)
+  await page.keyboard.press('Escape')
+
+  // The newest submission opens Alex with submission 3 of 3 expanded.
+  await page.goto(`${origin}/dashboard`, { waitUntil: 'networkidle' })
+  await recent.nth(0).click()
+  await page.waitForURL(`${origin}/leads/${alexLatestId}`)
+  assert.equal(await page.getByRole('dialog').locator(`#lead-submission-${alexLatestId} .lead-submission__toggle`).getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(supabase.writes, [])
+  await page.close()
+})
+
+test('admin dashboard counts contacts per dealership and submissions, and lead notifications open that submission', async () => {
+  const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 } })
+  const supabase = await installSupabase(page, 'hgi')
+  await signIn(page, /\/admin/)
+  await page.getByRole('heading', { name: 'Home Guard Admin Dashboard' }).waitFor()
+  await page.getByText('Every Door Builder submission · 34 with status New').waitFor()
+  assert.deepEqual(await metricValues(page), {
+    'Total Dealers': '2',
+    'Active Dealers': '2',
+    'Pending URL Requests': '0',
+    'Total Contacts': '33',
+    'New Contacts Last 30 Days': '11',
+    'Total Submissions': '38',
+  })
+  await page.getByText('First submission in the last 30 days · 9 this month').waitFor()
+  const notification = page.locator('.notification-item', { hasText: 'Alex Sample' }).first()
+  await notification.waitFor()
+  await notification.click()
+  await page.waitForURL(/\/admin\/leads\//)
+  const leadId = page.url().split('/').pop()!
+  await page.getByRole('dialog').locator(`#lead-submission-${leadId} .lead-submission__toggle[aria-expanded="true"]`).waitFor()
+  // Opening a notification records it as read (existing behavior); nothing writes to leads.
+  assert.deepEqual(supabase.writes.filter((write) => !write.endsWith('/rest/v1/notification_reads')), [])
+  await page.close()
+})
+
+const viewports = [
+  { name: 'desktop', width: 1440, height: 1000 },
+  { name: 'tablet', width: 820, height: 1180 },
+  { name: 'mobile', width: 390, height: 844 },
+]
+
+async function shootLeads(page: Page, prefix: string, basePath: string, viewport: typeof viewports[number], openRow: string) {
+  await page.setViewportSize({ width: viewport.width, height: viewport.height })
+  await page.goto(`${origin}${basePath}/dashboard`.replace('/admin/dashboard', '/admin'), { waitUntil: 'networkidle' })
+  await page.locator('.metric-card strong').first().waitFor()
+  await page.setViewportSize({ width: viewport.width, height: viewport.name === 'mobile' ? 1700 : viewport.height + 300 })
+  await shot(page, `${prefix}-dashboard-${viewport.name}`)
+  await page.setViewportSize({ width: viewport.width, height: viewport.name === 'mobile' ? 2400 : 1500 })
+  await page.goto(`${origin}${basePath}/leads`, { waitUntil: 'networkidle' })
+  await page.locator('.lead-contacts-table tbody tr').first().waitFor()
+  await shot(page, `${prefix}-leads-${viewport.name}`)
+  await page.setViewportSize({ width: viewport.width, height: viewport.height })
+  await page.locator('.lead-contacts-table tbody tr').filter({ hasText: openRow }).filter({ hasText: 'Alex Sample' }).first().getByRole('button', { name: /View lead history/ }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.lead-option-images img').first().waitFor()
+  await shot(page, `${prefix}-history-${viewport.name}`)
+  await dialog.locator('.lead-submission__toggle').nth(1).click()
+  await dialog.locator('.lead-submission__toggle').nth(1).evaluate((toggle) => toggle.scrollIntoView({ block: 'start' }))
+  await shot(page, `${prefix}-history-expanded-${viewport.name}`)
+  await page.keyboard.press('Escape')
+}
+
+test('screenshots of the grouped Leads views and dashboards', { skip: !shots }, async () => {
+  for (const [role, prefix, basePath, openRow] of [['dealer_admin', 'dealer', '', 'Alex Sample'], ['hgi', 'admin', '/admin', 'Northwind Doors (TEST)']] as const) {
+    const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 } })
+    await installSupabase(page, role)
+    await signIn(page, role === 'hgi' ? /\/admin/ : /\/dashboard/)
+    for (const viewport of viewports) await shootLeads(page, prefix, basePath, viewport, openRow)
+    await page.close()
+  }
 })

@@ -90,6 +90,6 @@ export const syntheticLeads: Lead[] = [
     last_name: `Contact ${String(index + 1).padStart(2, '0')}`,
     email: `sample.contact${index + 1}@sample.example`,
     phone: `555-011-${String(index).padStart(4, '0')}`,
-    created_at: new Date(Date.UTC(2026, 9, 1 + index, 15)).toISOString(),
+    created_at: new Date(Date.UTC(2026, 9, 8 + index, 15)).toISOString(),
   })),
 ]
