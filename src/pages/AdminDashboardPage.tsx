@@ -1,7 +1,11 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { LeadRowLimitNote } from '../components/LeadRowLimitNote'
 import type { PersistedAdminNotification } from '../hooks/useAdminNotifications'
 import type { AdminDataState } from '../types/admin'
 import type { AiAdminIssue } from '../types/aiAdminIssue'
+import { groupLeadsByContact, leadContactMetrics } from '../utils/leadContacts'
+import '../styles/leadContacts.css'
 
 type AdminDashboardPageProps = AdminDataState & {
   notifications: PersistedAdminNotification[]
@@ -25,20 +29,35 @@ export function AdminDashboardPage({
   onNotificationOpen,
 }: AdminDashboardPageProps) {
   const navigate = useNavigate()
-  const metrics = [
+  // Same grouping as All Leads: one contact per person per dealership (HGI direct leads
+  // are their own group), so these totals match the All Leads table.
+  const contacts = useMemo(() => groupLeadsByContact(leads), [leads])
+  const counts = leadContactMetrics(contacts)
+  const number = (value: number) => new Intl.NumberFormat().format(value)
+  const metrics: Array<{ label: string; value: number; detail?: string }> = [
     { label: 'Total Dealers', value: dealers.length },
     {
       label: 'Active Dealers',
       value: dealers.filter((dealer) => dealer.is_active).length,
     },
-    { label: 'Total Leads', value: leads.length },
-    {
-      label: 'New Leads',
-      value: leads.filter((lead) => lead.status.trim().toLowerCase() === 'new').length,
-    },
     {
       label: 'Pending URL Requests',
       value: dealers.filter((dealer) => dealer.slug_request_status === 'pending').length,
+    },
+    {
+      label: 'Total Contacts',
+      value: counts.totalContacts,
+      detail: 'Unique people per dealership, including HGI direct',
+    },
+    {
+      label: 'New Contacts Last 30 Days',
+      value: counts.newContactsLast30Days,
+      detail: `First submission in the last 30 days · ${number(counts.newContactsThisMonth)} this month`,
+    },
+    {
+      label: 'Total Submissions',
+      value: counts.totalSubmissions,
+      detail: `Every Door Builder submission · ${number(counts.submissionsMarkedNew)} with status New`,
     },
   ]
   const hasNotifications = notifications.length > 0
@@ -66,14 +85,16 @@ export function AdminDashboardPage({
         </section>
       )}
 
-      <section className="metric-grid metric-grid--admin" aria-label="Home Guard summary">
+      <section className="metric-grid metric-grid--admin lead-metric-grid--admin" aria-label="Home Guard summary">
         {metrics.map((metric) => (
-          <article className="metric-card metric-card--admin" key={metric.label}>
+          <article className="metric-card metric-card--admin lead-metric" key={metric.label}>
             <p>{metric.label}</p>
             <strong>{isLoading ? '—' : error ? 'Unavailable' : metric.value}</strong>
+            {metric.detail && !isLoading && !error && <small>{metric.detail}</small>}
           </article>
         ))}
       </section>
+      {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
 
       <section className="content-card admin-notifications" aria-labelledby="notifications-title">
         <div className="content-card__header">

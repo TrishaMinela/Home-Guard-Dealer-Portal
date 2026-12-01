@@ -141,7 +141,7 @@ export function PortalLayout({
         <Routes>
           <Route
             path="/dashboard"
-            element={<DashboardPage dealerName={dealer.company_name} {...leadData} />}
+            element={<DashboardPage dealerId={dealer.id} dealerName={dealer.company_name} {...leadData} />}
           />
           <Route path="/leads/:leadId?" element={<LeadsPage {...leadData} dealerId={dealer.id} dealerSlug={dealer.slug} dealerName={dealer.company_name} />} />
           <Route

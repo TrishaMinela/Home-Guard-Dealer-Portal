@@ -1,9 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AdminLeadDetail } from '../components/AdminLeadDetail'
+import { LeadContactHistory } from '../components/LeadContactHistory'
+import { LeadContactTable } from '../components/LeadContactTable'
+import { LeadRowLimitNote } from '../components/LeadRowLimitNote'
 import type { AdminDataState, AdminLead } from '../types/admin'
-import { dateStamp, exportCsv, type CsvColumn } from '../utils/csvExport'
-import { formatCsvTimestamp, formatPortalDateTime } from '../utils/dateTime'
+import { dateStamp, exportCsv } from '../utils/csvExport'
+import { leadContactCsvColumns, leadSubmissionCsvColumns } from '../utils/leadContactCsv'
+import {
+  filterLeadContacts,
+  findContactForLead,
+  groupLeadsByContact,
+  leadContactSortOptions,
+  matchingSubmissions,
+  normalizeLeadStatus,
+  sameEmailElsewhere,
+  sortLeadContacts,
+  type LeadContact,
+  type LeadContactSort,
+} from '../utils/leadContacts'
 
 const statusOptions = [
   'All',
@@ -15,14 +29,6 @@ const statusOptions = [
   'Lost',
 ]
 
-function normalizeStatus(status: string) {
-  return status.trim().toLowerCase().replaceAll('_', ' ')
-}
-
-function formatStatus(status: string) {
-  return normalizeStatus(status).replace(/\b\w/g, (letter) => letter.toUpperCase())
-}
-
 function getLeadOwner(lead: AdminLead, dealerNames: Map<string, string>) {
   return lead.dealer_id === null ? 'HGI' : dealerNames.get(lead.dealer_id) ?? 'Unknown Dealer'
 }
@@ -33,32 +39,40 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
   const [search, setSearch] = useState('')
   const [dealerId, setDealerId] = useState('all')
   const [status, setStatus] = useState('All')
+  const [sort, setSort] = useState<LeadContactSort>('latest')
+  const [page, setPage] = useState(1)
 
   const dealerNames = useMemo(
     () => new Map(dealers.map((dealer) => [dealer.id, dealer.company_name])),
     [dealers],
   )
+  const dealerNameFor = useCallback((lead: AdminLead) => getLeadOwner(lead, dealerNames), [dealerNames])
+  // HGI admins see every dealership, but a contact is still one person at one dealership:
+  // the same email at two dealerships is two contacts, each labelled with its dealer.
+  const contacts = useMemo(() => groupLeadsByContact(leads), [leads])
   const selectedLead = leadId ? leads.find((lead) => lead.id === leadId) ?? null : null
+  const selectedContact = selectedLead ? findContactForLead(contacts, selectedLead.id) : null
 
-  function openLead(lead: AdminLead) {
-    navigate(`/admin/leads/${lead.id}`)
+  function openContact(contact: LeadContact) {
+    navigate(`/admin/leads/${contact.latest.id}`)
   }
 
-  function closeLead() {
+  const closeLead = useCallback(() => {
     navigate('/admin/leads')
-  }
+  }, [navigate])
 
-  const filteredLeads = useMemo(() => {
+  const filtersActive = Boolean(search.trim()) || dealerId !== 'all' || status !== 'All'
+  const filteredContacts = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
-    const normalizedFilter = normalizeStatus(status)
-
-    return leads.filter((lead) => {
+    const normalizedFilter = normalizeLeadStatus(status)
+    const matches = (lead: AdminLead) => {
       const dealerName = getLeadOwner(lead, dealerNames)
       const matchesSearch =
         !normalizedSearch ||
         [
           lead.first_name,
           lead.last_name,
+          `${lead.first_name} ${lead.last_name}`,
           dealerName,
           lead.email,
           lead.phone,
@@ -70,39 +84,37 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
         dealerId === 'all' ||
         (dealerId === 'hgi' ? lead.dealer_id === null : lead.dealer_id === dealerId)
       const matchesStatus =
-        status === 'All' || normalizeStatus(lead.status) === normalizedFilter
+        status === 'All' || normalizeLeadStatus(lead.status) === normalizedFilter
 
       return matchesSearch && matchesDealer && matchesStatus
-    })
-  }, [dealerId, dealerNames, leads, search, status])
+    }
+    return sortLeadContacts(filterLeadContacts(contacts, matches), sort)
+  }, [contacts, dealerId, dealerNames, search, sort, status])
+  const matchingIds = useMemo(
+    () => new Set(filteredContacts.flatMap((view) => view.matching.map((lead) => lead.id))),
+    [filteredContacts],
+  )
+  const related = useMemo(
+    () => selectedContact
+      ? sameEmailElsewhere(contacts, selectedContact).map((contact) => ({ contact, dealerName: dealerNameFor(contact.latest) }))
+      : [],
+    [contacts, dealerNameFor, selectedContact],
+  )
 
-  const exportColumns: CsvColumn<AdminLead>[] = [
-    { header: 'Lead Owner', value: (lead) => getLeadOwner(lead, dealerNames) },
-    { header: 'First Name', value: (lead) => lead.first_name },
-    { header: 'Last Name', value: (lead) => lead.last_name },
-    { header: 'Email', value: (lead) => lead.email },
-    { header: 'Phone', value: (lead) => lead.phone },
-    { header: 'Address', value: (lead) => lead.address },
-    { header: 'City', value: (lead) => lead.city },
-    { header: 'State', value: (lead) => lead.state },
-    { header: 'ZIP', value: (lead) => lead.zip },
-    { header: 'Lead Date', value: (lead) => lead.created_at.slice(0, 10) },
-    { header: 'Date Entered', value: (lead) => formatCsvTimestamp(lead.created_at) },
-    { header: 'Lead Status', value: (lead) => formatStatus(lead.status) },
-    { header: 'Lead Source', value: (lead) => lead.source },
-    { header: 'Visualizer URL', value: (lead) => lead.visualizer_url },
-  ]
+  const exportColumns = useMemo(() => leadSubmissionCsvColumns(dealerNameFor), [dealerNameFor])
+  const contactExportColumns = useMemo(() => leadContactCsvColumns(dealerNameFor), [dealerNameFor])
+  const exportDisabled = isLoading || Boolean(error) || filteredContacts.length === 0
 
   return (
     <div className="page-content">
       <header className="page-header admin-page-header">
         <p className="eyebrow">Home Guard</p>
         <h1>All Leads</h1>
-        <p>View customer inquiries submitted directly to HGI or through a dealer.</p>
+        <p>View customer inquiries submitted directly to HGI or through a dealer. Each row is one contact at one dealership; open it to see every submission.</p>
       </header>
 
       <section className="content-card leads-card">
-        <div className="lead-filters lead-filters--admin">
+        <div className="lead-filters lead-filters--admin lead-filters--contacts">
           <div className="filter-field filter-field--search">
             <label htmlFor="admin-lead-search">Search leads</label>
             <input
@@ -110,7 +122,10 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
               type="search"
               placeholder="Name, dealer, email, phone, or ZIP"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(1)
+              }}
             />
           </div>
           <div className="filter-field">
@@ -118,7 +133,10 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
             <select
               id="admin-lead-dealer"
               value={dealerId}
-              onChange={(event) => setDealerId(event.target.value)}
+              onChange={(event) => {
+                setDealerId(event.target.value)
+                setPage(1)
+              }}
             >
               <option value="all">All Dealers</option>
               <option value="hgi">HGI</option>
@@ -132,81 +150,69 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
             <select
               id="admin-lead-status"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => {
+                setStatus(event.target.value)
+                setPage(1)
+              }}
             >
               {statusOptions.map((option) => <option key={option}>{option}</option>)}
             </select>
           </div>
-          <div className="lead-filters__action">
+          <div className="filter-field">
+            <label htmlFor="admin-lead-sort">Sort</label>
+            <select
+              id="admin-lead-sort"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as LeadContactSort)
+                setPage(1)
+              }}
+            >
+              {leadContactSortOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="lead-filters__action lead-filters__action--exports">
             <button
               className="button button--outline"
               type="button"
-              disabled={isLoading || Boolean(error) || filteredLeads.length === 0}
-              onClick={() => exportCsv(`home-guard-leads-${dateStamp()}.csv`, filteredLeads, exportColumns)}
+              disabled={exportDisabled}
+              title="One row per submission"
+              onClick={() => exportCsv(`home-guard-leads-${dateStamp()}.csv`, matchingSubmissions(filteredContacts), exportColumns)}
             >
               Export Leads
+            </button>
+            <button
+              className="button button--outline"
+              type="button"
+              disabled={exportDisabled}
+              title="One row per contact"
+              onClick={() => exportCsv(`home-guard-lead-contacts-${dateStamp()}.csv`, filteredContacts, contactExportColumns)}
+            >
+              Export Contacts
             </button>
           </div>
         </div>
 
         {isLoading && <div className="data-state">Loading all leads...</div>}
         {!isLoading && error && <div className="data-state data-state--error" role="alert">{error}</div>}
-        {!isLoading && !error && filteredLeads.length === 0 && (
+        {!isLoading && !error && filteredContacts.length === 0 && (
           <div className="data-state">
             {leads.length === 0 ? 'No leads yet.' : 'No leads match your filters.'}
           </div>
         )}
-        {!isLoading && !error && filteredLeads.length > 0 && (
-          <div className="table-scroll">
-            <table className="leads-table admin-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Dealer</th>
-                  <th>Email</th>
-                  <th>Phone</th>
-                  <th>ZIP</th>
-                  <th>Date Entered</th>
-                  <th>Status</th>
-                  <th><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredLeads.map((lead) => (
-                  <tr
-                    className="lead-row"
-                    key={lead.id}
-                    tabIndex={0}
-                    onClick={() => openLead(lead)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        openLead(lead)
-                      }
-                    }}
-                  >
-                    <td data-label="Name"><strong>{lead.first_name} {lead.last_name}</strong></td>
-                    <td data-label="Dealer">{getLeadOwner(lead, dealerNames)}</td>
-                    <td data-label="Email">{lead.email}</td>
-                    <td data-label="Phone">{lead.phone || '—'}</td>
-                    <td data-label="ZIP">{lead.zip || '—'}</td>
-                    <td data-label="Date Entered"><time dateTime={lead.created_at}>{formatPortalDateTime(lead.created_at)}</time></td>
-                    <td data-label="Status">
-                      <span className={`status-badge status-badge--${normalizeStatus(lead.status).replaceAll(' ', '-')}`}>
-                        {formatStatus(lead.status)}
-                      </span>
-                    </td>
-                    <td data-label="Action">
-                      <button className="lead-view-button" type="button" onClick={(event) => {
-                        event.stopPropagation()
-                        openLead(lead)
-                      }}>View</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
+        {!isLoading && !error && filteredContacts.length > 0 && (
+          <LeadContactTable
+            views={filteredContacts}
+            page={page}
+            onPageChange={setPage}
+            filtersActive={filtersActive}
+            showDealer
+            dealerNameFor={dealerNameFor}
+            onOpen={openContact}
+          />
         )}
       </section>
       {leadId && !isLoading && !selectedLead && (
@@ -216,10 +222,16 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
             : 'This lead could not be found, or you do not have access to it.'}
         </div>
       )}
-      {selectedLead && (
-        <AdminLeadDetail
-          lead={selectedLead}
-          dealerName={getLeadOwner(selectedLead, dealerNames)}
+      {selectedContact && selectedLead && (
+        <LeadContactHistory
+          key={`${selectedContact.key}|${selectedLead.id}`}
+          contact={selectedContact}
+          focusLeadId={selectedLead.id}
+          dealerNameFor={dealerNameFor}
+          showDealer
+          matchingIds={filtersActive ? matchingIds : undefined}
+          related={related}
+          onOpenRelated={openContact}
           onClose={closeLead}
         />
       )}

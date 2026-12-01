@@ -1,10 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AdminLeadDetail } from '../components/AdminLeadDetail'
+import { LeadContactHistory } from '../components/LeadContactHistory'
+import { LeadContactTable } from '../components/LeadContactTable'
+import { LeadRowLimitNote } from '../components/LeadRowLimitNote'
 import type { Lead, LeadDataState } from '../types/lead'
-import { visibleLead } from '../utils/dealerResourceAccess'
-import { dateStamp, exportCsv, type CsvColumn } from '../utils/csvExport'
-import { formatCsvTimestamp, formatPortalDateTime } from '../utils/dateTime'
+import { sameDealer, visibleLead } from '../utils/dealerResourceAccess'
+import { dateStamp, exportCsv } from '../utils/csvExport'
+import { leadContactCsvColumns, leadSubmissionCsvColumns } from '../utils/leadContactCsv'
+import {
+  filterLeadContacts,
+  findContactForLead,
+  groupLeadsByContact,
+  leadContactSortOptions,
+  matchingSubmissions,
+  normalizeLeadStatus,
+  sortLeadContacts,
+  type LeadContact,
+  type LeadContactSort,
+} from '../utils/leadContacts'
 
 const statusOptions = [
   'All',
@@ -16,29 +29,8 @@ const statusOptions = [
   'Lost',
 ]
 
-function normalizeStatus(status: string) {
-  return status.trim().toLowerCase().replaceAll('_', ' ')
-}
-
-function formatStatus(status: string) {
-  return normalizeStatus(status).replace(/\b\w/g, (letter) => letter.toUpperCase())
-}
-
-const dealerExportColumns: CsvColumn<Lead>[] = [
-  { header: 'First Name', value: (lead) => lead.first_name },
-  { header: 'Last Name', value: (lead) => lead.last_name },
-  { header: 'Email', value: (lead) => lead.email },
-  { header: 'Phone', value: (lead) => lead.phone },
-  { header: 'Address', value: (lead) => lead.address },
-  { header: 'City', value: (lead) => lead.city },
-  { header: 'State', value: (lead) => lead.state },
-  { header: 'ZIP', value: (lead) => lead.zip },
-  { header: 'Lead Date', value: (lead) => lead.created_at.slice(0, 10) },
-  { header: 'Date Entered', value: (lead) => formatCsvTimestamp(lead.created_at) },
-  { header: 'Lead Status', value: (lead) => formatStatus(lead.status) },
-  { header: 'Lead Source', value: (lead) => lead.source },
-  { header: 'Visualizer URL', value: (lead) => lead.visualizer_url },
-]
+const dealerExportColumns = leadSubmissionCsvColumns()
+const dealerContactExportColumns = leadContactCsvColumns()
 
 type LeadsPageProps = LeadDataState & { dealerId: string; dealerSlug: string; dealerName: string }
 
@@ -47,44 +39,60 @@ export function LeadsPage({ leads, isLoading, error, dealerId, dealerSlug, deale
   const { leadId } = useParams()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('All')
+  const [sort, setSort] = useState<LeadContactSort>('latest')
+  const [page, setPage] = useState(1)
   const selectedLead = visibleLead(leads, dealerId, leadId)
   const leadUnavailable = Boolean(leadId) && !isLoading && !selectedLead
 
-  function openLead(lead: Lead) {
-    navigate(`/leads/${lead.id}`)
+  // Contacts are only ever built from this dealership's own submissions, so one
+  // contact can never contain another dealership's lead.
+  const contacts = useMemo(
+    () => groupLeadsByContact(leads.filter((lead) => sameDealer(lead.dealer_id, dealerId))),
+    [dealerId, leads],
+  )
+  const selectedContact = selectedLead ? findContactForLead(contacts, selectedLead.id) : null
+
+  function openContact(contact: LeadContact) {
+    navigate(`/leads/${contact.latest.id}`)
   }
 
-  function closeLead() {
+  const closeLead = useCallback(() => {
     navigate('/leads')
-  }
+  }, [navigate])
 
-  const filteredLeads = useMemo(() => {
+  const filtersActive = Boolean(search.trim()) || status !== 'All'
+  const filteredContacts = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
-    const normalizedFilter = normalizeStatus(status)
-
-    return leads.filter((lead) => {
+    const normalizedFilter = normalizeLeadStatus(status)
+    const matches = (lead: Lead) => {
       const matchesSearch =
         !normalizedSearch ||
-        [lead.first_name, lead.last_name, lead.email, lead.phone, lead.zip]
+        [lead.first_name, lead.last_name, `${lead.first_name} ${lead.last_name}`, lead.email, lead.phone, lead.zip]
           .filter(Boolean)
           .some((value) => value?.toLowerCase().includes(normalizedSearch))
       const matchesStatus =
-        status === 'All' || normalizeStatus(lead.status) === normalizedFilter
-
+        status === 'All' || normalizeLeadStatus(lead.status) === normalizedFilter
       return matchesSearch && matchesStatus
-    })
-  }, [leads, search, status])
+    }
+    return sortLeadContacts(filterLeadContacts(contacts, matches), sort)
+  }, [contacts, search, sort, status])
+  const matchingIds = useMemo(
+    () => new Set(filteredContacts.flatMap((view) => view.matching.map((lead) => lead.id))),
+    [filteredContacts],
+  )
+  const dealerNameFor = useCallback(() => dealerName, [dealerName])
+  const exportDisabled = isLoading || Boolean(error) || filteredContacts.length === 0
 
   return (
     <div className="page-content">
       <header className="page-header">
         <p className="eyebrow">Leads</p>
         <h1>Leads</h1>
-        <p>View customer inquiries connected to your dealership.</p>
+        <p>View customer inquiries connected to your dealership. Each row is one contact; open it to see every submission.</p>
       </header>
 
       <section className="content-card leads-card">
-        <div className="lead-filters">
+        <div className="lead-filters lead-filters--contacts">
           <div className="filter-field filter-field--search">
             <label htmlFor="lead-search">Search leads</label>
             <input
@@ -92,7 +100,10 @@ export function LeadsPage({ leads, isLoading, error, dealerId, dealerSlug, deale
               type="search"
               placeholder="Name, email, phone, or ZIP"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(1)
+              }}
             />
           </div>
           <div className="filter-field">
@@ -100,21 +111,49 @@ export function LeadsPage({ leads, isLoading, error, dealerId, dealerSlug, deale
             <select
               id="lead-status"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => {
+                setStatus(event.target.value)
+                setPage(1)
+              }}
             >
               {statusOptions.map((option) => (
                 <option key={option}>{option}</option>
               ))}
             </select>
           </div>
-          <div className="lead-filters__action">
+          <div className="filter-field">
+            <label htmlFor="lead-sort">Sort</label>
+            <select
+              id="lead-sort"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as LeadContactSort)
+                setPage(1)
+              }}
+            >
+              {leadContactSortOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="lead-filters__action lead-filters__action--exports">
             <button
               className="button button--outline"
               type="button"
-              disabled={isLoading || Boolean(error) || filteredLeads.length === 0}
-              onClick={() => exportCsv(`${dealerSlug}-leads-${dateStamp()}.csv`, filteredLeads, dealerExportColumns)}
+              disabled={exportDisabled}
+              title="One row per submission"
+              onClick={() => exportCsv(`${dealerSlug}-leads-${dateStamp()}.csv`, matchingSubmissions(filteredContacts), dealerExportColumns)}
             >
               Export Leads
+            </button>
+            <button
+              className="button button--outline"
+              type="button"
+              disabled={exportDisabled}
+              title="One row per contact"
+              onClick={() => exportCsv(`${dealerSlug}-lead-contacts-${dateStamp()}.csv`, filteredContacts, dealerContactExportColumns)}
+            >
+              Export Contacts
             </button>
           </div>
         </div>
@@ -132,57 +171,35 @@ export function LeadsPage({ leads, isLoading, error, dealerId, dealerSlug, deale
               : 'This lead could not be found, or you do not have access to it.'}
           </div>
         )}
-        {!isLoading && !error && filteredLeads.length === 0 && (
+        {!isLoading && !error && filteredContacts.length === 0 && (
           <div className="data-state">
-            {leads.length === 0 ? 'No leads yet.' : 'No leads match your filters.'}
+            {contacts.length === 0 ? 'No leads yet.' : 'No leads match your filters.'}
           </div>
         )}
-        {!isLoading && !error && filteredLeads.length > 0 && (
-          <div className="table-scroll">
-            <table className="leads-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Phone</th>
-                  <th>ZIP</th>
-                  <th>Date Entered</th>
-                  <th>Status</th>
-                  <th><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredLeads.map((lead) => (
-                  <tr className="lead-row" key={lead.id} tabIndex={0} onClick={() => openLead(lead)} onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      openLead(lead)
-                    }
-                  }}>
-                    <td data-label="Name">
-                      <strong>{lead.first_name} {lead.last_name}</strong>
-                    </td>
-                    <td data-label="Email">{lead.email}</td>
-                    <td data-label="Phone">{lead.phone || '—'}</td>
-                    <td data-label="ZIP">{lead.zip || '—'}</td>
-                    <td data-label="Date Entered"><time dateTime={lead.created_at}>{formatPortalDateTime(lead.created_at)}</time></td>
-                    <td data-label="Status">
-                      <span className={`status-badge status-badge--${normalizeStatus(lead.status).replaceAll(' ', '-')}`}>
-                        {formatStatus(lead.status)}
-                      </span>
-                    </td>
-                    <td data-label="Action"><button className="lead-view-button" type="button" onClick={(event) => {
-                      event.stopPropagation()
-                      openLead(lead)
-                    }}>View</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
+        {!isLoading && !error && filteredContacts.length > 0 && (
+          <LeadContactTable
+            views={filteredContacts}
+            page={page}
+            onPageChange={setPage}
+            filtersActive={filtersActive}
+            showDealer={false}
+            dealerNameFor={dealerNameFor}
+            onOpen={openContact}
+          />
         )}
       </section>
-      {selectedLead && <AdminLeadDetail lead={selectedLead} dealerName={dealerName} onClose={closeLead} />}
+      {selectedContact && selectedLead && (
+        <LeadContactHistory
+          key={`${selectedContact.key}|${selectedLead.id}`}
+          contact={selectedContact}
+          focusLeadId={selectedLead.id}
+          dealerNameFor={dealerNameFor}
+          showDealer={false}
+          matchingIds={filtersActive ? matchingIds : undefined}
+          onClose={closeLead}
+        />
+      )}
     </div>
   )
 }
