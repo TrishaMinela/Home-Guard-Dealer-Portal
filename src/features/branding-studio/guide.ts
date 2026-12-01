@@ -15,7 +15,7 @@ export const BRANDING_GUIDE_STEPS: readonly GuideStep[] = [
   },
   {
     title: 'Choose where it appears',
-    body: 'In Logos, pick Original, White, or Black for the header and the hero. Moving the logo never changes them.',
+    body: 'In Logos, pick the logo, its color and its size for the header and the hero. Each one is separate.',
     open: { section: 'logos', label: 'Open Logos' },
   },
   {

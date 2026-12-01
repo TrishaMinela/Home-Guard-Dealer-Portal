@@ -1,5 +1,6 @@
 import type { Lead } from './lead'
 import type { DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
+import type { LogoLocationChoice } from '../utils/logoLocations'
 
 export type AdminDealer = {
   id: string
@@ -37,7 +38,10 @@ export type AdminDealer = {
   logo_hero_width?: number | null
   logo_secondary_header_width?: number | null
   logo_secondary_hero_width?: number | null
-  /** False when the width columns are not in the database yet. Not a column. */
+  /** Proposed columns: which logo shows in the Header and in the Hero. Both null keeps the legacy spot/display. */
+  logo_header_choice?: LogoLocationChoice | null
+  logo_hero_choice?: LogoLocationChoice | null
+  /** False when the width and choice columns are not in the database yet. Not a column. */
   logo_widths_supported?: boolean
   door_builder_appearance?: DoorBuilderAppearance | null
   website: string | null

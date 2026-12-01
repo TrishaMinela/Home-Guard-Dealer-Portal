@@ -7,7 +7,8 @@ import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
 import { LogoLocationStrip, StudioLogoManager } from '../components/StudioLogoManager'
 import { getDealerVisualizerUrl } from '../config/visualizer'
-import { choiceColumns, logoChoicesChanged, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoWidths, widthColumns, type LogoChoiceKey, type LogoChoices, type LogoWidths } from '../features/branding-studio/logoChoices'
+import { choiceColumns, logoChoicesChanged, logoLocationsChanged, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoLocations, savedLogoWidths, widthColumns, type LogoArea, type LogoChoiceKey, type LogoChoices, type LogoWidths } from '../features/branding-studio/logoChoices'
+import { legacyColumnsForLocations, type LogoLocationChoice, type LogoLocationChoices } from '../utils/logoLocations'
 import { STUDIO_SECTIONS, isLegacyBrandingTarget, runBrandingSave, studioSectionFromValue, type StudioSectionId } from '../features/branding-studio/sections'
 import { supabase } from '../lib/supabase'
 import '../styles/brandingStudio.css'
@@ -128,6 +129,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
   const [displayDraft, setDisplayDraft] = useState<DealerLogoDisplay | null>(null)
   const [choicesDraft, setChoicesDraft] = useState<LogoChoices | null>(null)
   const [widthsDraft, setWidthsDraft] = useState<LogoWidths | null>(null)
+  const [locationsDraft, setLocationsDraft] = useState<LogoLocationChoices | null>(null)
   const [typographyDraft, setTypographyDraft] = useState<DealerTypographyValues | null>(null)
   const [appearanceDraft, setAppearanceDraft] = useState<DoorBuilderAppearance | null | undefined>(undefined)
   const [brandDraft, setBrandDraft] = useState<{ primary: string; secondary: string } | null>(null)
@@ -144,14 +146,20 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
   const primaryLink = primaryLinkDraft ?? dealer.logo_website_url ?? ''
   const secondaryLink = secondaryLinkDraft ?? dealer.logo_secondary_website_url ?? ''
 
+  const widthsSupported = dealer.logo_widths_supported === true || (dealer.logo_widths_supported !== false && 'logo_header_width' in dealer)
+  const savedLocations = useMemo(() => savedLogoLocations(dealer), [dealer])
+  const locations = locationsDraft ?? savedLocations
+  // Header/Hero logo choices (once their columns exist) also write the closest old spot and Logo 2 display,
+  // so a site that has not been updated yet still shows something sensible. Unchanged choices write nothing.
+  const pendingLocations = widthsSupported && logoLocationsChanged(savedLocations, locationsDraft) ? locationsDraft : null
+  const locationColumns = pendingLocations ? legacyColumnsForLocations(pendingLocations) : null
   const savedPlacement: DealerLogoPlacement = dealer.logo_placement === 'header' ? 'header' : 'hero'
-  const placement = placementDraft ?? savedPlacement
-  const display = displayDraft ?? normalizeLogoDisplay(dealer.logo_display)
+  const placement = locationColumns?.logo_placement ?? placementDraft ?? savedPlacement
+  const display = locationColumns?.logo_display ?? displayDraft ?? normalizeLogoDisplay(dealer.logo_display)
   const savedChoices = useMemo(() => savedLogoChoices(dealer), [dealer])
   const choices = choicesDraft ?? savedChoices
   const savedWidths = useMemo(() => savedLogoWidths(dealer), [dealer])
   const widths = widthsDraft ?? savedWidths
-  const widthsSupported = dealer.logo_widths_supported === true || (dealer.logo_widths_supported !== false && 'logo_header_width' in dealer)
   const brand = brandDraft ?? { primary: dealer.primary_color ?? '', secondary: dealer.secondary_color ?? '' }
   const previewDealer = useMemo(() => ({
     ...dealer,
@@ -161,6 +169,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     logo_display: display,
     ...(choicesDraft ? choiceColumns(choicesDraft) : {}),
     ...(widthsDraft ? widthColumns(widthsDraft) : {}),
+    ...(pendingLocations ? { logo_header_choice: pendingLocations.header, logo_hero_choice: pendingLocations.hero } : {}),
     ...(typographyDraft ? {
       heading_font_family: typographyDraft.headingFontFamily || null,
       heading_font_weight: typographyDraft.headingFontWeight ? Number(typographyDraft.headingFontWeight) : null,
@@ -169,10 +178,11 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
       body_font_weight: typographyDraft.bodyFontWeight ? Number(typographyDraft.bodyFontWeight) : null,
       body_font_size: typographyDraft.bodyFontSize ? Number(typographyDraft.bodyFontSize) : null,
     } : {}),
-  }), [brand.primary, brand.secondary, choicesDraft, dealer, display, placement, typographyDraft, widthsDraft])
+  }), [brand.primary, brand.secondary, choicesDraft, dealer, display, pendingLocations, placement, typographyDraft, widthsDraft])
   const appearance = appearanceDraft === undefined ? dealer.door_builder_appearance ?? null : appearanceDraft
-  const dirty = (placementDraft != null && placementDraft !== savedPlacement)
-    || (displayDraft != null && displayDraft !== normalizeLogoDisplay(dealer.logo_display))
+  const dirty = placement !== savedPlacement
+    || display !== normalizeLogoDisplay(dealer.logo_display)
+    || pendingLocations != null
     || logoChoicesChanged(savedChoices, choicesDraft, display === 'dual')
     || logoWidthsChanged(savedWidths, widthsDraft, display === 'dual')
     || (typographyDraft != null && JSON.stringify(typographyDraft) !== JSON.stringify(dealerTypographyValues(dealer)))
@@ -263,6 +273,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     setDisplayDraft(null)
     setChoicesDraft(null)
     setWidthsDraft(null)
+    setLocationsDraft(null)
     setTypographyDraft(null)
     setAppearanceDraft(undefined)
     setBrandDraft(null)
@@ -283,11 +294,15 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     try {
     let current = dealer
     const tasks: Array<{ id: string; label: string; run: () => Promise<void> }> = []
-    if (displayDraft != null && displayDraft !== normalizeLogoDisplay(dealer.logo_display)) {
-      tasks.push({ id: 'display', label: 'Logo 2 display', run: async () => { current = await saveDisplay(current, displayDraft) } })
+    if (pendingLocations) {
+      const next = pendingLocations
+      tasks.push({ id: 'locations', label: 'Header and Hero logos', run: async () => { current = await saveLocations(current, next) } })
     }
-    if (placementDraft != null && placementDraft !== savedPlacement) {
-      tasks.push({ id: 'placement', label: 'Homepage logo spot', run: async () => { current = await savePlacement(current, placementDraft) } })
+    if (display !== normalizeLogoDisplay(dealer.logo_display)) {
+      tasks.push({ id: 'display', label: 'Logo 2 display', run: async () => { current = await saveDisplay(current, display) } })
+    }
+    if (placement !== savedPlacement) {
+      tasks.push({ id: 'placement', label: 'Homepage logo spot', run: async () => { current = await savePlacement(current, placement) } })
     }
     for (const link of [
       { id: 'primary-link', label: 'Logo 1 link', slot: 'primary' as const, draft: primaryLinkDraft, saved: dealer.logo_website_url },
@@ -327,6 +342,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
       setDisplayDraft(null)
       setChoicesDraft(null)
       setWidthsDraft(null)
+      setLocationsDraft(null)
       setTypographyDraft(null)
       setAppearanceDraft(undefined)
       setBrandDraft(null)
@@ -345,6 +361,23 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
       saveInFlight.current = false
       setSaving(false)
     }
+  }
+
+  /** Writes only the two Header/Hero logo choice columns. Variations, widths, spot and display are separate tasks. */
+  async function saveLocations(current: AdminDealer, value: LogoLocationChoices) {
+    const fields = { logo_header_choice: value.header, logo_hero_choice: value.hero }
+    if (mode === 'admin') {
+      const { error: updateError } = await supabase.from('dealers').update(fields).eq('id', current.id)
+      if (updateError) throw updateError
+      return { ...current, ...fields }
+    }
+    const { error: saveError } = await supabase.rpc('update_my_dealer_logo_locations', {
+      p_dealer_id: current.id,
+      p_logo_header_choice: value.header,
+      p_logo_hero_choice: value.hero,
+    })
+    if (saveError) throw saveError
+    return { ...current, ...fields }
   }
 
   async function saveDisplay(current: AdminDealer, value: DealerLogoDisplay) {
@@ -797,6 +830,11 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     setWidthsDraft((current) => ({ ...(current ?? savedWidths), [key]: value }))
   }
 
+  /** Choosing the Header or the Hero logo changes only that location's draft. The other location is untouched. */
+  function setLocation(area: LogoArea, choice: LogoLocationChoice) {
+    setLocationsDraft((current) => ({ ...(current ?? savedLocations), [area]: choice }))
+  }
+
   /** Changing the homepage spot writes only the placement draft. Header and Hero choices are never touched. */
   function changeSpot(next: DealerLogoPlacement) {
     if (next === placement) return
@@ -804,7 +842,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
   }
 
   const sectionMeta = {
-    logos: ['Logos', 'Logo files save right away. Spot, color and size choices wait for Save Changes.'],
+    logos: ['Logos', widthsSupported ? 'Logo files save right away. Header and Hero logo, color and size choices wait for Save Changes.' : 'Logo files save right away. Spot, color and size choices wait for Save Changes.'],
     colors: ['Colors', 'Header, footer, button, and text. Reset returns a color to its default. Other saved colors stay as they are.'],
     typography: ['Typography', 'Headings and body type update the preview immediately.'],
   } as const
@@ -845,6 +883,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
             widths={widths}
             savedWidths={savedWidths}
             widthsSupported={widthsSupported}
+            locations={locations}
+            savedLocations={savedLocations}
+            onLocation={setLocation}
             spot={placement}
             savedSpot={savedPlacement}
             display={display}

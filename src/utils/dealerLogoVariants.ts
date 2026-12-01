@@ -1,3 +1,5 @@
+import { logoLocations, surfaceLogoSlots, type LogoLocations, type LogoSlotName } from './logoLocations.ts'
+
 export const DOOR_BUILDER_PAGE_BACKGROUND = '#f5f7f7'
 export const DOOR_BUILDER_HEADER_FALLBACK = '#05040b'
 export const DOOR_BUILDER_PRIMARY_FALLBACK = '#0d666c'
@@ -144,6 +146,60 @@ export function doorBuilderLogoPreview(
       : doorBuilderHeaderSurface(dealer)
   const color = isLightBrandColor(background) || background === '#ffffff' ? '#101417' : '#ffffff'
   return { primaryUrl, secondaryUrl, showPair: Boolean(secondaryUrl), background, color }
+}
+
+type DoorBuilderLocationSource = Parameters<typeof doorBuilderLogoPreview>[0] & {
+  logo_header_choice?: string | null
+  logo_hero_choice?: string | null
+}
+
+/** Header and Hero logo choices: the saved picker choices or, until one is saved, logo_placement + logo_display. */
+export function dealerLogoLocations(dealer: DoorBuilderLocationSource): LogoLocations {
+  return logoLocations({ headerChoice: dealer.logo_header_choice, heroChoice: dealer.logo_hero_choice, placement: dealer.logo_placement, display: dealer.logo_display })
+}
+
+export type DoorBuilderLocationPreview = {
+  /** Shown logo files, first and second position. */
+  urls: string[]
+  /** Which logo is in each position, for its link and its saved width. */
+  slots: LogoSlotName[]
+  /** Legacy only: this surface shows the logo spot, so a dealer without a logo file sees the company name there. */
+  showsName: boolean
+}
+
+/**
+ * Logos one preview surface shows. Matches Door Builder `dealerLocationLogos`: dealers who never used the picker
+ * get exactly doorBuilderLogoPreview; saved choices show the chosen logos with each one's own variation for that
+ * location, and a logo whose chosen file is missing is left out, never swapped for another logo or color.
+ */
+export function doorBuilderLocationPreview(dealer: DoorBuilderLocationSource, surface: DoorBuilderPreviewSurface): DoorBuilderLocationPreview {
+  const locations = dealerLogoLocations(dealer)
+  if (!locations.explicit) {
+    const legacy = doorBuilderLogoPreview(dealer, surface)
+    if (!legacy?.primaryUrl) return { urls: [], slots: [], showsName: Boolean(legacy) }
+    return legacy.showPair && legacy.secondaryUrl
+      ? { urls: [legacy.primaryUrl, legacy.secondaryUrl], slots: ['primary', 'secondary'], showsName: true }
+      : { urls: [legacy.primaryUrl], slots: ['primary'], showsName: true }
+  }
+  const hero = surface === 'home-hero'
+  const variant = normalizeLogoVariant(hero ? dealer.logo_header_variant : dealer.logo_pages_variant)
+  const secondaryChoice = normalizeLogoVariant(hero ? dealer.logo_secondary_header_variant : dealer.logo_secondary_pages_variant)
+  const locationSurface = surface === 'find-my-door' ? 'page-header' : surface
+  const shown = surfaceLogoSlots(locations, locationSurface)
+    .map((slot) => ({
+      slot,
+      url: slot === 'primary'
+        ? (hero ? (variant ? resolveDisplayedLogo(dealer, variant) : doorBuilderLogoWhenVariantUnset(dealer, 'light-surface')) : previewLogoUrl(dealer, variant, 'header'))
+        : selectedSecondaryLogoUrl(dealer, secondaryChoice ?? variant, hero ? 'hero' : 'header'),
+    }))
+    .filter((item): item is { slot: LogoSlotName; url: string } => Boolean(item.url))
+  return { urls: shown.map((item) => item.url), slots: shown.map((item) => item.slot), showsName: false }
+}
+
+/** True when the homepage hero shows a dealer logo. Matches Door Builder `dealerHeroShowsLogo`. */
+export function dealerHeroShowsLogo(dealer: DoorBuilderLocationSource): boolean {
+  if (!dealerLogoLocations(dealer).explicit) return dealer.logo_placement !== 'header'
+  return doorBuilderLocationPreview(dealer, 'home-hero').urls.length > 0
 }
 
 export function previewLogoUrl(dealer: DealerLogoVariantSource, variant: DealerLogoVariant | null, surface: 'header' | 'hero') {

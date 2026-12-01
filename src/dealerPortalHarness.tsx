@@ -107,6 +107,56 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
     logo_hero_width: 300,
     logo_header_width: 200,
   },
+  // Header/Hero logo picker (TEST ONLY). Two logos, nothing chosen yet: the same look as psw-like.
+  'psw-like-two': {
+    company_name: 'Prairie Sample Windows (TEST ONLY)',
+    logo_url: pswLike,
+    logo_placement: 'hero',
+    logo_header_variant: null,
+    logo_pages_variant: null,
+    logo_website_url: null,
+    primary_color: '#1D4E89',
+    secondary_color: '#12233D',
+    logo_secondary_url: partner,
+    logo_secondary_generated_light_url: partnerWhite,
+    logo_secondary_generated_light_usable: true,
+  },
+  // Header shows Logo 2 (White, 150 px); Hero shows Logo 1 (Original, 300 px).
+  split: {
+    company_name: 'Prairie Sample Windows (TEST ONLY)',
+    logo_url: pswLike,
+    logo_placement: 'hero',
+    logo_display: 'dual',
+    logo_header_variant: 'original',
+    logo_pages_variant: null,
+    logo_website_url: null,
+    primary_color: '#1D4E89',
+    secondary_color: '#12233D',
+    logo_secondary_url: partner,
+    logo_secondary_generated_light_url: partnerWhite,
+    logo_secondary_generated_light_usable: true,
+    logo_secondary_pages_variant: 'white',
+    logo_header_choice: 'secondary',
+    logo_hero_choice: 'primary',
+    logo_secondary_header_width: 150,
+    logo_hero_width: 300,
+  },
+  // No logo in the Header or the Hero.
+  none: {
+    company_name: 'Prairie Sample Windows (TEST ONLY)',
+    logo_url: pswLike,
+    logo_placement: 'header',
+    logo_header_variant: null,
+    logo_pages_variant: null,
+    logo_website_url: null,
+    primary_color: '#1D4E89',
+    secondary_color: '#12233D',
+    logo_secondary_url: partner,
+    logo_secondary_generated_light_url: partnerWhite,
+    logo_secondary_generated_light_usable: true,
+    logo_header_choice: 'none',
+    logo_hero_choice: 'none',
+  },
 }
 
 export function DealerPortalHarness() {
@@ -121,7 +171,7 @@ export function DealerPortalHarness() {
     ...sampleDealer,
     ...fixture,
     ...(shape ? { logo_url: shape, logo_generated_light_url: null, logo_generated_black_url: null } : {}),
-    ...(widthsOff ? { logo_widths_supported: false, logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null } : {}),
+    ...(widthsOff ? { logo_widths_supported: false, logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_header_choice: null, logo_hero_choice: null } : {}),
   })
   return (
     <MemoryRouter initialEntries={[path]}>

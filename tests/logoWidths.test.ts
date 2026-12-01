@@ -40,10 +40,13 @@ test('only real width changes count, and Logo 2 widths only while two logos show
 
 test('widths load from their own query and stay off until the columns exist', () => {
   assert.deepEqual(savedLogoWidthFields({ data: null, error: { message: 'column dealers.logo_header_width does not exist' } }), {
-    logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_widths_supported: false,
+    logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_header_choice: null, logo_hero_choice: null, logo_widths_supported: false,
   })
   assert.deepEqual(savedLogoWidthFields({ data: { logo_header_width: 180, logo_hero_width: '320', logo_secondary_header_width: null, logo_secondary_hero_width: 2000 }, error: null }), {
-    logo_header_width: 180, logo_hero_width: 320, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_widths_supported: true,
+    logo_header_width: 180, logo_hero_width: 320, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_header_choice: null, logo_hero_choice: null, logo_widths_supported: true,
+  })
+  assert.deepEqual(savedLogoWidthFields({ data: { logo_header_choice: 'secondary', logo_hero_choice: 'bogus' }, error: null }), {
+    logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_header_choice: 'secondary', logo_hero_choice: null, logo_widths_supported: true,
   })
 })
 
@@ -103,7 +106,7 @@ async function open(query: string, { role = 'admin', width = 1440 }: { role?: 'a
   page.on('dialog', (dialog) => void dialog.accept())
   await page.goto(`http://127.0.0.1:${port}/?role=${role}&${query}&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   if (width < 1024) await page.getByRole('button', { name: 'Edit Settings' }).click()
-  await page.getByRole('heading', { name: 'Homepage logo spot' }).waitFor()
+  await page.locator('#logo-original').waitFor()
   await page.waitForFunction(() => !document.body.textContent?.includes('Checking this file'))
   return { page, context, writes }
 }
@@ -113,6 +116,10 @@ async function heroLogo(page: playwright.Page) {
     const image = element as HTMLImageElement
     return { width: image.offsetWidth, height: image.offsetHeight, attr: image.getAttribute('data-logo-width'), ratio: image.naturalWidth / image.naturalHeight }
   })
+}
+
+async function chooseLocation(page: playwright.Page, area: 'header' | 'hero', value: 'primary' | 'secondary' | 'both' | 'none') {
+  await page.locator('label.studio-segment-option', { has: page.locator(`input[name="studio-location-${area}"][value="${value}"]`) }).click()
 }
 
 const heroNumber = '#studio-primary-hero-width-number'
@@ -166,19 +173,19 @@ test('header and hero widths are independent, and moving the logo keeps both', a
   assert.equal(await page.locator(headerNumber).inputValue(), '200')
   await page.locator(headerNumber).fill('150')
   assert.equal((await heroLogo(page)).width, 300, 'hero unchanged by the header width')
-  // Move to Header: the header logo uses the header width; the hero width is kept for later.
-  await page.locator('label.studio-segment-option', { has: page.locator('input[name="studio-homepage-spot"][value="header"]') }).click()
+  // Hero None: the homepage header now shows the logo at the header width; the hero width is kept for later.
+  await chooseLocation(page, 'hero', 'none')
   const header = await page.locator('.branding-studio__preview .db-appearance-preview > header img').evaluate((element) => (element as HTMLImageElement).offsetWidth)
   assert.equal(header, 150)
-  assert.equal(await page.locator(heroNumber).inputValue(), '300')
-  await page.locator('label.studio-segment-option', { has: page.locator('input[name="studio-homepage-spot"][value="hero"]') }).click()
+  assert.equal(await page.locator(heroNumber).count(), 0)
+  await chooseLocation(page, 'hero', 'primary')
   assert.equal(await page.locator(heroNumber).inputValue(), '300')
   assert.equal(await page.locator(headerNumber).inputValue(), '150')
   assert.equal((await heroLogo(page)).width, 300)
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
   const rpcs = writes.filter((write) => write.url.includes('/rpc/'))
-  assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_widths'], 'moving back and forth saves no placement')
+  assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_widths'], 'moving back and forth saves no logo choice or placement')
   assert.equal(rpcs[0].body?.p_logo_header_width, 150)
   assert.equal(rpcs[0].body?.p_logo_hero_width, 300)
   await context.close()

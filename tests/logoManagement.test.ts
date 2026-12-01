@@ -47,7 +47,9 @@ async function open(fixture: string, role: 'admin' | 'member' = 'admin', width =
   })
   const page = await context.newPage()
   page.on('dialog', (dialog) => void dialog.accept())
-  await page.goto(`http://127.0.0.1:${port}/?role=${role}&fixture=${fixture}&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
+  // These tests cover the Logos tab before the logo width/choice columns exist (homepage spot + Logo 2 display).
+  // The Header/Hero logo picker that replaces them is covered by tests/logoLocations.test.ts.
+  await page.goto(`http://127.0.0.1:${port}/?role=${role}&fixture=${fixture}&widths=off&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   if (width < 1024) await page.getByRole('button', { name: 'Edit Settings' }).click()
   await page.getByRole('heading', { name: 'Homepage logo spot' }).waitFor()
   // Let the transparency check finish so available variations are enabled.
@@ -94,7 +96,7 @@ test('the studio has only Logos and Colors, and opening it writes nothing', asyn
   await page.waitForTimeout(400)
   assert.equal(writes.length, 0)
   // Old Logo Display links land on Logos.
-  await page.goto(`http://127.0.0.1:${port}/?role=admin&fixture=dual&path=${encodeURIComponent('/company/branding?section=placement')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
+  await page.goto(`http://127.0.0.1:${port}/?role=admin&fixture=dual&widths=off&path=${encodeURIComponent('/company/branding?section=placement')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'Homepage logo spot' }).waitFor()
   await context.close()
 })

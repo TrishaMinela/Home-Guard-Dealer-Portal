@@ -11,6 +11,7 @@ import {
   type DealerLogoVariantSource,
 } from '../../utils/dealerLogoVariants.ts'
 import { normalizeLogoWidth } from '../../utils/logoWidth.ts'
+import { logoLocations, surfaceLogoSlots, type LogoLocationChoice, type LogoLocationChoices, type LogoLocationSurface } from '../../utils/logoLocations.ts'
 
 /**
  * Logo choices the Studio edits: one variation per logo per LOCATION. Header and Hero are independent.
@@ -48,6 +49,8 @@ export type LogoChoiceDealer = DealerLogoVariantSource & {
   logo_secondary_generated_black_usable?: boolean | null
   logo_secondary_header_variant?: string | null
   logo_secondary_pages_variant?: string | null
+  logo_header_choice?: string | null
+  logo_hero_choice?: string | null
 }
 
 export function choiceKey(slot: LogoSlot, area: LogoArea): LogoChoiceKey {
@@ -138,7 +141,8 @@ export function effectiveLogo(dealer: LogoChoiceDealer, choices: LogoChoices, sl
 }
 
 export type LocationRow = {
-  id: 'homepage' | 'pages'
+  /** homepage + pages before a Header/Hero logo choice is saved; home-header, home-hero + pages after. */
+  id: 'homepage' | 'home-header' | 'home-hero' | 'pages'
   area: LogoArea
   label: string
   logos: Array<{ slot: LogoSlot; label: string; variant: DealerLogoVariant | null; automatic: boolean; followsLogo1: boolean; missing: boolean }>
@@ -148,6 +152,24 @@ export const VARIANT_LABEL: Record<DealerLogoVariant, string> = { original: 'Ori
 
 /** Plain summary of which logo and which variation each website location uses. */
 export function logoLocationSummary(dealer: LogoChoiceDealer, choices: LogoChoices, spot: HomepageSpot): LocationRow[] {
+  const locations = logoLocations({ headerChoice: dealer.logo_header_choice, heroChoice: dealer.logo_hero_choice, placement: dealer.logo_placement, display: dealer.logo_display })
+  if (locations.explicit) {
+    const files = { primary: Boolean(dealer.logo_url), secondary: Boolean(dealer.logo_secondary_url) }
+    const row = (id: LocationRow['id'], surface: LogoLocationSurface, area: LogoArea, label: string): LocationRow => ({
+      id,
+      area,
+      label,
+      logos: surfaceLogoSlots(locations, surface).filter((slot) => files[slot]).map((slot) => {
+        const shown = effectiveLogo(dealer, choices, slot, area)
+        return { slot, label: slot === 'primary' ? 'Logo 1' : 'Logo 2', variant: shown.variant, automatic: shown.automatic, followsLogo1: shown.followsLogo1, missing: !shown.url }
+      }),
+    })
+    return [
+      row('home-header', 'home-header', 'header', 'Homepage header'),
+      row('home-hero', 'home-hero', 'hero', 'Homepage hero'),
+      row('pages', 'page-header', 'header', 'Top bar on every other page'),
+    ]
+  }
   const dual = normalizeLogoDisplay(dealer.logo_display) === 'dual' && Boolean(dealer.logo_secondary_url)
   const row = (id: LocationRow['id'], area: LogoArea, label: string): LocationRow => {
     const logos: LocationRow['logos'] = []
@@ -221,3 +243,15 @@ export function slotWidthsChanged(slot: LogoSlot, saved: LogoWidths, draft: Logo
     ? draft.header1 !== saved.header1 || draft.hero1 !== saved.hero1
     : draft.header2 !== saved.header2 || draft.hero2 !== saved.hero2
 }
+
+/** Header and Hero logo choices the Studio edits. Before one is saved they come from logo_placement + logo_display. */
+export function savedLogoLocations(dealer: LogoChoiceDealer): LogoLocationChoices {
+  const { header, hero } = logoLocations({ headerChoice: dealer.logo_header_choice, heroChoice: dealer.logo_hero_choice, placement: dealer.logo_placement, display: dealer.logo_display })
+  return { header, hero }
+}
+
+export function logoLocationsChanged(saved: LogoLocationChoices, draft: LogoLocationChoices | null) {
+  return draft != null && (draft.header !== saved.header || draft.hero !== saved.hero)
+}
+
+export const LOCATION_CHOICE_LABEL: Record<LogoLocationChoice, string> = { primary: 'Logo 1', secondary: 'Logo 2', both: 'Both logos', none: 'None' }

@@ -28,7 +28,9 @@ import {
   type LogoChoices,
   type LogoSlot,
   type LogoWidths,
+  LOCATION_CHOICE_LABEL,
 } from '../features/branding-studio/logoChoices'
+import { LOGO_LOCATION_CHOICES, choiceSlots, type LogoLocationChoice, type LogoLocationChoices } from '../utils/logoLocations'
 import { automaticLogoWidth, clampLogoWidth, logoWidthRange, type LogoNaturalSize } from '../utils/logoWidth'
 import { LogoFileStatus, type LogoFileStatusState } from './LogoFileStatus'
 
@@ -54,8 +56,11 @@ type Props = {
   savedChoices: LogoChoices
   widths: LogoWidths
   savedWidths: LogoWidths
-  /** False until the logo width columns exist. The width controls stay off and nothing changes. */
+  /** False until the logo width and choice columns exist. Until then the old spot and Logo 2 display controls stay. */
   widthsSupported: boolean
+  /** Which logo the Header and the Hero show (Logo 1, Logo 2, both, none). Used once widthsSupported. */
+  locations: LogoLocationChoices
+  savedLocations: LogoLocationChoices
   spot: HomepageSpot
   savedSpot: HomepageSpot
   display: DealerLogoDisplay
@@ -70,6 +75,7 @@ type Props = {
   onChoice: (key: LogoChoiceKey, value: DealerLogoVariant | null) => void
   onWidth: (key: LogoChoiceKey, value: number | null) => void
   onSpot: (spot: HomepageSpot) => void
+  onLocation: (area: LogoArea, choice: LogoLocationChoice) => void
   onDisplay: (display: DealerLogoDisplay) => void
   onPrimaryLink: (value: string) => void
   onSecondaryLink: (value: string) => void
@@ -381,14 +387,108 @@ export function StudioLogoManager(props: Props) {
     )
   })
 
-  const primaryDirty = slotChoicesChanged('primary', savedChoices, choices) || slotWidthsChanged('primary', savedWidths, widths) || props.primaryLinkDirty
-  const secondaryDirty = (dual && (slotChoicesChanged('secondary', savedChoices, choices) || slotWidthsChanged('secondary', savedWidths, widths))) || display !== savedDisplay || props.secondaryLinkDirty
+  // Once the choice columns exist, the Header and the Hero each pick their own logo below the logo files, and
+  // the old "homepage spot" and "show Logo 2" controls go away. Until then the Studio works exactly as before.
+  const pickLocations = widthsSupported
+  const files: Record<LogoSlot, boolean> = { primary: Boolean(dealer.logo_url), secondary: Boolean(dealer.logo_secondary_url) }
+  const choiceAvailable = (value: LogoLocationChoice) => value === 'none' || (value === 'both' ? files.primary && files.secondary : files[value])
+  const choiceReason = (value: LogoLocationChoice) => {
+    if (choiceAvailable(value)) return null
+    if (value === 'both') return 'Needs Logo 1 and Logo 2.'
+    return value === 'primary' ? 'Upload Logo 1 first.' : 'Add Logo 2 first.'
+  }
+  const locationDirty = (area: LogoArea) => props.locations[area] !== props.savedLocations[area]
+    || choiceSlots(props.locations[area]).some((slot) => choices[choiceKey(slot, area)] !== savedChoices[choiceKey(slot, area)] || widths[choiceKey(slot, area)] !== savedWidths[choiceKey(slot, area)])
+  const locationHints: Record<LogoArea, string> = {
+    header: 'The bar across the top of every page. On the homepage, a logo the hero already shows is not repeated in the header.',
+    hero: 'The big area above the homepage headline. Only the homepage has a hero.',
+  }
+
+  const locationSection = (area: LogoArea) => {
+    const choice = props.locations[area]
+    const title = area === 'header' ? 'Header' : 'Hero'
+    const pairHere = choice === 'both' && files.primary && files.secondary
+    const options = LOGO_LOCATION_CHOICES.filter((value) => value !== 'both' || choiceAvailable('both') || choice === 'both')
+    return (
+      <section key={area} className="studio-logo studio-location" id={`studio-location-${area}`} aria-labelledby={`studio-location-${area}-title`}>
+        <div className="studio-logo__title">
+          <h3 id={`studio-location-${area}-title`}>{title}</h3>
+          <SaveState dirty={locationDirty(area)} />
+        </div>
+        <p className="studio-logo__hint">{locationHints[area]}</p>
+        <fieldset className="studio-location__choice">
+          <legend>Logo in the {area}</legend>
+          <div className="studio-segment-group" role="radiogroup" aria-label={`Logo in the ${area}`}>
+            {options.map((value) => {
+              const reason = choiceReason(value)
+              return (
+                <label key={value} className={`studio-segment-option${choice === value ? ' is-selected' : ''}${reason ? ' is-disabled' : ''}`}>
+                  <input type="radio" name={`studio-location-${area}`} value={value} checked={choice === value} disabled={Boolean(reason)} onChange={() => props.onLocation(area, value)} />
+                  <span><strong>{LOCATION_CHOICE_LABEL[value]}</strong>{reason ? <small>{reason}</small> : null}</span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+        {!choiceAvailable(choice) ? (
+          <p className="studio-variants__note" role="note">This saved choice&apos;s logo file is missing, so nothing shows here. It stays saved until you pick another.</p>
+        ) : null}
+        {choice === 'none' ? <p className="studio-logo__hint">No logo shows in the {area}.</p> : null}
+        <div className="studio-logo__pickers">
+          {choiceSlots(choice).filter((slot) => files[slot]).map((slot) => {
+            const key = choiceKey(slot, area)
+            const shown = effectiveLogo({ ...draftDealer, logo_display: 'dual' }, choices, slot, area)
+            return (
+              <VariantPicker
+                key={slot}
+                slot={slot}
+                area={area}
+                legend={`${slot === 'primary' ? 'Logo 1' : 'Logo 2'} color`}
+                hint={`Only files you have are available. Changing the ${area} never changes the ${area === 'header' ? 'hero' : 'header'}.`}
+                value={choices[key]}
+                shownVariant={shown.variant}
+                automatic={shown.automatic}
+                followsLogo1={shown.followsLogo1}
+                offers={offers[slot]}
+                urls={offers.urls[slot]}
+                background={areaBackground(draftDealer, area)}
+                hasLogo={files[slot]}
+                disabled={false}
+                onChange={(value) => onChoice(key, value)}
+                onFollow={slot === 'secondary' ? () => onChoice(key, null) : undefined}
+              >
+                <WidthControl
+                  id={`studio-${slot}-${area}-width`}
+                  area={area}
+                  pair={pairHere}
+                  natural={natural[slot]}
+                  value={widths[key]}
+                  supported={widthsSupported}
+                  disabled={!files[slot]}
+                  onChange={(value) => onWidth(key, value)}
+                />
+              </VariantPicker>
+            )
+          })}
+        </div>
+      </section>
+    )
+  }
+
+  const primaryDirty = pickLocations
+    ? props.primaryLinkDirty
+    : slotChoicesChanged('primary', savedChoices, choices) || slotWidthsChanged('primary', savedWidths, widths) || props.primaryLinkDirty
+  const secondaryDirty = pickLocations
+    ? props.secondaryLinkDirty
+    : (dual && (slotChoicesChanged('secondary', savedChoices, choices) || slotWidthsChanged('secondary', savedWidths, widths))) || display !== savedDisplay || props.secondaryLinkDirty
 
   return (
     <div className="studio-logos">
       <section className="studio-logos__intro" aria-labelledby="studio-logos-how">
         <h3 id="studio-logos-how">How logo choices work</h3>
-        <p><strong>Header</strong>: the bar across the top of every page. <strong>Hero</strong>: the big area above the homepage headline. Each logo gets its own color and width in each one, and moving the logo never changes them.</p>
+        <p><strong>Header</strong>: the bar across the top of every page. <strong>Hero</strong>: the big area above the homepage headline. {pickLocations
+          ? 'Add logo files here, then pick below what the Header and the Hero each show.'
+          : 'Each logo gets its own color and width in each one, and moving the logo never changes them.'}</p>
       </section>
 
       <article className="studio-logo studio-logo--slot" id="logo-original" aria-labelledby="studio-logo-1-title">
@@ -418,7 +518,7 @@ export function StudioLogoManager(props: Props) {
           <li><span className="studio-logo__kind">White</span><LogoFileStatus {...variantFile(dealer.logo_light_url, dealer.logo_generated_light_url, dealer.logo_generated_light_usable)} /></li>
           <li><span className="studio-logo__kind">Black</span><LogoFileStatus {...variantFile(dealer.logo_black_url, dealer.logo_generated_black_url, dealer.logo_generated_black_usable)} /></li>
         </ul>
-        <section className="studio-logos__spot" id="homepage-logo-selection" tabIndex={-1} aria-labelledby="studio-logos-spot">
+        {pickLocations ? null : <section className="studio-logos__spot" id="homepage-logo-selection" tabIndex={-1} aria-labelledby="studio-logos-spot">
           <div className="studio-logo__title">
             <h4 id="studio-logos-spot">Homepage logo spot</h4>
             <SaveState dirty={spot !== savedSpot} />
@@ -432,8 +532,8 @@ export function StudioLogoManager(props: Props) {
               </label>
             ))}
           </div>
-        </section>
-        <div className="studio-logo__pickers" id="pages-logo-selection" tabIndex={-1}>{pickers('primary', Boolean(dealer.logo_url), false)}</div>
+        </section>}
+        {pickLocations ? null : <div className="studio-logo__pickers" id="pages-logo-selection" tabIndex={-1}>{pickers('primary', Boolean(dealer.logo_url), false)}</div>}
         <label className="studio-logo__link"><span className="studio-logo__link-label">Link when clicked <span>optional</span></span><input value={props.primaryLink} onChange={(event) => props.onPrimaryLink(event.target.value)} placeholder="https://example.com" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>
         {dealer.logo_url ? (
           <details className="studio-logo__more">
@@ -453,6 +553,7 @@ export function StudioLogoManager(props: Props) {
           <h3 id="studio-logo-2-title">Logo 2 <span className="studio-logo__role">Optional partner logo</span></h3>
           <SaveState dirty={secondaryDirty} />
         </div>
+        {pickLocations ? null : <>
         <div className="studio-segment-group" role="radiogroup" aria-label="Show Logo 2">
           {(['dual', 'single'] as const).map((value) => (
             <label key={value} className={`studio-segment-option${display === value ? ' is-selected' : ''}`}>
@@ -462,6 +563,7 @@ export function StudioLogoManager(props: Props) {
           ))}
         </div>
         <p className="studio-logo__hint">Marketing banners do not use these choices. They keep using Logo 1.</p>
+        </>}
         {dealer.logo_secondary_url ? (
           <div className="studio-logo__row">
             <div className="studio-logo__thumb"><img src={dealer.logo_secondary_url} alt="" onLoad={measure('secondary')} /></div>
@@ -473,7 +575,7 @@ export function StudioLogoManager(props: Props) {
           </div>
         ) : (
           <div className="studio-logo__empty">
-            <p className="studio-logo__hint">No second logo yet.{dual ? ' Until you add one, only Logo 1 appears.' : ''}</p>
+            <p className="studio-logo__hint">No second logo yet.{dual && !pickLocations ? ' Until you add one, only Logo 1 appears.' : ''}</p>
             <label className="button button--outline">Add Second Logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={actions.uploadSecondary} /></label>
           </div>
         )}
@@ -482,7 +584,7 @@ export function StudioLogoManager(props: Props) {
           <li><span className="studio-logo__kind">White</span><LogoFileStatus {...variantFile(dealer.logo_secondary_light_url, dealer.logo_secondary_generated_light_url, dealer.logo_secondary_generated_light_usable)} /></li>
           <li><span className="studio-logo__kind">Black</span><LogoFileStatus {...variantFile(dealer.logo_secondary_black_url, dealer.logo_secondary_generated_black_url, dealer.logo_secondary_generated_black_usable)} /></li>
         </ul>
-        {dual ? (
+        {pickLocations ? null : dual ? (
           <div className="studio-logo__pickers">{pickers('secondary', Boolean(dealer.logo_secondary_url), !dealer.logo_secondary_url)}</div>
         ) : (
           <p className="studio-logo__hint">Choose &ldquo;Show next to Logo 1&rdquo; to pick Logo 2&apos;s colors and sizes.</p>
@@ -497,6 +599,12 @@ export function StudioLogoManager(props: Props) {
           </details>
         ) : null}
       </article>
+
+      {pickLocations ? <>
+        {locationSection('header')}
+        {locationSection('hero')}
+        <p className="studio-logo__hint">Marketing banners do not use these choices. They keep using Logo 1.</p>
+      </> : null}
     </div>
   )
 }
@@ -510,9 +618,9 @@ export function LogoLocationStrip({ dealer, choices, widths, spot }: { dealer: A
       <dl>
         {rows.map((row) => (
           <div key={row.id} className="studio-where__row">
-            <dt>{row.id === 'homepage' ? (spot === 'header' ? 'Homepage header' : 'Homepage hero') : 'Other pages'}</dt>
+            <dt>{row.id === 'homepage' ? (spot === 'header' ? 'Homepage header' : 'Homepage hero') : row.id === 'pages' ? 'Other pages' : row.label}</dt>
             <dd>
-              {row.logos.length === 0 ? <span className="studio-where__empty">No logo yet</span> : row.logos.map((logo) => (
+              {row.logos.length === 0 ? <span className="studio-where__empty">{row.id === 'home-header' || row.id === 'home-hero' || (row.id === 'pages' && dealer.logo_url) ? 'No logo' : 'No logo yet'}</span> : row.logos.map((logo) => (
                 <span key={logo.slot} className="studio-where__chip">
                   {logo.label} · {logo.missing ? 'file missing' : logo.variant ? VARIANT_LABEL[logo.variant] : 'Current file'}
                   {logo.automatic && !logo.followsLogo1 ? ' (automatic)' : ''}
