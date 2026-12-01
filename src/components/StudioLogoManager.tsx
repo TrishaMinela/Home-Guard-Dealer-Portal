@@ -76,6 +76,9 @@ type Props = {
   onWidth: (key: LogoChoiceKey, value: number | null) => void
   onSpot: (spot: HomepageSpot) => void
   onLocation: (area: LogoArea, choice: LogoLocationChoice) => void
+  /** Header/Hero last jumped to or edited: highlights that location here and in the preview. */
+  focusArea?: LogoArea | null
+  onFocusArea?: (area: LogoArea) => void
   onDisplay: (display: DealerLogoDisplay) => void
   onPrimaryLink: (value: string) => void
   onSecondaryLink: (value: string) => void
@@ -410,9 +413,16 @@ export function StudioLogoManager(props: Props) {
     const pairHere = choice === 'both' && files.primary && files.secondary
     const options = LOGO_LOCATION_CHOICES.filter((value) => value !== 'both' || choiceAvailable('both') || choice === 'both')
     return (
-      <section key={area} className="studio-logo studio-location" id={`studio-location-${area}`} aria-labelledby={`studio-location-${area}-title`}>
+      <section
+        key={area}
+        className={`studio-logo studio-location${props.focusArea === area ? ' is-focus' : ''}`}
+        id={`studio-location-${area}`}
+        aria-labelledby={`studio-location-${area}-title`}
+        onFocusCapture={() => props.onFocusArea?.(area)}
+        onPointerDownCapture={() => props.onFocusArea?.(area)}
+      >
         <div className="studio-logo__title">
-          <h3 id={`studio-location-${area}-title`}>{title}</h3>
+          <h3 id={`studio-location-${area}-title`} tabIndex={-1}>{title}</h3>
           <SaveState dirty={locationDirty(area)} />
         </div>
         <p className="studio-logo__hint">{locationHints[area]}</p>

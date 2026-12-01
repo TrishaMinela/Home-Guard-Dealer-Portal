@@ -5,6 +5,7 @@ import { DoorBuilderAppearancePreview } from '../components/DoorBuilderAppearanc
 import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSettings'
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
+import { LogoLocationNav } from '../components/LogoLocationNav'
 import { LogoLocationStrip, StudioLogoManager } from '../components/StudioLogoManager'
 import { getDealerVisualizerUrl } from '../config/visualizer'
 import { choiceColumns, logoChoicesChanged, logoLayoutChanges, logoLocationsChanged, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoLocations, savedLogoWidths, variantArgs, widthColumns, type LogoArea, type LogoChoiceKey, type LogoChoices, type LogoLayoutChanges, type LogoWidths } from '../features/branding-studio/logoChoices'
@@ -122,6 +123,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
   const requested = studioSectionFromValue(params.get('section')) ?? studioSectionFromValue(window.location.hash) ?? 'logos'
   const section: StudioSectionId = requested === 'typography' ? 'colors' : requested
   const [panel, setPanel] = useState<StudioSectionId>(section)
+  const [focusArea, setFocusArea] = useState<LogoArea | null>(null)
   const [editing, setEditing] = useState(false)
   const [previewSource, setPreviewSource] = useState<'draft' | 'saved'>('draft')
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches)
@@ -825,6 +827,21 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
     setLocationsDraft((current) => ({ ...(current ?? savedLocations), [area]: choice }))
   }
 
+  /**
+   * Header / Hero jump links. Only moves the view: scrolls the settings to that location, highlights it and its part
+   * of the preview. Nothing is saved or changed.
+   */
+  function jumpToLocation(area: LogoArea) {
+    setFocusArea(area)
+    const body = editorBodyRef.current
+    const target = document.getElementById(`studio-location-${area}`)
+    const head = body?.querySelector('.branding-studio__editor-head')
+    if (!body || !target || !head) return
+    const delta = target.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8
+    body.scrollBy({ top: delta, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    document.getElementById(`studio-location-${area}-title`)?.focus({ preventScroll: true })
+  }
+
   /** Changing the homepage spot writes only the placement draft. Header and Hero choices are never touched. */
   function changeSpot(next: DealerLogoPlacement) {
     if (next === placement) return
@@ -839,6 +856,16 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
   const active = sectionMeta[panel]
 
   const editorBodyRef = useRef<HTMLElement>(null)
+  // Picking Header or Hero shows that part of the preview (the hero can be below the fold in the preview).
+  useEffect(() => {
+    if (!focusArea) return
+    const shell = document.querySelector<HTMLElement>('.branding-studio__preview .db-preview-shell')
+    const part = shell?.querySelector<HTMLElement>(focusArea === 'hero' ? '.home-hero' : '.db-appearance-preview > header')
+    if (!shell || !part) return
+    const shellBox = shell.getBoundingClientRect()
+    const partBox = part.getBoundingClientRect()
+    if (partBox.top < shellBox.top || partBox.bottom > shellBox.bottom) part.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+  }, [focusArea])
   useEffect(() => {
     const body = editorBodyRef.current
     if (!body) return
@@ -876,6 +903,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
             locations={locations}
             savedLocations={savedLocations}
             onLocation={setLocation}
+            focusArea={focusArea}
+            onFocusArea={setFocusArea}
             spot={placement}
             savedSpot={savedPlacement}
             display={display}
@@ -950,7 +979,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
       {mode === 'dealer' && canWrite ? <BrandingStudioGuide key={userId ?? 'anonymous'} userId={userId} onOpenSection={choose} /> : null}
       <div className="branding-studio__workspace">
         <section className="branding-studio__preview" aria-label="Live preview">
-          <div className="branding-studio__preview-card">
+          <div className="branding-studio__preview-card" data-focus-area={panel === 'logos' && widthsSupported ? focusArea ?? undefined : undefined}>
             <div className="branding-studio__preview-bar">
               <strong>{showingSaved ? 'Saved production preview' : 'Draft preview'}</strong>
               <div className="branding-studio__source" role="group" aria-label="Preview source">
@@ -977,9 +1006,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
             <button type="button" onClick={() => setEditing(false)}>Close</button>
             {saveAlert ? <p className="branding-studio__save-alert" role="alert">{saveAlert}</p> : null}
           </div>
-          <div className="branding-studio__editor-head">
+          <div className={`branding-studio__editor-head${panel === 'logos' && widthsSupported ? ' has-location-nav' : ''}`}>
             <h2>{active[0]}</h2>
             <p>{active[1]}</p>
+            {panel === 'logos' && widthsSupported ? <LogoLocationNav locations={locations} focus={focusArea} onSelect={jumpToLocation} /> : null}
             {message && <p className="branding-studio__message" role="status">{message}</p>}
             {error && <p className="branding-studio__message is-error" role="alert">{error}</p>}
           </div>
