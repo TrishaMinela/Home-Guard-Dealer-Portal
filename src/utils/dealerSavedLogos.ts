@@ -8,6 +8,8 @@ type SavedLogoFields = {
   logo_black_url?: string | null
   logo_generated_black_url?: string | null
   logo_generated_black_usable?: boolean | null
+  logo_header_variant?: 'original' | 'black' | 'white' | null
+  logo_pages_variant?: 'original' | 'black' | 'white' | null
   logo_display?: 'single' | 'dual' | null
   logo_secondary_url?: string | null
   logo_secondary_source_url?: string | null
@@ -53,6 +55,8 @@ export function dealerWithSavedLogos<T extends object>(
     logo_black_url?: string | null
     logo_generated_black_url?: string | null
     logo_generated_black_usable?: boolean | null
+    logo_header_variant?: string | null
+    logo_pages_variant?: string | null
   }>,
   secondary?: QueryResult<SecondaryLogoRow>,
   websites?: QueryResult<LogoWebsiteRow>,
@@ -64,6 +68,10 @@ export function dealerWithSavedLogos<T extends object>(
       logo_black_url: black.data?.logo_black_url ?? null,
       logo_generated_black_url: black.data?.logo_generated_black_url ?? null,
       logo_generated_black_usable: black.data?.logo_generated_black_usable ?? null,
+      // Logo 1's saved Hero (logo_header_variant) and Header (logo_pages_variant) colors, so the Studio shows and
+      // keeps them; without them a Dealer Admin's Studio treated both as unset.
+      ...('logo_header_variant' in (black.data ?? {}) ? { logo_header_variant: storedVariant(black.data?.logo_header_variant) } : {}),
+      ...('logo_pages_variant' in (black.data ?? {}) ? { logo_pages_variant: storedVariant(black.data?.logo_pages_variant) } : {}),
     }),
     ...(secondary && !secondary.error ? {
       logo_display: secondary.data?.logo_display === 'dual' ? 'dual' : 'single',
