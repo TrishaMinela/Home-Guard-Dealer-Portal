@@ -102,6 +102,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
         message: `${dealer.company_name} requested /${dealer.requested_slug}`,
         actionLabel: 'View Request',
         path: `/admin/dealers/${dealer.id}`,
+        occurredAt: dealer.slug_requested_at ?? undefined,
         receipt: {
           notificationType: 'slug_request' as const,
           sourceId: dealer.id,
@@ -117,6 +118,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
         message: `${lead.first_name} ${lead.last_name} submitted a request`,
         actionLabel: 'View Lead',
         path: `/admin/leads/${lead.id}`,
+        occurredAt: lead.created_at,
         receipt: {
           notificationType: 'lead' as const,
           sourceId: lead.id,
@@ -125,6 +127,14 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
       })),
   ]
   const notificationState = useAdminNotifications(allNotifications)
+
+  // Viewing a submission (its panel shown expanded in View Lead) marks that lead's
+  // notification read for this admin, exactly as opening the notification does. It only
+  // writes a read receipt; the lead and its status are never changed.
+  function handleSubmissionViewed(leadId: string) {
+    const leadNotification = allNotifications.find((item) => item.id === `lead-${leadId}`)
+    if (leadNotification?.receipt) notificationState.markAsRead(leadNotification)
+  }
 
   useEffect(() => {
     if (!isDrawer || !isMenuOpen) return
@@ -337,7 +347,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           <Route path="/admin/dealers/:dealerId" element={dealerDetailPage} />
           <Route path="/admin/dealers/:dealerId/*" element={dealerDetailPage} />
           <Route path="/admin/marketing-banners" element={<AdminMarketingBannersPage dealers={adminData.dealers} />} />
-          <Route path="/admin/leads/:leadId?" element={<AdminLeadsPage {...adminData} />} />
+          <Route path="/admin/leads/:leadId?" element={<AdminLeadsPage {...adminData} onSubmissionViewed={handleSubmissionViewed} />} />
           <Route path="/admin/ai-usage" element={<AdminAiUsagePage showInternalDetails={isInternalBillingAdmin} />} />
           <Route path="/admin/billing" element={isInternalBillingAdmin ? <AdminBillingPage showInternalDetails /> : <Navigate to="/admin" replace />} />
           <Route path="/admin/billing/access" element={(isBillingAccessManager || isInternalBillingAdmin) ? <BillingAccessManagementPage canManageAdministrators={isBillingAccessManager} /> : <Navigate to="/admin" replace />} />

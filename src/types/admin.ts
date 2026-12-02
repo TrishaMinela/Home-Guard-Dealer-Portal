@@ -77,6 +77,8 @@ export type AdminDataState = {
   leads: AdminLead[]
   isLoading: boolean
   error: string
+  // True only if loading leads stopped before the last page (a safety stop).
+  leadsIncomplete: boolean
   refresh: () => void
   replaceDealer: (dealer: AdminDealer) => void
 }

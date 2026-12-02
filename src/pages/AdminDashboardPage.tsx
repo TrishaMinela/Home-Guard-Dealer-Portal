@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LeadRowLimitNote } from '../components/LeadRowLimitNote'
 import type { PersistedAdminNotification } from '../hooks/useAdminNotifications'
 import type { AdminDataState } from '../types/admin'
 import type { AiAdminIssue } from '../types/aiAdminIssue'
 import { groupLeadsByContact, leadContactMetrics } from '../utils/leadContacts'
+import { NOTIFICATION_PAGE_SIZE, orderNotifications, unreadNotificationCount } from '../utils/notificationList'
 import '../styles/leadContacts.css'
 
 type AdminDashboardPageProps = AdminDataState & {
@@ -21,6 +22,7 @@ export function AdminDashboardPage({
   leads,
   isLoading,
   error,
+  leadsIncomplete,
   notifications,
   notificationsLoading,
   notificationError,
@@ -60,6 +62,11 @@ export function AdminDashboardPage({
       detail: `Every Door Builder submission · ${number(counts.submissionsMarkedNew)} with status New`,
     },
   ]
+  const [visibleNotifications, setVisibleNotifications] = useState(NOTIFICATION_PAGE_SIZE)
+  const orderedNotifications = orderNotifications(notifications)
+  const shownNotifications = orderedNotifications.slice(0, visibleNotifications)
+  const olderNotifications = orderedNotifications.length - shownNotifications.length
+  const unreadNotifications = unreadNotificationCount(notifications)
   const hasNotifications = notifications.length > 0
   const criticalIssues = aiIssues.filter((issue) => issue.severity === 'critical')
 
@@ -94,7 +101,7 @@ export function AdminDashboardPage({
           </article>
         ))}
       </section>
-      {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
+      {!isLoading && !error && <LeadRowLimitNote incomplete={leadsIncomplete} />}
 
       <section className="content-card admin-notifications" aria-labelledby="notifications-title">
         <div className="content-card__header">
@@ -109,9 +116,10 @@ export function AdminDashboardPage({
         )}
         {!isLoading && !notificationsLoading && hasNotifications && (
           <div className="notification-list">
-            {notifications.map((notification) => (
+            <p className="notification-summary">{unreadNotifications === 0 ? 'No unread notifications' : `${unreadNotifications} unread`}</p>
+            {shownNotifications.map((notification) => (
               <article
-                className="notification-item notification-item--clickable"
+                className={`notification-item notification-item--clickable notification-entry--${notification.isRead ? 'read' : 'unread'}`}
                 key={notification.id}
                 role="link"
                 tabIndex={0}
@@ -127,8 +135,9 @@ export function AdminDashboardPage({
                   {notification.type === 'request' ? 'URL' : notification.type === 'ai_issue' ? 'AI' : 'Lead'}
                 </div>
                 <div className="notification-copy">
-                  <p>{notification.title}</p>
+                  <p>{!notification.isRead && <span className="notification-unread-dot" aria-hidden="true" />}{notification.title}{notification.isRead && <span className="notification-read-tag">Read</span>}</p>
                   <strong>{notification.message}</strong>
+                  {notification.occurredAt && <small><time dateTime={notification.occurredAt}>{new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(notification.occurredAt))}</time></small>}
                 </div>
                 <button className="button button--outline" type="button" onClick={(event) => {
                   event.stopPropagation()
@@ -138,6 +147,11 @@ export function AdminDashboardPage({
                 </button>
               </article>
             ))}
+            {olderNotifications > 0 && (
+              <button className="notification-show-older" type="button" onClick={() => setVisibleNotifications((current) => current + NOTIFICATION_PAGE_SIZE)}>
+                Show older notifications ({olderNotifications} more)
+              </button>
+            )}
           </div>
         )}
       </section>

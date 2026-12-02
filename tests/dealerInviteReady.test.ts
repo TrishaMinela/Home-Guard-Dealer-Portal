@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'node:child_process'
 import test from 'node:test'
 import playwright, { type Browser, type Page, type Route } from 'playwright-core'
+import { applyPostgrestQuery } from './fixtures/postgrestPages.ts'
 
 const port = 5216
 const origin = `http://127.0.0.1:${port}`
@@ -199,8 +200,8 @@ async function installSupabase(page: Page, role: 'dealer_admin' | 'member', opti
       return fulfill(route, 200, wantsObject ? activeDealer : [activeDealer])
     }
     if (url.pathname.startsWith('/rest/v1/leads')) {
-      const requested = url.searchParams.get('dealer_id')?.replace(/^eq\./, '')
-      return fulfill(route, 200, requested === dealerId ? leads : [])
+      // RLS: this dealer only; the request's own filters, order, cursor and limit apply.
+      return fulfill(route, 200, applyPostgrestQuery(leads, url.searchParams))
     }
     if (url.pathname.startsWith('/rest/v1/')) return fulfill(route, 200, [])
     return fulfill(route, 404, { message: 'not mocked' })
