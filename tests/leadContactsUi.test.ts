@@ -5,7 +5,10 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'node:child_process'
 import test from 'node:test'
 import playwright, { type Browser, type Page, type Route } from 'playwright-core'
-import { alexLatestId, dealerA, dealerB, syntheticDealers, syntheticLeads } from './fixtures/syntheticLeadContacts.ts'
+import type { Lead } from '../src/types/lead.ts'
+import { groupLeadsByContact, leadContactMetrics } from '../src/utils/leadContacts.ts'
+import { applyPostgrestQuery } from './fixtures/postgrestPages.ts'
+import { alexLatestId, bulkSyntheticLeads, dealerA, dealerB, syntheticDealers, syntheticLeads } from './fixtures/syntheticLeadContacts.ts'
 
 const port = 5227
 const origin = `http://127.0.0.1:${port}`
@@ -86,8 +89,19 @@ function userRecord() {
 // 30-day window from Oct 29 (see tests/leadContacts.test.ts for the expected counts).
 const reportingNow = new Date('2026-11-28T20:00:00.000Z')
 
-async function installSupabase(page: Page, role: 'dealer_admin' | 'hgi') {
+type Receipt = { id: string; user_id: string; notification_type: string; source_id: string; source_version: string }
+type MockOptions = { leads?: Lead[]; receipts?: Receipt[]; maxRows?: number }
+
+// Lead and receipt reads go through the PostgREST stand-in, which applies the request's
+// filters, order, limit and keyset cursor, and cuts every response at `maxRows` (the
+// Data API's silent per-request cap), so a loader that stopped at one request would fail.
+async function installSupabase(page: Page, role: 'dealer_admin' | 'hgi', options: MockOptions = {}) {
   const writes: string[] = []
+  const leadRequests: URLSearchParams[] = []
+  const receiptWrites: Array<Record<string, unknown>> = []
+  const allLeads = options.leads ?? syntheticLeads
+  const receipts = options.receipts ?? []
+  const maxRows = options.maxRows ?? 1000
   await page.clock.setFixedTime(reportingNow)
   await page.route(`${origin}/api/**`, (route) => fulfill(route, 404, { message: 'not mocked' }))
   await page.route('https://www.hgidoorbuilder.com/assets/**', (route) => {
@@ -128,15 +142,24 @@ async function installSupabase(page: Page, role: 'dealer_admin' | 'hgi') {
       return fulfill(route, 200, wantsObject ? rows[0] ?? null : rows)
     }
     if (url.pathname.startsWith('/rest/v1/leads')) {
-      const visible = role === 'hgi' ? syntheticLeads : syntheticLeads.filter((lead) => lead.dealer_id === dealerA)
-      const requested = url.searchParams.get('dealer_id')?.replace(/^eq\./, '')
-      const rows = requested ? visible.filter((lead) => lead.dealer_id === requested) : visible
-      return fulfill(route, 200, [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)))
+      if (request.method() !== 'GET') return fulfill(route, 403, { message: 'leads are read-only here' })
+      leadRequests.push(url.searchParams)
+      const visible = role === 'hgi' ? allLeads : allLeads.filter((lead) => lead.dealer_id === dealerA)
+      return fulfill(route, 200, applyPostgrestQuery(visible, url.searchParams, maxRows))
+    }
+    if (url.pathname.startsWith('/rest/v1/notification_reads')) {
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON() as Record<string, unknown>
+        receiptWrites.push(body)
+        receipts.push({ id: `ffffffff-ffff-4fff-8fff-${String(receipts.length).padStart(12, '0')}`, user_id: userId, notification_type: String(body.notification_type), source_id: String(body.source_id), source_version: String(body.source_version ?? '') })
+        return fulfill(route, 201, [])
+      }
+      return fulfill(route, 200, role === 'hgi' ? applyPostgrestQuery(receipts, url.searchParams, maxRows) : [])
     }
     if (url.pathname.startsWith('/rest/v1/')) return fulfill(route, 200, wantsObject ? null : [])
     return fulfill(route, 404, { message: 'not mocked' })
   })
-  return { writes }
+  return { writes, leadRequests, receiptWrites }
 }
 
 async function signIn(page: Page, landing: RegExp) {
@@ -293,7 +316,11 @@ test('HGI admin Leads groups per dealership and labels each submission with its 
   await rows(page).filter({ hasText: 'Northwind Doors (TEST)' }).filter({ hasText: 'Alex Sample' }).getByRole('button', { name: /View lead history/ }).click()
   await page.getByRole('dialog').getByRole('heading', { name: 'Alex Sample' }).waitFor()
   await page.getByRole('dialog').locator('.lead-submission__toggle').nth(1).click()
-  assert.deepEqual(supabase.writes, [], 'the admin Leads page never writes')
+  // Viewing submissions only records read receipts for their notifications; leads are never written.
+  assert.ok(supabase.writes.every((write) => write === 'POST /rest/v1/notification_reads'), 'the admin Leads page never writes leads')
+  const deadline = Date.now() + 15000
+  while (!supabase.receiptWrites.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.ok(supabase.receiptWrites.length >= 1, 'viewing a submission records its read receipt')
   await page.close()
 })
 
@@ -311,7 +338,7 @@ test('dealer dashboard counts contacts and submissions, and Recent Submissions o
   await page.getByText('First submission this month · 9 submissions this month').waitFor()
   await page.getByText('First submission in the last 30 days · 11 submissions in 30 days').waitFor()
   await page.getByText('Every Door Builder submission · 30 with status New').waitFor()
-  assert.equal(await page.getByText(/Older submissions are not included/).count(), 0)
+  assert.equal(await page.getByText(/Not every submission could be loaded/).count(), 0)
   const recent = page.locator('.recent-lead')
   assert.equal(await recent.count(), 5)
   assert.match(await recent.nth(0).innerText(), /Alex Sample[\s\S]*3 submissions from this contact/)
@@ -359,6 +386,138 @@ test('admin dashboard counts contacts per dealership and submissions, and lead n
   await page.getByRole('dialog').locator(`#lead-submission-${leadId} .lead-submission__toggle[aria-expanded="true"]`).waitFor()
   // Opening a notification records it as read (existing behavior); nothing writes to leads.
   assert.deepEqual(supabase.writes.filter((write) => !write.endsWith('/rest/v1/notification_reads')), [])
+  await page.close()
+})
+
+// More than 1,000 submissions: every one is loaded (several requests of 1,000), so the
+// dashboard, the Leads table, exports and old deep links all see the full history.
+const bulkA = bulkSyntheticLeads(1234, dealerA, 'bbbbbbbb')
+const bulkB = bulkSyntheticLeads(1100, dealerB, 'cccccccc')
+const bulkHgi = bulkSyntheticLeads(900, null, 'dddddddd')
+
+function expectedCounts(leads: Lead[]) {
+  const metrics = leadContactMetrics(groupLeadsByContact(leads), reportingNow)
+  const format = (value: number) => String(value)
+  return { metrics, format }
+}
+
+test('dealer: more than 1,000 submissions all load, with matching dashboard, table, export and old links', async () => {
+  const leads = [...syntheticLeads, ...bulkA, ...bulkB]
+  const dealerLeads = leads.filter((lead) => lead.dealer_id === dealerA)
+  const { metrics, format } = expectedCounts(dealerLeads)
+  assert.ok(dealerLeads.length > 1000)
+  const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
+  const supabase = await installSupabase(page, 'dealer_admin', { leads })
+  await signIn(page, /\/dashboard/)
+  await page.getByRole('heading', { name: 'Recent Submissions' }).waitFor()
+  await page.locator('.metric-card strong', { hasText: String(metrics.totalSubmissions) }).waitFor({ timeout: 90000 })
+  assert.deepEqual(await metricValues(page), {
+    'Total Contacts': String(metrics.totalContacts),
+    'New Contacts This Month': String(metrics.newContactsThisMonth),
+    'New Contacts Last 30 Days': String(metrics.newContactsLast30Days),
+    'Total Submissions': String(metrics.totalSubmissions),
+  })
+  assert.equal(metrics.totalSubmissions, 33 + 1234)
+  // Several pages, each capped at 1,000, newest first with the id tie-break, scoped to this dealer.
+  assert.ok(supabase.leadRequests.length >= 3)
+  assert.ok(supabase.leadRequests.every((params) => params.get('limit') === '1000' && params.get('order') === 'created_at.desc,id.desc' && params.get('dealer_id') === `eq.${dealerA}`))
+  assert.equal(await page.getByText(/Not every submission could be loaded/).count(), 0)
+
+  // The notification drawer shows a page at a time.
+  await page.getByRole('button', { name: /Open notifications/ }).click()
+  const drawer = page.locator('.notification-drawer')
+  assert.equal(await drawer.locator('.notification-drawer__item').count(), 25)
+  const newCount = dealerLeads.filter((lead) => lead.status === 'new').length
+  await drawer.getByRole('button', { name: `Show older notifications (${newCount - 25} more)` }).click()
+  assert.equal(await drawer.locator('.notification-drawer__item').count(), 50)
+  await page.getByRole('button', { name: 'Close notifications' }).first().click()
+
+  await page.goto(`${origin}/leads`, { waitUntil: 'networkidle' })
+  await page.getByText(`Showing 1–25 of ${format(metrics.totalContacts)} contacts (${format(metrics.totalSubmissions)} submissions)`).waitFor()
+  const submissionsCsv = await csvRows(page, 'Export Leads')
+  assert.equal(submissionsCsv.length, 1 + metrics.totalSubmissions)
+  const contactsCsv = await csvRows(page, 'Export Contacts')
+  assert.equal(contactsCsv.length, 1 + metrics.totalContacts)
+  // Search finds a contact whose submissions are all older than the newest 1,000.
+  const oldest = [...bulkA].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0]
+  await page.getByLabel('Search leads').fill(oldest.email)
+  await page.getByText(/Showing 1–1 of 1 contact/).waitFor()
+  // An old deep link still opens that submission expanded.
+  await page.goto(`${origin}/leads/${oldest.id}`, { waitUntil: 'networkidle' })
+  await page.getByRole('dialog').locator(`#lead-submission-${oldest.id} .lead-submission__toggle[aria-expanded="true"]`).waitFor()
+  assert.deepEqual(supabase.writes, [])
+  await page.close()
+})
+
+test('admin: more than 1,000 submissions across dealerships all load, with matching dashboard, table and exports', async () => {
+  const leads = [...syntheticLeads, ...bulkA, ...bulkB, ...bulkHgi]
+  const { metrics, format } = expectedCounts(leads)
+  const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
+  const supabase = await installSupabase(page, 'hgi', { leads })
+  await signIn(page, /\/admin/)
+  await page.getByRole('heading', { name: 'Home Guard Admin Dashboard' }).waitFor()
+  await page.locator('.metric-card strong', { hasText: String(metrics.totalSubmissions) }).waitFor({ timeout: 90000 })
+  const values = await metricValues(page)
+  assert.equal(values['Total Contacts'], String(metrics.totalContacts))
+  assert.equal(values['New Contacts Last 30 Days'], String(metrics.newContactsLast30Days))
+  assert.equal(values['Total Submissions'], String(leads.length))
+  assert.ok(supabase.leadRequests.length >= 4)
+  await page.goto(`${origin}/admin/leads`, { waitUntil: 'networkidle' })
+  await page.getByText(`Showing 1–25 of ${format(metrics.totalContacts)} contacts (${format(leads.length)} submissions)`).waitFor()
+  assert.equal((await csvRows(page, 'Export Leads')).length, 1 + leads.length)
+  assert.equal((await csvRows(page, 'Export Contacts')).length, 1 + metrics.totalContacts)
+  await page.getByLabel('Dealer', { exact: true }).selectOption(dealerB)
+  const dealerBContacts = groupLeadsByContact(leads.filter((lead) => lead.dealer_id === dealerB)).length
+  await page.getByText(new RegExp(`Showing 1–25 of ${format(dealerBContacts)} contacts`)).waitFor()
+  assert.deepEqual(supabase.writes, [])
+  await page.close()
+})
+
+test('admin notifications: unread first, read kept as history, older paged, and viewing a submission marks it read', async () => {
+  // 1,040 older receipts plus 10 for the newest New leads, stored last by id, so a reader
+  // that stopped at 1,000 receipts would show those 10 as unread again.
+  const newLeads = syntheticLeads.filter((lead) => lead.status === 'new').sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+  const readIds = new Set(newLeads.slice(0, 10).map((lead) => lead.id))
+  const receipts: Receipt[] = [
+    ...Array.from({ length: 1040 }, (_, index) => ({ id: `eeeeeeee-0000-4000-8000-${String(index).padStart(12, '0')}`, user_id: userId, notification_type: 'lead', source_id: `99999999-0000-4000-8000-${String(index).padStart(12, '0')}`, source_version: '' })),
+    ...[...readIds].map((sourceId, index) => ({ id: `fafafafa-0000-4000-8000-${String(index).padStart(12, '0')}`, user_id: userId, notification_type: 'lead', source_id: sourceId, source_version: '' })),
+  ]
+  const unread = newLeads.length - readIds.size
+  const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 } })
+  const supabase = await installSupabase(page, 'hgi', { receipts })
+  await signIn(page, /\/admin/)
+  await page.getByRole('heading', { name: 'Home Guard Admin Dashboard' }).waitFor()
+  const list = page.locator('.admin-notifications')
+  await list.getByText(`${unread} unread`).waitFor()
+  assert.equal(await page.locator('.notification-badge').innerText(), String(unread))
+  assert.equal(await list.locator('.notification-item').count(), 25)
+  // Unread first: the first `unread` rows have no Read tag; read ones follow as history.
+  assert.equal(await list.locator('.notification-item').nth(unread - 1).locator('.notification-read-tag').count(), 0)
+  assert.equal(await list.locator('.notification-item').nth(unread).locator('.notification-read-tag').count(), 1)
+  await list.getByRole('button', { name: `Show older notifications (${newLeads.length - 25} more)` }).click()
+  assert.equal(await list.locator('.notification-item').count(), newLeads.length)
+  assert.equal(await list.locator('.notification-read-tag').count(), readIds.size)
+
+  // Viewing an unread submission from All Leads (a deep link opens it expanded) marks only
+  // that notification read. It writes a read receipt and never touches the lead itself.
+  const viewed = newLeads[readIds.size]
+  await page.goto(`${origin}/admin/leads/${viewed.id}`, { waitUntil: 'networkidle' })
+  const dialog = page.getByRole('dialog')
+  await dialog.locator(`#lead-submission-${viewed.id} .lead-submission__toggle[aria-expanded="true"]`).waitFor()
+  await page.waitForFunction(() => document.querySelector('.notification-badge')?.textContent !== null)
+  await page.locator('.notification-badge', { hasText: String(unread - 1) }).waitFor()
+  assert.equal(supabase.receiptWrites.filter((body) => body.source_id === viewed.id).length, 1)
+  assert.match(await dialog.locator(`#lead-submission-${viewed.id}`).innerText(), /New/)
+  assert.ok(supabase.writes.every((write) => write === 'POST /rest/v1/notification_reads'))
+  assert.ok(supabase.receiptWrites.every((body) => body.notification_type === 'lead' && Object.keys(body).sort().join() === 'notification_type,source_id,source_version'))
+  await page.keyboard.press('Escape')
+
+  // After a reload it is still read, and still listed as history.
+  await page.goto(`${origin}/admin`, { waitUntil: 'networkidle' })
+  await list.getByText(`${unread - 1} unread`).waitFor()
+  await list.getByRole('button', { name: /Show older notifications/ }).click()
+  assert.equal(await list.locator('.notification-read-tag').count(), readIds.size + 1)
+  assert.equal(await list.locator('.notification-item').count(), newLeads.length)
   await page.close()
 })
 

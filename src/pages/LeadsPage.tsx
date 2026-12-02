@@ -34,7 +34,7 @@ const dealerContactExportColumns = leadContactCsvColumns()
 
 type LeadsPageProps = LeadDataState & { dealerId: string; dealerSlug: string; dealerName: string }
 
-export function LeadsPage({ leads, isLoading, error, dealerId, dealerSlug, dealerName }: LeadsPageProps) {
+export function LeadsPage({ leads, isLoading, error, incomplete, dealerId, dealerSlug, dealerName }: LeadsPageProps) {
   const navigate = useNavigate()
   const { leadId } = useParams()
   const [search, setSearch] = useState('')
@@ -176,7 +176,7 @@ export function LeadsPage({ leads, isLoading, error, dealerId, dealerSlug, deale
             {contacts.length === 0 ? 'No leads yet.' : 'No leads match your filters.'}
           </div>
         )}
-        {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
+        {!isLoading && !error && <LeadRowLimitNote incomplete={incomplete} />}
         {!isLoading && !error && filteredContacts.length > 0 && (
           <LeadContactTable
             views={filteredContacts}

@@ -33,7 +33,12 @@ function getLeadOwner(lead: AdminLead, dealerNames: Map<string, string>) {
   return lead.dealer_id === null ? 'HGI' : dealerNames.get(lead.dealer_id) ?? 'Unknown Dealer'
 }
 
-export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataState) {
+type AdminLeadsPageProps = AdminDataState & {
+  // Called when a submission is shown expanded, so its lead notification can be marked read.
+  onSubmissionViewed?: (leadId: string) => void
+}
+
+export function AdminLeadsPage({ dealers, leads, isLoading, error, leadsIncomplete, onSubmissionViewed }: AdminLeadsPageProps) {
   const navigate = useNavigate()
   const { leadId } = useParams()
   const [search, setSearch] = useState('')
@@ -202,7 +207,7 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
             {leads.length === 0 ? 'No leads yet.' : 'No leads match your filters.'}
           </div>
         )}
-        {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
+        {!isLoading && !error && <LeadRowLimitNote incomplete={leadsIncomplete} />}
         {!isLoading && !error && filteredContacts.length > 0 && (
           <LeadContactTable
             views={filteredContacts}
@@ -233,6 +238,7 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error }: AdminDataSt
           related={related}
           onOpenRelated={openContact}
           onClose={closeLead}
+          onSubmissionViewed={onSubmissionViewed}
         />
       )}
     </div>

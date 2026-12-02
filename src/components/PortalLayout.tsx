@@ -51,6 +51,7 @@ export function PortalLayout({
       message: `${lead.first_name} ${lead.last_name} submitted a request`,
       actionLabel: 'View Lead',
       path: `/leads/${lead.id}`,
+      occurredAt: lead.created_at,
     }))
 
   return (

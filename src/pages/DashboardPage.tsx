@@ -38,6 +38,7 @@ export function DashboardPage({
   leads,
   isLoading,
   error,
+  incomplete,
 }: DashboardPageProps) {
   // The same contacts as the Leads page: this dealership's submissions only, grouped by
   // the same rules, so the dashboard and the Leads table always agree.
@@ -94,7 +95,7 @@ export function DashboardPage({
           </article>
         ))}
       </section>
-      {!isLoading && !error && <LeadRowLimitNote loadedSubmissions={leads.length} />}
+      {!isLoading && !error && <LeadRowLimitNote incomplete={incomplete} />}
 
       <section className="content-card recent-leads">
         <div className="content-card__header">
