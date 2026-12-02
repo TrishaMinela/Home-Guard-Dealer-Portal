@@ -12,6 +12,7 @@ import { ResetPasswordPage } from './components/ResetPasswordPage'
 import { AuthBrand } from './components/AuthBrand'
 import { useAccountAccess } from './hooks/useAccountAccess'
 import { supabase } from './lib/supabase'
+import type { TutorialPersistence } from './components/WelcomeTutorial'
 import { tutorialMetadata, tutorialStatusFromMetadata, tutorialStepFromMetadata } from './features/welcome-tutorial/tutorial'
 import './App.css'
 import './styles/dealerDetail.css'
@@ -144,6 +145,17 @@ function App() {
     )
   }
 
+  // The signed-in user's own profile data (user_metadata). Display preference only: no access rule reads it.
+  // Every Portal role (Dealer Admin, Dealer Member, Home Guard admins) uses the same saved progress.
+  const tutorial: TutorialPersistence = {
+    status: tutorialStatusFromMetadata(user.user_metadata),
+    step: tutorialStepFromMetadata(user.user_metadata),
+    save: async ({ status, step }) => {
+      const { error: saveError } = await supabase.auth.updateUser({ data: tutorialMetadata(status, step) })
+      if (saveError) throw saveError
+    },
+  }
+
   if (access.type === 'admin') {
     return (
       <BrowserRouter>
@@ -152,6 +164,8 @@ function App() {
           displayName={adminDisplayName(user.user_metadata)}
           isInternalBillingAdmin={access.isInternalBillingAdmin}
           isBillingAccessManager={access.isBillingAccessManager}
+          userId={access.userId}
+          tutorial={tutorial}
           signOutError={error}
           onSignOut={handleSignOut}
         />
@@ -173,15 +187,7 @@ function App() {
         dealer={access.dealer}
         dealerRole={access.dealerRole}
         userId={access.userId}
-        tutorial={{
-          status: tutorialStatusFromMetadata(user.user_metadata),
-          step: tutorialStepFromMetadata(user.user_metadata),
-          // The signed-in user's own profile data (user_metadata). Display preference only: no access rule reads it.
-          save: async ({ status, step }) => {
-            const { error: saveError } = await supabase.auth.updateUser({ data: tutorialMetadata(status, step) })
-            if (saveError) throw saveError
-          },
-        }}
+        tutorial={tutorial}
         email={user.email ?? ''}
         signOutError={error}
         onSignOut={handleSignOut}

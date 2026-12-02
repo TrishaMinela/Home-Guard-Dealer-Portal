@@ -23,6 +23,8 @@ import type { AdminDealer } from '../types/admin'
 import { adminAccountInitial, adminRoleLabel } from './adminAccount'
 import { NavIcon } from './NavIcon'
 import { NotificationLauncher, type PortalNotification } from './NotificationLauncher'
+import { WelcomeTutorialProvider, type TutorialPersistence } from './WelcomeTutorial'
+import { adminTutorialRole } from '../features/welcome-tutorial/tutorial'
 
 const navigation: Array<{ label: string; path: string; icon: string; end?: boolean; internalOnly?: boolean; accessManagerOnly?: boolean }> = [
   { label: 'Dashboard', path: '/admin', icon: 'grid', end: true },
@@ -41,6 +43,10 @@ type AdminLayoutProps = {
   isBillingAccessManager: boolean
   signOutError: string
   onSignOut: () => Promise<void>
+  /** Signed-in user's id, for the same-device tutorial backup. */
+  userId?: string
+  /** Welcome tutorial state saved on the signed-in user. Omitted = never opens by itself. */
+  tutorial?: TutorialPersistence
 }
 
 function useDrawerLayout() {
@@ -56,7 +62,7 @@ function useDrawerLayout() {
   return isDrawer
 }
 
-export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, isBillingAccessManager, signOutError, onSignOut }: AdminLayoutProps) {
+export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, isBillingAccessManager, signOutError, onSignOut, userId, tutorial }: AdminLayoutProps) {
   const location = useLocation()
   const isDrawer = useDrawerLayout()
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -206,6 +212,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
   )
 
   return (
+    <WelcomeTutorialProvider role={adminTutorialRole(isBillingAccessManager, isInternalBillingAdmin)} userId={userId} persistence={tutorial}>
     <div className="portal-shell portal-shell--admin">
       <header className="admin-topbar">
         <div className="admin-brand admin-brand--bar">
@@ -372,5 +379,6 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
         onNotificationOpen={handleNotificationOpen}
       />
     </div>
+    </WelcomeTutorialProvider>
   )
 }

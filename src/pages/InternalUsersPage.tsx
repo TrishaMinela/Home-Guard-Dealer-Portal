@@ -11,7 +11,6 @@ import {
   type InternalUserAction,
   type InternalUsersResult,
 } from '../features/internal-users/internalUsersApi'
-import { useDialogScrollLock } from '../features/internal-users/useDialogScrollLock'
 import '../styles/internalUsers.css'
 
 const emptySummary: InternalUserSummary = { total: 0, active: 0, pending: 0, disabled: 0 }
@@ -43,7 +42,6 @@ export function InternalUsersPage({ load = () => requestInternalUsers(), send = 
   const [pending, setPending] = useState<PendingChange | null>(null)
   const [confirmError, setConfirmError] = useState('')
   const loadRef = useRef(load)
-  useDialogScrollLock()
 
   const apply = useCallback((result: InternalUsersResult) => {
     setUsers(result.users)
@@ -210,6 +208,7 @@ export function InternalUsersPage({ load = () => requestInternalUsers(), send = 
       confirmLabel={copy?.confirmLabel ?? 'Confirm'}
       confirmingLabel={copy?.confirmingLabel}
       destructive={copy?.destructive}
+      sensitive
       isConfirming={isBusy}
       error={confirmError}
       onCancel={cancelConfirmation}

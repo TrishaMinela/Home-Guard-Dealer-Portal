@@ -111,7 +111,10 @@ test('an already transparent logo is left unchanged and the reason is shown', as
   assert.match(dialog, /Accept Transparent Logo/)
   assert.match(dialog, /Keep Original/)
   assert.match(dialog, /does not make either version active/)
-  assert.match(dialog, /event\.key === 'Escape'/)
+  // Escape and the X come from the shared dialog; a stray backdrop click must not answer this choice.
+  assert.match(dialog, /<ModalFrame/)
+  assert.match(dialog, /dismissOnBackdrop=\{false\}/)
+  assert.match(dialog, /onRequestClose=\{\(\) => \{ if \(!busy\) onCancel\(\) \}\}/)
 })
 
 test('removed flat backgrounds stay transparent when white and black versions are derived', async () => {

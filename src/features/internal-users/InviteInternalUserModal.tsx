@@ -20,12 +20,14 @@ const emailPattern = /^\S+@\S+\.\S+$/
 
 export function InviteInternalUserModal({ open, isSending, error, onClose, onSend }: Props) {
   // The form is mounted only while the dialog is open, so it starts fresh every time.
+  const [dirty, setDirty] = useState(false)
+  if (!open && dirty) setDirty(false)
   return <InternalUserDialog
     open={open}
     title="Invite internal user"
     description="They will receive the Home Guard Industries invitation email to set up their account."
     busy={isSending}
-    closeOnBackdrop={false}
+    dirty={dirty}
     onClose={onClose}
     className="internal-dialog--invite"
     footer={<>
@@ -33,11 +35,11 @@ export function InviteInternalUserModal({ open, isSending, error, onClose, onSen
       <button className="button button--primary" type="submit" form="invite-internal-user-form" disabled={isSending}>{isSending ? 'Sending…' : 'Send Invitation'}</button>
     </>}
   >
-    {open && <InviteForm isSending={isSending} error={error} onSend={onSend} />}
+    {open && <InviteForm isSending={isSending} error={error} onSend={onSend} onDirtyChange={setDirty} />}
   </InternalUserDialog>
 }
 
-function InviteForm({ isSending, error, onSend }: Pick<Props, 'isSending' | 'error' | 'onSend'>) {
+function InviteForm({ isSending, error, onSend, onDirtyChange }: Pick<Props, 'isSending' | 'error' | 'onSend'> & { onDirtyChange: (dirty: boolean) => void }) {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<InternalRole>(DEFAULT_INVITE_ROLE)
   const [fieldError, setFieldError] = useState('')
@@ -58,9 +60,9 @@ function InviteForm({ isSending, error, onSend }: Pick<Props, 'isSending' | 'err
   return <form id="invite-internal-user-form" className="internal-form" noValidate onSubmit={submit}>
     <div className="internal-form__field">
       <label htmlFor={emailId}>Email address <span aria-hidden="true">*</span></label>
-      <input id={emailId} data-autofocus type="email" autoComplete="off" inputMode="email" required placeholder="name@homeguardindustries.com"
+      <input id={emailId} type="email" autoComplete="off" inputMode="email" required placeholder="name@homeguardindustries.com"
         value={email} disabled={isSending} aria-invalid={Boolean(fieldError)} aria-describedby={shownError ? errorId : undefined}
-        onChange={(event) => setEmail(event.target.value)} />
+        onChange={(event) => { setEmail(event.target.value); onDirtyChange(event.target.value.trim() !== '') }} />
     </div>
     <div className="internal-form__field">
       <label htmlFor={roleId}>Role <span aria-hidden="true">*</span></label>

@@ -43,6 +43,7 @@
   flex: 0 0 auto; align-self: flex-start; width: 40px; height: 40px; border: 1px solid transparent; border-radius: 8px;
   color: var(--color-muted); background: transparent; font-size: 26px; line-height: 1; cursor: pointer;
 }
+@media (max-width: 640px), (pointer: coarse) { .welcome-tutorial__close { width: 44px; height: 44px; } }
 .welcome-tutorial__close:hover { color: var(--color-ink); background: var(--color-canvas); }
 .welcome-tutorial :is(button, a):focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
 

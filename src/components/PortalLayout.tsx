@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { useLeads } from '../hooks/useLeads'
 import { DashboardPage } from '../pages/DashboardPage'
@@ -40,6 +40,15 @@ export function PortalLayout({
   onDealerUpdated,
 }: PortalLayoutProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  // Escape closes the phone navigation drawer.
+  useEffect(() => {
+    if (!isMenuOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog:modal')) setIsMenuOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isMenuOpen])
   const initials = dealerInitials(dealer.company_name)
   const isAdmin = isDealerAdmin(dealerRole)
   const navigation = dealerNavigation(dealerRole)

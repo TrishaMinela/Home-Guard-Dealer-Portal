@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { loadMarketingBanners } from '../../features/marketing-banners/bannerStore.ts'
 import { bannersInCategory, type BannerCategory, type BannerLibraryData, type ResolvedMarketingBanner } from '../../features/marketing-banners/catalog.ts'
@@ -52,6 +52,8 @@ export function MarketingBannerLibrary({
   const tabFocus = useRef<BannerCategory | null>(null)
   const tabRefs = useRef<Partial<Record<BannerCategory, HTMLButtonElement | null>>>({})
   const baseId = useId()
+  // The card button that opened a dialog. Focus goes back to it when the dialog closes, even after Preview hands off to Customize.
+  const dialogTrigger = useRef<HTMLElement | null>(null)
   const variants = useMemo(() => dealerLogoVariants(dealer), [dealer])
   const automaticLogo = useMemo(() => automaticBannerLogo(dealer), [dealer])
   const selectedLogo = (logoId ? variants.find((item) => item.id === logoId) : null)
@@ -92,6 +94,11 @@ export function MarketingBannerLibrary({
   const visible = library ? bannersInCategory(library.templates, category) : []
   const previewBanner = library?.templates.find((item) => item.slot === previewSlot) ?? null
   const customizeBanner = library?.templates.find((item) => item.slot === customizeSlot) ?? null
+
+  function rememberDialogTrigger(event: MouseEvent<HTMLElement>) {
+    const button = event.target instanceof Element ? event.target.closest('button') : null
+    if (button && !button.closest('dialog')) dialogTrigger.current = button
+  }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return
@@ -141,7 +148,7 @@ export function MarketingBannerLibrary({
   }
 
   return (
-    <section className="content-card mbl" aria-labelledby={`${baseId}-title`}>
+    <section className="content-card mbl" aria-labelledby={`${baseId}-title`} onClickCapture={rememberDialogTrigger}>
       <div className="content-card__header">
         <h2 id={`${baseId}-title`}>Banner Library</h2>
         <p className="mbl-intro">Choose a Home Guard design and place {dealer.company_name}’s logo on it. The logo position is a suggested starting point.</p>
@@ -228,6 +235,7 @@ export function MarketingBannerLibrary({
       </div>
       <BannerPreviewDialog
         banner={previewBanner}
+        returnFocusRef={dialogTrigger}
         logoUrl={selectedLogo?.url ?? null}
         logoLayout={previewBanner ? layouts[previewBanner.slot] ?? null : null}
         downloading={busy === `${previewBanner?.slot ?? 0}-png`}
@@ -237,6 +245,7 @@ export function MarketingBannerLibrary({
       />
       <BannerCustomizeDialog
         banner={customizeBanner}
+        returnFocusRef={dialogTrigger}
         variants={variants}
         logoId={selectedLogo?.id ?? null}
         onLogoId={setLogoId}

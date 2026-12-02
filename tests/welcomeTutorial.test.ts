@@ -7,12 +7,22 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
-import playwright, { type Browser, type BrowserContext, type Page, type Route } from 'playwright-core'
+import playwright, { type Browser, type BrowserContext, type Locator, type Page, type Route } from 'playwright-core'
 import {
   TUTORIAL_METADATA_KEY,
   WELCOME_DESCRIPTION,
+  WELCOME_DESCRIPTION_BILLING_ADMIN,
+  WELCOME_DESCRIPTION_HGI_REPRESENTATIVE,
   WELCOME_DESCRIPTION_MEMBER,
+  WELCOME_DESCRIPTION_SUPER_ADMIN,
   WELCOME_TITLE,
+  WELCOME_TITLE_HGI,
+  adminTutorialRole,
+  tourIntro,
+  tutorialEyebrow,
+  tutorialHelpLabel,
+  welcomeTitle,
+  type TutorialRole,
   resumeIndex,
   shouldAutoOpenTutorial,
   stateOnLeave,
@@ -214,9 +224,12 @@ async function openHarness(options: HarnessOptions = {}, existing?: BrowserConte
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: WELCOME_TITLE })
 
 async function stepTitles(page: Page) {
-  const dialog = dialogOf(page)
+  return stepTitlesIn(dialogOf(page))
+}
+
+async function stepTitlesIn(dialog: Locator) {
   const titles: string[] = []
-  const total = Number((await dialog.getByText(/^Step 1 of \d$/).innerText()).match(/of (\d)/)![1])
+  const total = Number((await dialog.getByText(/^Step 1 of \d+$/).innerText()).match(/of (\d+)/)![1])
   for (let index = 0; index < total; index += 1) {
     await dialog.getByText(`Step ${index + 1} of ${total}`).waitFor()
     titles.push(await dialog.locator('h3').innerText())
@@ -271,16 +284,42 @@ test('a newly invited Dealer Admin sees all five steps once; Finish stops it ope
   await context.close()
 })
 
-test('Skip Tutorial and Escape both stop it opening by itself; the backdrop never dismisses it', async () => {
+test('Skip Tutorial, Escape and a backdrop click all stop it opening by itself; leaving partway keeps the place', async () => {
+  // Popup standard (HDV-33): the dimmed backdrop closes it like Escape and the X. On the automatic first step that counts as skipping.
+  const backdropFirst = await openHarness({ tutorial: 'pending' })
+  await dialogOf(backdropFirst.page).waitFor()
+  assert.equal(await backdropFirst.page.evaluate(() => document.querySelector('dialog')?.matches(':modal')), true)
+  await backdropFirst.page.mouse.click(30, 450)
+  await dialogOf(backdropFirst.page).waitFor({ state: 'detached' })
+  assert.equal((await metaOf(backdropFirst.page, 'dealer_admin')).status, 'skipped')
+  await backdropFirst.page.reload({ waitUntil: 'networkidle' })
+  await backdropFirst.page.locator('.portal-main h1').first().waitFor()
+  await backdropFirst.page.waitForTimeout(300)
+  assert.equal(await dialogOf(backdropFirst.page).count(), 0)
+  await backdropFirst.context.close()
+
+  // Partway through, a backdrop click keeps the user's place exactly like Escape does.
+  const partway = await openHarness({ tutorial: 'pending' })
+  await dialogOf(partway.page).waitFor()
+  await toStep(partway.page, ADMIN_TITLES, 'Website Branding Studio')
+  await partway.page.mouse.click(30, 450)
+  await dialogOf(partway.page).waitFor({ state: 'detached' })
+  assert.deepEqual({ status: (await metaOf(partway.page, 'dealer_admin')).status, step: (await metaOf(partway.page, 'dealer_admin')).step }, { status: 'in_progress', step: 'branding' })
+  await partway.context.close()
+
   const { page, context } = await openHarness({ tutorial: 'pending' })
   const dialog = dialogOf(page)
   await dialog.waitFor()
-  // A click on the dimmed backdrop does nothing.
-  await page.mouse.click(30, 450)
+  // Pressing inside the popup and releasing on the backdrop (selecting text) does not close it.
+  const box = (await dialog.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(30, 450)
+  await page.mouse.up()
   await page.waitForTimeout(200)
   assert.equal(await dialog.count(), 1)
   // The page behind is inert while it is open.
-  assert.equal(await page.evaluate(() => document.elementFromPoint(30, 450)?.closest('dialog') != null || document.querySelector('dialog')?.matches(':modal')), true)
+  assert.equal(await page.evaluate(() => document.querySelector('dialog')?.matches(':modal')), true)
   await dialog.getByRole('button', { name: 'Skip Tutorial' }).click()
   await dialog.waitFor({ state: 'detached' })
   await page.reload({ waitUntil: 'networkidle' })
@@ -461,7 +500,8 @@ function newAccount(metadata: Record<string, unknown> = { full_name: 'Sample Adm
   return { password: 'Sample-start-1', metadata, userUpdates: [], dataWrites: [] }
 }
 
-async function installSupabase(context: BrowserContext, account: Account, role: 'dealer_admin' | 'member' = 'dealer_admin') {
+async function installSupabase(context: BrowserContext, account: Account, role: TutorialRole = 'dealer_admin') {
+  const hgi = role === 'hgi_representative' || role === 'billing_admin' || role === 'super_admin'
   const user = () => ({ id: userId, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: '2026-12-01T00:00:00.000Z', app_metadata: { provider: 'email' }, user_metadata: { ...account.metadata }, created_at: '2026-12-01T00:00:00.000Z' })
   const session = () => ({ access_token: 'test-access-token', refresh_token: 'test-refresh-token', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: user() })
   await context.route(`${supabaseOrigin}/**`, async (route) => {
@@ -486,7 +526,9 @@ async function installSupabase(context: BrowserContext, account: Account, role: 
     if (url.pathname.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204, headers: cors, body: '' })
     if (url.pathname.startsWith('/auth/v1/')) return fulfill(route, 404, { message: `unexpected auth call ${url.pathname}` })
     const wantsObject = (request.headers().accept || '').includes('application/vnd.pgrst.object+json')
-    if (url.pathname.startsWith('/rest/v1/home_guard_admins')) return fulfill(route, 200, wantsObject ? null : [])
+    if (url.pathname.startsWith('/rest/v1/home_guard_admins')) return fulfill(route, 200, hgi ? (wantsObject ? { id: 'sample-admin-row' } : [{ id: 'sample-admin-row' }]) : wantsObject ? null : [])
+    if (url.pathname.startsWith('/rest/v1/billing_internal_admins')) return fulfill(route, 200, role === 'billing_admin' ? (wantsObject ? { id: 'sample-billing-row' } : [{ id: 'sample-billing-row' }]) : wantsObject ? null : [])
+    if (url.pathname === '/rest/v1/rpc/is_billing_access_manager') return fulfill(route, 200, role === 'super_admin')
     if (url.pathname === '/rest/v1/rpc/my_dealer_portal_status') return fulfill(route, 200, [{ dealer_id: dealerId, is_active: true }])
     if (url.pathname.startsWith('/rest/v1/rpc/')) return fulfill(route, 200, [])
     if (url.pathname.startsWith('/rest/v1/dealer_users')) return fulfill(route, 200, wantsObject ? { dealer_id: dealerId, role } : [{ dealer_id: dealerId, role }])
@@ -845,4 +887,195 @@ test('screenshots: every step for an Admin and a Member, on desktop and mobile',
       await context.close()
     }
   }
+})
+
+// ---------- Every role gets onboarding for the pages it can open ----------
+
+const HGI_ROLES = ['hgi_representative', 'billing_admin', 'super_admin'] as const
+const HGI_TITLES: Record<(typeof HGI_ROLES)[number], string[]> = {
+  hgi_representative: ['Dashboard', 'Dealers', 'All Leads', 'Inventory'],
+  billing_admin: ['Dashboard', 'Dealers', 'All Leads', 'Inventory', 'AI Usage', 'Billing', 'Billing Access'],
+  super_admin: ['Dashboard', 'Dealers', 'All Leads', 'Inventory', 'AI Usage', 'Billing Access', 'User Management'],
+}
+const HGI_PATHS: Record<(typeof HGI_ROLES)[number], string[]> = {
+  hgi_representative: ['/admin', '/admin/dealers', '/admin/leads', '/admin/inventory'],
+  billing_admin: ['/admin', '/admin/dealers', '/admin/leads', '/admin/inventory', '/admin/ai-usage', '/admin/billing', '/admin/billing/access'],
+  super_admin: ['/admin', '/admin/dealers', '/admin/leads', '/admin/inventory', '/admin/ai-usage', '/admin/billing/access', '/admin/users'],
+}
+const HGI_DESCRIPTIONS = { hgi_representative: WELCOME_DESCRIPTION_HGI_REPRESENTATIVE, billing_admin: WELCOME_DESCRIPTION_BILLING_ADMIN, super_admin: WELCOME_DESCRIPTION_SUPER_ADMIN }
+
+test('each role gets its own variant: titles, steps, paths and welcome text', () => {
+  // The three Home Guard roles come from the same two checks AdminLayout uses for its menu.
+  assert.equal(adminTutorialRole(false, false), 'hgi_representative')
+  assert.equal(adminTutorialRole(false, true), 'billing_admin')
+  assert.equal(adminTutorialRole(true, false), 'super_admin')
+  assert.equal(adminTutorialRole(true, true), 'super_admin')
+
+  assert.deepEqual(tutorialSteps('dealer_admin').map((step) => step.title), ADMIN_TITLES)
+  assert.deepEqual(tutorialSteps('member').map((step) => step.title), MEMBER_TITLES)
+  for (const role of HGI_ROLES) {
+    assert.deepEqual(tutorialSteps(role).map((step) => step.title), HGI_TITLES[role], role)
+    assert.deepEqual(tutorialSteps(role).map((step) => step.path), HGI_PATHS[role], role)
+    assert.equal(welcomeDescription(role), HGI_DESCRIPTIONS[role], role)
+    assert.equal(welcomeTitle(role), WELCOME_TITLE_HGI)
+    assert.equal(tutorialEyebrow(role), 'Home Guard Admin Portal')
+    assert.equal(tutorialHelpLabel(role), 'Open the Admin Portal tutorial')
+    assert.equal(tourIntro(role), 'A quick tour of the Admin Portal.')
+    for (const step of tutorialSteps(role)) {
+      assert.ok(step.path.startsWith('/admin'), `${role} ${step.path} is an Admin Portal page`)
+      assert.ok(step.text.split(/(?<=\.)\s/).length <= 2 && step.text.length <= 140, `${role} ${step.title} stays short`)
+    }
+  }
+  // Only a Dealer Member sees the Member welcome text, and Dealer roles never get an Admin Portal page.
+  for (const role of ['dealer_admin', ...HGI_ROLES] as const) assert.notEqual(welcomeDescription(role), WELCOME_DESCRIPTION_MEMBER, role)
+  assert.equal(welcomeDescription('member'), WELCOME_DESCRIPTION_MEMBER)
+  assert.equal(welcomeDescription('dealer_admin'), WELCOME_DESCRIPTION)
+  for (const role of ['dealer_admin', 'member'] as const) {
+    assert.equal(welcomeTitle(role), WELCOME_TITLE)
+    assert.equal(tutorialHelpLabel(role), 'Open the Dealer Portal tutorial')
+    for (const step of tutorialSteps(role)) assert.ok(!step.path.startsWith('/admin'), `${role} ${step.path}`)
+  }
+  // A step is never offered to, or opened for, a role that is not on its list.
+  for (const step of tutorialSteps('super_admin')) assert.equal(tutorialStepPath('hgi_representative', step), step.roles.includes('hgi_representative') ? step.path : null)
+  assert.equal(tutorialStepPath('member', tutorialSteps('billing_admin')[5]), null)
+  // The Branding sentence is kept word for word.
+  const branding = tutorialSteps('dealer_admin').find((step) => step.id === 'branding')
+  assert.ok(branding?.text.includes('Logo files save right away; placement, size and colors need Save Changes.'))
+  // Progress: the same saved key and rules work for every role, and a step from another role's list never resumes.
+  assert.deepEqual(stateOnLeave('billing_admin', 'pending', 'dismiss', 4), { status: 'in_progress', step: 'admin_ai_usage' })
+  assert.deepEqual(stateOnLeave('hgi_representative', 'pending', 'action', 3), { status: 'completed' })
+  assert.equal(resumeIndex('billing_admin', 'in_progress', 'admin_billing'), 5)
+  assert.equal(resumeIndex('super_admin', 'in_progress', 'admin_billing'), null)
+  assert.equal(resumeIndex('hgi_representative', 'in_progress', 'admin_ai_usage'), null)
+  assert.equal(resumeIndex('member', 'in_progress', 'admin_dealers'), null)
+})
+
+test('the Admin Portal mounts the tutorial and an ⓘ, and uses the same saved progress as the Dealer Portal', () => {
+  const layout = readFileSync('src/components/AdminLayout.tsx', 'utf8')
+  assert.match(layout, /<WelcomeTutorialProvider role=\{adminTutorialRole\(isBillingAccessManager, isInternalBillingAdmin\)\}/)
+  assert.match(readFileSync('src/pages/AdminDashboardPage.tsx', 'utf8'), /<TutorialHelpButton \/>/)
+  const app = readFileSync('src/App.tsx', 'utf8')
+  assert.match(app, /<AdminLayout[\s\S]*tutorial=\{tutorial\}/)
+  assert.match(app, /<PortalLayout[\s\S]*tutorial=\{tutorial\}/)
+  assert.equal(app.match(/updateUser\(\{ data: tutorialMetadata\(status, step\) \}\)/g)?.length, 1, 'one save path for every role')
+  // Billing-client accounts are outside this change: they keep their own layout without a tutorial.
+  assert.doesNotMatch(readFileSync('src/components/BillingClientLayout.tsx', 'utf8'), /Tutorial/)
+})
+
+const adminDialog = (page: Page) => page.getByRole('dialog', { name: WELCOME_TITLE_HGI })
+
+async function signInAdmin(page: Page, password: string) {
+  await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign In' }).click()
+  await page.getByRole('heading', { name: 'Home Guard Admin Dashboard' }).waitFor()
+}
+
+for (const role of HGI_ROLES) {
+  test(`real app: a first-time ${role.replace('_', ' ')} sees only their own variant once, can close it on the backdrop, and reopens it from ⓘ`, async () => {
+    const account = newAccount({ hgi_welcome_tutorial: { version: 1, status: 'pending', updated_at: '2026-12-02T15:00:00.000Z' } })
+    const context = await browser!.newContext({ viewport: { width: 1280, height: 900 } })
+    await installSupabase(context, account, role)
+    const page = await context.newPage()
+    await signInAdmin(page, 'Sample-start-1')
+    const dialog = adminDialog(page)
+    await dialog.waitFor()
+    assert.equal(await dialogOf(page).count(), 0, 'not the Dealer Portal title')
+    await dialog.getByText(HGI_DESCRIPTIONS[role], { exact: true }).waitFor()
+    for (const text of [WELCOME_DESCRIPTION, WELCOME_DESCRIPTION_MEMBER]) assert.equal(await dialog.getByText(text, { exact: true }).count(), 0)
+    assert.equal(await dialog.locator('.eyebrow').textContent(), 'Home Guard Admin Portal')
+    assert.deepEqual(await stepTitlesIn(dialog), HGI_TITLES[role])
+    // No dealer-only wording anywhere in the popup.
+    assert.doesNotMatch(await dialog.innerText(), /Company Profile|Branding Studio|Marketing Tools|Logo files save/)
+    await shot(page, `${role}-last-step-desktop-1280`)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot(page, `${role}-last-step-mobile-390`)
+    const phone = await dialog.evaluate((element) => { const r = element.getBoundingClientRect(); const x = element.querySelector('.welcome-tutorial__close')!.getBoundingClientRect(); return { fits: r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight + 0.5, xInside: x.right <= r.right && x.top >= r.top, noSideways: document.documentElement.scrollWidth <= window.innerWidth } })
+    assert.deepEqual(phone, { fits: true, xInside: true, noSideways: true }, 'fits a phone with the X in view')
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    // Backdrop closes it and keeps the place (step 7 of 7 etc.), saved on the account.
+    await page.mouse.click(5, 5)
+    await dialog.waitFor({ state: 'detached' })
+    await page.waitForTimeout(300)
+    const saved = account.metadata.hgi_welcome_tutorial as { status: string; step?: string }
+    assert.equal(saved.status, 'in_progress')
+    assert.equal(saved.step, tutorialSteps(role).at(-1)!.id)
+
+    // Refresh: in progress never opens by itself.
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'Home Guard Admin Dashboard' }).waitFor()
+    await settled(page)
+    assert.equal(await dialog.count(), 0)
+    // ⓘ offers Continue; Start over begins at step 1.
+    await page.getByRole('button', { name: 'Open the Admin Portal tutorial' }).click()
+    await dialog.getByRole('heading', { name: 'Pick up where you left off?' }).waitFor()
+    await dialog.getByRole('button', { name: 'Start over' }).click()
+    await dialog.getByText(`Step 1 of ${HGI_TITLES[role].length}`).waitFor()
+    await dialog.getByRole('button', { name: 'Skip Tutorial' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await page.waitForTimeout(300)
+    assert.equal((account.metadata.hgi_welcome_tutorial as { status: string }).status, 'skipped')
+    assert.deepEqual(account.dataWrites, [], 'only Auth user_metadata changed')
+    await context.close()
+  })
+
+  test(`real app: every ${role.replace('_', ' ')} step button opens a page that role can reach`, async () => {
+    const total = HGI_TITLES[role].length
+    const account = newAccount({ hgi_welcome_tutorial: { version: 1, status: 'completed', updated_at: '2026-12-02T15:00:00.000Z' } })
+    const context = await browser!.newContext({ viewport: { width: 1280, height: 900 } })
+    await installSupabase(context, account, role)
+    const page = await context.newPage()
+    await signInAdmin(page, 'Sample-start-1')
+    const dialog = adminDialog(page)
+    for (let index = 0; index < total; index += 1) {
+      if (index > 0) await page.goto(`${origin}/admin`, { waitUntil: 'networkidle' })
+      await page.getByRole('heading', { name: 'Home Guard Admin Dashboard' }).waitFor()
+      await page.getByRole('button', { name: 'Open the Admin Portal tutorial' }).click()
+      await dialog.waitFor()
+      for (let next = 0; next < index; next += 1) await dialog.getByRole('button', { name: 'Next', exact: true }).click()
+      await dialog.getByRole('heading', { name: HGI_TITLES[role][index], level: 3 }).waitFor()
+      await dialog.locator('.welcome-tutorial__action').click()
+      await dialog.waitFor({ state: 'detached' })
+      await page.waitForFunction((path) => window.location.pathname === path, HGI_PATHS[role][index])
+      await page.locator('.portal-main h1').first().waitFor()
+      await settled(page)
+      assert.equal(new URL(page.url()).pathname, HGI_PATHS[role][index], `${role} stays on ${HGI_PATHS[role][index]}, not redirected away`)
+    }
+    assert.equal((account.metadata.hgi_welcome_tutorial as { status: string }).status, 'completed', 'a finished tour is never rewritten')
+    await context.close()
+  })
+}
+
+test('real app: a first-time Dealer Admin and Dealer Member still get the Dealer Portal welcome text, and only the Member gets the Member text', async () => {
+  for (const [role, description, titles] of [['dealer_admin', WELCOME_DESCRIPTION, ADMIN_TITLES], ['member', WELCOME_DESCRIPTION_MEMBER, MEMBER_TITLES]] as const) {
+    const account = newAccount({ hgi_welcome_tutorial: { version: 1, status: 'pending', updated_at: '2026-12-02T15:00:00.000Z' } })
+    const context = await browser!.newContext({ viewport: { width: 1280, height: 900 } })
+    await installSupabase(context, account, role)
+    const page = await context.newPage()
+    await signIn(page, 'Sample-start-1')
+    await dialogOf(page).waitFor()
+    await dialogOf(page).getByText(description, { exact: true }).waitFor()
+    assert.equal(await dialogOf(page).getByText(role === 'member' ? WELCOME_DESCRIPTION : WELCOME_DESCRIPTION_MEMBER, { exact: true }).count(), 0, role)
+    assert.equal(await adminDialog(page).count(), 0)
+    assert.deepEqual(await stepTitlesIn(dialogOf(page)), titles)
+    await context.close()
+  }
+})
+
+test('real app: a Home Guard admin who never went through an invitation is not interrupted', async () => {
+  const account = newAccount({})
+  const context = await browser!.newContext({ viewport: { width: 1280, height: 900 } })
+  await installSupabase(context, account, 'billing_admin')
+  const page = await context.newPage()
+  await signInAdmin(page, 'Sample-start-1')
+  await settled(page)
+  assert.equal(await adminDialog(page).count(), 0)
+  await page.getByRole('button', { name: 'Open the Admin Portal tutorial' }).click()
+  await adminDialog(page).waitFor()
+  await page.keyboard.press('Escape')
+  await adminDialog(page).waitFor({ state: 'detached' })
+  assert.deepEqual(account.userUpdates, [], 'an existing account closing it saves nothing')
+  await context.close()
 })
