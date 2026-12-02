@@ -334,7 +334,8 @@ export function DealerDetailPage({
         </div>
       )}
 
-      <DealerVisualizerLink key={dealer.id} dealer={dealer} />
+      {/* The Branding Studio has its own Open Live Website button, so the public-link card is hidden on that tab only. */}
+      {sectionPath !== 'branding' && <DealerVisualizerLink key={dealer.id} dealer={dealer} />}
 
       <div className="dd-section-bar">
         <DealerDetailSectionNav

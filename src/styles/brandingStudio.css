@@ -9,6 +9,7 @@
 .branding-studio .button { min-height: var(--dd-control); padding: 0 14px; border-radius: var(--dd-radius-control); font-size: 13px; font-weight: 600; }
 .branding-studio .button--primary { background: var(--dd-teal); }
 .branding-studio .button--outline { border-color: #D1D5DB; background: #fff; color: #374151; }
+.branding-studio__bar { flex: 0 0 auto; }
 .branding-studio__toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 16px 20px 12px; background: #fff; border-bottom: 1px solid var(--dd-line); }
 .branding-studio__back { display: inline-flex; margin-bottom: 4px; color: var(--dd-teal); font-size: 13px; font-weight: 600; text-decoration: none; }
 .branding-studio__identity { flex: 1 1 220px; min-width: 0; }
