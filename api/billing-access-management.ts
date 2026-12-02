@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient, type User } from '@supabase/supabase-js'
 import { authorizeBillingAccessOperator } from './_lib/authorizeBillingAccessManager.js'
 import { classifyInvitationFailure, type InvitationFailure } from './_lib/invitationDelivery.js'
+import { handleInternalUsers } from './_lib/internalUserManagement.js'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
 type ActionBody = {
@@ -119,6 +120,12 @@ async function allAuthUsers(admin: AuthUserLister): Promise<User[]> {
 }
 
 export default async function handler(request: IncomingMessage, response: JsonResponse): Promise<void> {
+  // Internal User Management shares this serverless function (reached through the
+  // /api/internal-users rewrite) so the project does not need another function.
+  if (new URL(request.url ?? '/', 'http://localhost').searchParams.get('resource') === 'internal-users') {
+    await handleInternalUsers(request, response)
+    return
+  }
   if (request.method !== 'GET' && request.method !== 'POST') {
     response.setHeader('Allow', 'GET, POST')
     sendJson(response, 405, { error: 'Method not allowed.' })
