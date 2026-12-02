@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import type { ResolvedMarketingBanner } from '../../features/marketing-banners/catalog.ts'
+import type { BannerLogoLayout } from '../../features/marketing-banners/logoLayout.ts'
 import type { DealerLogoVariant } from '../../features/marketing-banners/logos.ts'
+import { BannerLogoEditor } from './BannerLogoEditor'
 import { BannerPreviewCanvas } from './BannerPreviewCanvas'
 
 type SharedDialogProps = {
@@ -35,12 +37,14 @@ function ManagementLink({ href, label }: { href: string; label: string }) {
 export function BannerPreviewDialog({
   banner,
   logoUrl,
+  logoLayout,
   onClose,
   onCustomize,
   onDownload,
   downloading,
 }: SharedDialogProps & {
   logoUrl: string | null
+  logoLayout?: BannerLogoLayout | null
   onCustomize: () => void
   onDownload: () => void
   downloading: boolean
@@ -57,7 +61,7 @@ export function BannerPreviewDialog({
             <p className="mbl-help">{banner.placementLabel}.</p>
           </div>
           <div className="mbl-dialog__body">
-            <BannerPreviewCanvas templateUrl={banner.imageUrl} logoUrl={logoUrl} placement={banner.placement} label={`${banner.headline} preview`} />
+            <BannerPreviewCanvas templateUrl={banner.imageUrl} logoUrl={logoUrl} placement={banner.placement} logoLayout={logoLayout} label={`${banner.headline} preview`} />
             <div className="mbl-dialog__actions">
               <button className="button button--primary" type="button" onClick={onCustomize}>Customize Banner</button>
               <button className="button button--outline" type="button" disabled={downloading || !logoUrl} onClick={onDownload}>{downloading ? 'Preparing PNG…' : 'Download'}</button>
@@ -75,6 +79,8 @@ export function BannerCustomizeDialog({
   variants,
   logoId,
   onLogoId,
+  logoLayout,
+  onLogoLayout,
   onClose,
   onDownload,
   downloading,
@@ -84,6 +90,8 @@ export function BannerCustomizeDialog({
   variants: DealerLogoVariant[]
   logoId: string | null
   onLogoId: (id: string) => void
+  logoLayout: BannerLogoLayout | null
+  onLogoLayout: (layout: BannerLogoLayout | null) => void
   onDownload: (format: 'png' | 'jpeg') => void
   downloading: 'png' | 'jpeg' | null
   logoManagementHref: string
@@ -119,12 +127,16 @@ export function BannerCustomizeDialog({
                 ))}
               </fieldset>
             )}
-            <BannerPreviewCanvas
-              templateUrl={banner.imageUrl}
-              logoUrl={selected?.url ?? null}
-              placement={banner.placement}
-              label={`${banner.headline} with the selected logo`}
-            />
+            {selected ? (
+              <BannerLogoEditor key={banner.slot} banner={banner} logoUrl={selected.url} layout={logoLayout} onLayoutChange={onLogoLayout} />
+            ) : (
+              <BannerPreviewCanvas
+                templateUrl={banner.imageUrl}
+                logoUrl={null}
+                placement={banner.placement}
+                label={`${banner.headline} with the selected logo`}
+              />
+            )}
             <p className="mbl-help">{banner.placementLabel}. {banner.width} × {banner.height} template.</p>
             <div className="mbl-dialog__actions">
               <button className="button button--primary" type="button" disabled={!selected || downloading !== null} onClick={() => onDownload('png')}>{downloading === 'png' ? 'Preparing PNG…' : 'Download PNG'}</button>

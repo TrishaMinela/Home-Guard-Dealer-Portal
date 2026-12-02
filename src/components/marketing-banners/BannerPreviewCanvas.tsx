@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { logoLayoutKey, type BannerLogoLayout } from '../../features/marketing-banners/logoLayout.ts'
 import { placementKey, type BannerPlacement } from '../../features/marketing-banners/placement.ts'
 import { renderMarketingBanner } from '../../features/marketing-banners/renderBanner.ts'
 
@@ -6,14 +7,15 @@ type BannerPreviewCanvasProps = {
   templateUrl: string
   logoUrl: string | null
   placement: BannerPlacement
+  logoLayout?: BannerLogoLayout | null
   label: string
   canvasRef?: (canvas: HTMLCanvasElement | null) => void
 }
 
-export function BannerPreviewCanvas({ templateUrl, logoUrl, placement, label, canvasRef }: BannerPreviewCanvasProps) {
+export function BannerPreviewCanvas({ templateUrl, logoUrl, placement, logoLayout, label, canvasRef }: BannerPreviewCanvasProps) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const signature = `${templateUrl}|${logoUrl ?? ''}|${placementKey(placement)}`
+  const signature = `${templateUrl}|${logoUrl ?? ''}|${placementKey(placement)}|${logoLayoutKey(logoLayout ?? null)}`
 
   useEffect(() => {
     canvasRef?.(canvas)
@@ -22,7 +24,7 @@ export function BannerPreviewCanvas({ templateUrl, logoUrl, placement, label, ca
   useEffect(() => {
     if (!canvas) return
     let cancelled = false
-    void renderMarketingBanner({ canvas, templateUrl, logoUrl, placement, format: 'png' })
+    void renderMarketingBanner({ canvas, templateUrl, logoUrl, placement, logoLayout, format: 'png' })
       .then(() => { if (!cancelled) setStatus('ready') })
       .catch((error: unknown) => {
         if (cancelled) return
@@ -30,7 +32,7 @@ export function BannerPreviewCanvas({ templateUrl, logoUrl, placement, label, ca
         setStatus('error')
       })
     return () => { cancelled = true }
-  }, [canvas, signature, templateUrl, logoUrl, placement])
+  }, [canvas, signature, templateUrl, logoUrl, placement, logoLayout])
 
   return (
     <div className="mbl-canvas-frame">
