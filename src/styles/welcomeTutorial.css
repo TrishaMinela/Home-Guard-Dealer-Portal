@@ -1,0 +1,93 @@
+/* Dealer Portal welcome tutorial and its ⓘ Tutorial button. Uses the HGI tokens from index.css. */
+.tutorial-help {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 5px 12px 5px 6px;
+  border: 1px solid var(--color-border-strong); border-radius: 999px; color: var(--color-ink); background: #fff;
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.tutorial-help:hover { border-color: var(--color-teal); color: var(--color-teal-dark); }
+.tutorial-help:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+.tutorial-help__icon {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  color: #fff; background: var(--color-teal); font-family: Georgia, 'Times New Roman', serif; font-size: 14px; font-style: italic; font-weight: 700;
+}
+
+.page-header--with-help { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 16px; }
+.page-header--with-help > :not(.tutorial-help) { grid-column: 1; }
+.page-header--with-help > .tutorial-help { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+@media (max-width: 600px) {
+  .page-header--with-help > :not(.tutorial-help) { grid-column: 1 / -1; }
+  .page-header--with-help > .tutorial-help { grid-row: 1; align-self: start; margin-bottom: 6px; }
+}
+.branding-studio__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.branding-studio__title-row h1 { margin: 0; }
+
+.welcome-tutorial {
+  width: min(600px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0;
+  border: 0; border-radius: 16px; color: var(--color-ink); background: #fff;
+  box-shadow: 0 24px 70px rgba(5, 4, 11, .28); overflow: hidden;
+}
+.welcome-tutorial[open] { display: flex; }
+.welcome-tutorial::backdrop { background: rgba(5, 4, 11, .5); backdrop-filter: blur(2px); }
+.welcome-tutorial__frame { display: flex; flex-direction: column; width: 100%; max-height: calc(100dvh - 32px); min-height: 0; }
+.welcome-tutorial__head {
+  display: flex; align-items: center; gap: 14px; padding: 20px 22px 16px;
+  border-top: 5px solid var(--color-gold); border-bottom: 1px solid var(--color-border);
+}
+.welcome-tutorial__mark { width: 44px; height: 44px; }
+.welcome-tutorial__titles { flex: 1 1 auto; min-width: 0; }
+.welcome-tutorial__titles .eyebrow { margin: 0 0 3px; }
+.welcome-tutorial__titles h2 { margin: 0; font-size: 22px; line-height: 1.2; }
+/* Headings take focus only so screen readers announce the step; they are not in the Tab order. */
+.welcome-tutorial__titles h2:focus, .welcome-tutorial__copy h3:focus { outline: none; }
+.welcome-tutorial__close {
+  flex: 0 0 auto; align-self: flex-start; width: 40px; height: 40px; border: 1px solid transparent; border-radius: 8px;
+  color: var(--color-muted); background: transparent; font-size: 26px; line-height: 1; cursor: pointer;
+}
+.welcome-tutorial__close:hover { color: var(--color-ink); background: var(--color-canvas); }
+.welcome-tutorial :is(button, a):focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+
+.welcome-tutorial__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 22px 8px; }
+.welcome-tutorial__description { margin: 0 0 16px; color: var(--color-muted); line-height: 1.55; }
+.welcome-tutorial__description.is-compact { font-size: 14px; }
+.welcome-tutorial__progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.welcome-tutorial__progress p { margin: 0; color: var(--color-teal-dark); font-size: 13px; font-weight: 700; }
+.welcome-tutorial__progress ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.welcome-tutorial__progress li { width: 28px; height: 6px; border-radius: 999px; background: var(--color-border); }
+.welcome-tutorial__progress li.is-done { background: var(--color-teal); }
+.welcome-tutorial__progress li.is-current { background: var(--color-gold); box-shadow: inset 0 0 0 1px rgba(5, 4, 11, .25); }
+
+.welcome-tutorial__step { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-canvas); }
+.welcome-tutorial__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; color: var(--color-teal-dark); background: #fff; box-shadow: inset 0 0 0 1px var(--color-border); }
+.welcome-tutorial__icon svg { width: 30px; height: 30px; }
+.welcome-tutorial__copy h3 { margin: 0 0 4px; font-size: 19px; }
+.welcome-tutorial__copy p { margin: 0 0 8px; line-height: 1.5; }
+.welcome-tutorial__where { color: var(--color-muted); font-size: 13px; }
+.welcome-tutorial__where strong { color: var(--color-ink); }
+.welcome-tutorial__copy ul { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 20px; line-height: 1.5; }
+.welcome-tutorial__note { margin: 12px 0 0 !important; padding: 10px 12px; border-left: 4px solid var(--color-gold); border-radius: 6px; background: #fff; font-size: 14px; }
+
+.welcome-tutorial__actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid var(--color-border); }
+.welcome-tutorial__nav { display: flex; gap: 10px; }
+.welcome-tutorial__actions .button { min-height: 44px; }
+.welcome-tutorial__skip { border-color: transparent; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-tutorial[open] { animation: welcome-tutorial-in .18s ease-out; }
+}
+@keyframes welcome-tutorial-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+
+@media (max-width: 560px) {
+  .welcome-tutorial { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 14px; }
+  .welcome-tutorial__frame { max-height: calc(100dvh - 20px); }
+  .welcome-tutorial__head { gap: 10px; padding: 14px 14px 12px; }
+  .welcome-tutorial__mark { width: 36px; height: 36px; font-size: 11px; }
+  .welcome-tutorial__titles h2 { font-size: 19px; }
+  .welcome-tutorial__body { padding: 14px 14px 6px; }
+  .welcome-tutorial__step { grid-template-columns: 1fr; gap: 10px; padding: 14px; }
+  .welcome-tutorial__icon { width: 44px; height: 44px; border-radius: 11px; }
+  .welcome-tutorial__icon svg { width: 24px; height: 24px; }
+  .welcome-tutorial__actions { flex-wrap: wrap; padding: 12px 14px 14px; }
+  .welcome-tutorial__nav { flex: 1 1 auto; justify-content: flex-end; }
+  .welcome-tutorial__nav .button { flex: 1 1 0; }
+  .welcome-tutorial__skip { padding-inline: 8px; }
+}

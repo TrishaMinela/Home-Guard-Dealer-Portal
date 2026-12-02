@@ -9,6 +9,7 @@ import { BrandingStudioPage } from '../pages/BrandingStudioPage'
 import { DealerSettingsPage } from '../pages/DealerSettingsPage'
 import type { DealerAccount } from '../types/account'
 import { NavIcon } from './NavIcon'
+import { WelcomeTutorialProvider, type TutorialPersistence } from './WelcomeTutorial'
 import { NotificationLauncher, type PortalNotification } from './NotificationLauncher'
 import { dealerInitials } from '../utils/dealerBrand'
 
@@ -24,6 +25,8 @@ type PortalLayoutProps = {
   dealer: DealerAccount
   dealerRole: 'dealer_admin' | 'member'
   userId?: string
+  /** Welcome tutorial state saved on the signed-in user. Omitted = never opens by itself. */
+  tutorial?: TutorialPersistence
   email: string
   signOutError: string
   onSignOut: () => Promise<void>
@@ -34,6 +37,7 @@ export function PortalLayout({
   dealer,
   dealerRole,
   userId,
+  tutorial,
   email,
   signOutError,
   onSignOut,
@@ -55,6 +59,7 @@ export function PortalLayout({
     }))
 
   return (
+    <WelcomeTutorialProvider role={dealerRole} userId={userId} persistence={tutorial}>
     <div className="portal-shell">
       <header className="mobile-header mobile-header--admin">
         <div className="brand-lockup brand-lockup--compact">
@@ -168,7 +173,6 @@ export function PortalLayout({
                 dealer={dealer}
                 canEditAppearance={dealerRole === 'dealer_admin'}
                 backTo="/company"
-                userId={userId}
                 onDealerUpdated={onDealerUpdated}
               />
             }
@@ -179,5 +183,6 @@ export function PortalLayout({
       </main>
       <NotificationLauncher notifications={notifications} />
     </div>
+    </WelcomeTutorialProvider>
   )
 }

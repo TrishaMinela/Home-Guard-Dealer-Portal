@@ -198,29 +198,6 @@ fieldset.studio-lock:disabled :is(input, select, textarea, button) {
   .branding-studio.is-editing .branding-studio__sheet-actions { bottom: var(--notification-clearance, 96px); }
   .branding-studio__preview { min-height: 0; height: 100%; }
 }
-/* First-time setup guide (dealer Website Branding Studio). Compact strip above the workspace; collapses to one line. */
-.studio-guide { container-type: inline-size; flex: 0 0 auto; max-height: 40dvh; overflow: auto; padding: 14px 20px 16px; background: var(--dd-teal-soft); border-bottom: 1px solid var(--dd-line); }
-.studio-guide.is-collapsed { padding: 8px 20px; background: #fff; }
-.studio-guide__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
-.studio-guide__head > div { flex: 1 1 260px; min-width: 0; }
-.studio-guide__head h2 { margin: 0; color: var(--dd-ink); font-size: 14px; font-weight: 700; line-height: 1.35; }
-.studio-guide__head p { margin: 2px 0 0; color: #3f4b4a; font-size: 12px; line-height: 1.5; }
-.studio-guide__hide, .studio-guide__reopen, .studio-guide__open { border: 0; background: none; padding: 0; color: var(--dd-teal); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.studio-guide__hide { min-height: 28px; flex: none; }
-.studio-guide__reopen { min-height: 28px; text-align: left; }
-.studio-guide__hide:focus-visible, .studio-guide__reopen:focus-visible, .studio-guide__open:focus-visible { outline: 3px solid rgba(248, 211, 14, .65); outline-offset: 2px; border-radius: 4px; }
-.studio-guide__steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.studio-guide__step { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; padding: 10px 12px; border: 1px solid #cfe3e2; border-radius: var(--dd-radius-control); background: #fff; }
-.studio-guide__number { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--dd-teal); color: #fff; font-size: 12px; font-weight: 700; }
-.studio-guide__copy { display: grid; gap: 4px; justify-items: start; min-width: 0; }
-.studio-guide__copy strong { color: var(--dd-ink); font-size: 13px; line-height: 1.35; }
-.studio-guide__copy p { margin: 0; color: #4b5563; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.studio-guide__open { margin-top: 2px; text-align: left; }
-@container (max-width: 980px) { .studio-guide__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (max-width: 620px) { .studio-guide__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (max-width: 420px) { .studio-guide__steps { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
-@media (max-width: 1023px) { .studio-guide, .studio-guide.is-collapsed { padding-inline: 16px; } }
-@media (max-width: 767px) { .studio-guide__step { padding: 8px 10px; } .studio-guide { max-height: 42dvh; padding-top: 12px; padding-bottom: 12px; } }
 
 /* Unified Logos tab: one place for files, homepage spot, Logo 2 display, and Original/White/Black per spot. */
 .studio-logos { display: grid; gap: 0; min-width: 0; }

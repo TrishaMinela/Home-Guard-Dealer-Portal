@@ -11,7 +11,7 @@ import {
 } from '../src/features/branding-studio/logoChoices.ts'
 import { logoVariantOffers } from '../src/utils/dealerLogoVariants.ts'
 import { STUDIO_SECTIONS, studioSectionFromValue } from '../src/features/branding-studio/sections.ts'
-import { BRANDING_GUIDE_STEPS } from '../src/features/branding-studio/guide.ts'
+import { tutorialSteps } from '../src/features/welcome-tutorial/tutorial.ts'
 
 const ORIGINAL = 'https://cdn.example/logo.png'
 const WHITE = 'https://cdn.example/logo-light-generated.png'
@@ -36,8 +36,8 @@ test('studio tabs are Logos and Colors; old Logo Display links open Logos', () =
   for (const legacyTarget of ['placement', '#placement', 'pages-logo-selection', 'homepage-logo-selection', 'logo-display']) {
     assert.equal(studioSectionFromValue(legacyTarget), 'logos', legacyTarget)
   }
-  assert.ok(BRANDING_GUIDE_STEPS.every((step) => !step.open || step.open.section !== ('placement' as string)))
-  assert.ok(BRANDING_GUIDE_STEPS.every((step) => !/Logo Display/.test(step.body)))
+  // The welcome tutorial (which replaced the 5-step banner) never names the old Logo Display tab.
+  assert.ok(tutorialSteps('dealer_admin').every((step) => !/Logo Display/.test([step.intro, ...step.points, step.note ?? ''].join(' '))))
 })
 
 test('root cause: with no saved choice the dark header shows White automatically, the hero shows Original', () => {
