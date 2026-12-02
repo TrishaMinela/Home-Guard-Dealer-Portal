@@ -21,6 +21,12 @@ export function NavIcon({ name }: NavIconProps) {
         <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
       </>
     ),
+    shield: (
+      <>
+        <path d="M12 3 4.5 6v5.5c0 4.4 3 8.2 7.5 9.5 4.5-1.3 7.5-5.1 7.5-9.5V6L12 3Z" />
+        <path d="m9 12 2.2 2.2L15.5 10" />
+      </>
+    ),
     megaphone: (
       <>
         <path d="m3 11 18-5v12L3 14v-3Z" />

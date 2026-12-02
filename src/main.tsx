@@ -5,8 +5,10 @@ import App from './App.tsx'
 
 const root = document.getElementById('root')!
 const devHarness = import.meta.env.DEV ? window.location.hash : ''
-if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness') {
-  const load = devHarness === '#dealer-portal-harness'
+if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness' || devHarness === '#internal-users-harness') {
+  const load = devHarness === '#internal-users-harness'
+    ? import('./internalUsersHarness.tsx').then(({ InternalUsersHarness }) => <InternalUsersHarness />)
+    : devHarness === '#dealer-portal-harness'
     ? import('./dealerPortalHarness.tsx').then(({ DealerPortalHarness }) => <DealerPortalHarness />)
     : devHarness === '#dealer-access-harness'
     ? import('./dealerAccessHarness.tsx').then(({ DealerAccessHarness }) => <DealerAccessHarness />)

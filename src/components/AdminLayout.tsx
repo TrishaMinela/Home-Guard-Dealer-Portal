@@ -8,6 +8,7 @@ import { AddDealerPage } from '../pages/AddDealerPage'
 import { AdminDealersPage } from '../pages/AdminDealersPage'
 import { AdminLeadsPage } from '../pages/AdminLeadsPage'
 import { AdminSettingsPage } from '../pages/AdminSettingsPage'
+import { InternalUsersPage } from '../pages/InternalUsersPage'
 import { AdminAiUsagePage } from '../pages/AdminAiUsagePage'
 import { AdminBillingPage } from '../pages/AdminBillingPage'
 import { BillingAccessManagementPage } from '../pages/BillingAccessManagementPage'
@@ -296,6 +297,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           </div>
           <div className="admin-nav__section">
             <h2 className="admin-nav__label">System</h2>
+            {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/users" onClick={closeMenu}><NavIcon name="shield" /><span>User Management</span></NavLink>}
             <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/settings" onClick={closeMenu}><NavIcon name="settings" /><span>Settings</span></NavLink>
           </div>
         </nav>
@@ -356,6 +358,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           <Route path="/admin/inventory/door-styles" element={<AdminDoorStylesPage />} />
           <Route path="/admin/inventory/door-styles/:styleId" element={<AdminDoorStyleDetailPage />} />
           <Route path="/admin/inventory/:category" element={<AdminInventoryCategoryPage />} />
+          <Route path="/admin/users" element={isBillingAccessManager ? <InternalUsersPage /> : <Navigate to="/admin" replace />} />
           <Route
             path="/admin/settings"
             element={<AdminSettingsPage />}

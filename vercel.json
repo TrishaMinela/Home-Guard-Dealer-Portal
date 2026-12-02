@@ -20,6 +20,10 @@
       "destination": "/api/dealer-crm-integrations?optaSweep=1"
     },
     {
+      "source": "/api/internal-users",
+      "destination": "/api/billing-access-management?resource=internal-users"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
