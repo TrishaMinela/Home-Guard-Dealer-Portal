@@ -218,7 +218,8 @@ test('the directory shows the description, no eyebrow, and a clear link and chev
     assert.equal(await row.locator('button, a[href^="mailto:"], a[href^="tel:"]').count(), 0, 'no nested controls')
     assert.equal(await row.locator('.dealer-entry__action svg').count(), 1, 'chevron')
     assert.equal(await row.evaluate((el) => getComputedStyle(el).cursor), 'pointer')
-    assert.equal(await row.getByRole('link').evaluate((el) => getComputedStyle(el).fontWeight), '700')
+    // Clear link: the dealer name is at least semibold (the redesign uses 600, the Close-style weight).
+    assert.ok(Number(await row.getByRole('link').evaluate((el) => getComputedStyle(el).fontWeight)) >= 600)
   }
   assert.deepEqual(errors, [])
   await context.close()
