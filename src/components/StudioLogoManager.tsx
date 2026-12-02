@@ -33,6 +33,8 @@ import {
 import { LOGO_LOCATION_CHOICES, choiceSlots, type LogoLocationChoice, type LogoLocationChoices } from '../utils/logoLocations'
 import { automaticLogoWidth, clampLogoWidth, logoWidthRange, type LogoNaturalSize } from '../utils/logoWidth'
 import { LogoFileStatus, type LogoFileStatusState } from './LogoFileStatus'
+import { LogoPlacementPicker } from './LogoPlacementPicker'
+import { placementAreas, type LogoPlacementChoice } from '../features/branding-studio/logoPlacement'
 
 const VARIANTS: DealerLogoVariant[] = ['original', 'white', 'black']
 
@@ -76,8 +78,11 @@ type Props = {
   onWidth: (key: LogoChoiceKey, value: number | null) => void
   onSpot: (spot: HomepageSpot) => void
   onLocation: (area: LogoArea, choice: LogoLocationChoice) => void
-  /** Header/Hero last jumped to or edited: highlights that location here and in the preview. */
-  focusArea?: LogoArea | null
+  /** "Where should your logo appear?" (derived from the Header and Hero choices). Used once widthsSupported. */
+  placement: LogoPlacementChoice
+  savedPlacement: LogoPlacementChoice
+  onPlacement: (placement: LogoPlacementChoice) => void
+  /** Header/Hero last edited: the preview scrolls to show it. */
   onFocusArea?: (area: LogoArea) => void
   onDisplay: (display: DealerLogoDisplay) => void
   onPrimaryLink: (value: string) => void
@@ -238,6 +243,7 @@ function VariantPicker({
   disabled,
   onChange,
   onFollow,
+  hideMissing = false,
   children,
 }: {
   slot: LogoSlot
@@ -255,15 +261,19 @@ function VariantPicker({
   disabled: boolean
   onChange: (value: DealerLogoVariant) => void
   onFollow?: () => void
+  /** Leave out variations whose file does not exist yet (unless one is the saved choice). */
+  hideMissing?: boolean
   children?: ReactNode
 }) {
   const name = `studio-${slot}-${area}-variant`
+  const shownVariants = hideMissing && hasLogo ? VARIANTS.filter((variant) => urls[variant] || value === variant) : VARIANTS
+  const missing = VARIANTS.filter((variant) => !shownVariants.includes(variant))
   return (
     <fieldset className="studio-variants" disabled={disabled}>
       <legend>{legend}</legend>
       <p className="studio-variants__hint">{hint}</p>
-      <div className="studio-variants__options">
-        {VARIANTS.map((variant) => {
+      <div className="studio-variants__options" data-count={shownVariants.length}>
+        {shownVariants.map((variant) => {
           const offer = offers[variant]
           const reason = offerReason(variant, offer, hasLogo)
           const url = urls[variant]
@@ -290,6 +300,9 @@ function VariantPicker({
           )
         })}
       </div>
+      {missing.length ? (
+        <p className="studio-variants__note">{missing.map((variant) => VARIANT_LABEL[variant]).join(' and ')} {missing.length > 1 ? 'appear' : 'appears'} here after you generate {missing.length > 1 ? 'them' : 'it'} under Logo files.</p>
+      ) : null}
       {value == null && slot === 'primary' && hasLogo ? (
         <p className="studio-variants__note">
           {automatic && shownVariant
@@ -403,47 +416,60 @@ export function StudioLogoManager(props: Props) {
   const locationDirty = (area: LogoArea) => props.locations[area] !== props.savedLocations[area]
     || choiceSlots(props.locations[area]).some((slot) => choices[choiceKey(slot, area)] !== savedChoices[choiceKey(slot, area)] || widths[choiceKey(slot, area)] !== savedWidths[choiceKey(slot, area)])
   const locationHints: Record<LogoArea, string> = {
-    header: 'The bar across the top of every page. On the homepage, a logo the hero already shows is not repeated in the header.',
-    hero: 'The big area above the homepage headline. Only the homepage has a hero.',
+    header: 'The navigation bar at the top of every page.',
+    hero: 'The homepage introduction, above the main headline. Only the homepage has a hero.',
   }
 
   const locationSection = (area: LogoArea) => {
     const choice = props.locations[area]
-    const title = area === 'header' ? 'Header' : 'Hero'
+    const title = area === 'header' ? 'Header logo settings' : 'Hero logo settings'
     const pairHere = choice === 'both' && files.primary && files.secondary
-    const options = LOGO_LOCATION_CHOICES.filter((value) => value !== 'both' || choiceAvailable('both') || choice === 'both')
+    // Only logos that exist are offered (a saved choice whose file went missing stays visible so it can be changed).
+    const options = LOGO_LOCATION_CHOICES.filter((value) => value !== 'none' && (choiceAvailable(value) || choice === value))
+    const otherArea: LogoArea = area === 'header' ? 'hero' : 'header'
+    const overlap = area === 'header' && choiceSlots(props.locations.hero).some((slot) => choiceSlots(choice).includes(slot))
     return (
       <section
         key={area}
-        className={`studio-logo studio-location${props.focusArea === area ? ' is-focus' : ''}`}
+        className="studio-logo studio-location"
         id={`studio-location-${area}`}
+        data-area={area}
         aria-labelledby={`studio-location-${area}-title`}
         onFocusCapture={() => props.onFocusArea?.(area)}
         onPointerDownCapture={() => props.onFocusArea?.(area)}
       >
         <div className="studio-logo__title">
-          <h3 id={`studio-location-${area}-title`} tabIndex={-1}>{title}</h3>
+          <h3 id={`studio-location-${area}-title`}>{title}</h3>
           <SaveState dirty={locationDirty(area)} />
         </div>
         <p className="studio-logo__hint">{locationHints[area]}</p>
-        <fieldset className="studio-location__choice">
-          <legend>Logo in the {area}</legend>
-          <div className="studio-segment-group" role="radiogroup" aria-label={`Logo in the ${area}`}>
-            {options.map((value) => {
-              const reason = choiceReason(value)
-              return (
-                <label key={value} className={`studio-segment-option${choice === value ? ' is-selected' : ''}${reason ? ' is-disabled' : ''}`}>
-                  <input type="radio" name={`studio-location-${area}`} value={value} checked={choice === value} disabled={Boolean(reason)} onChange={() => props.onLocation(area, value)} />
-                  <span><strong>{LOCATION_CHOICE_LABEL[value]}</strong>{reason ? <small>{reason}</small> : null}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
+        {options.length > 1 ? (
+          <fieldset className="studio-location__choice">
+            <legend>Which logo</legend>
+            <div className="studio-segment-group" data-count={options.length} role="radiogroup" aria-label={`Logo in the ${area}`}>
+              {options.map((value) => {
+                const reason = choiceReason(value)
+                return (
+                  <label key={value} className={`studio-segment-option${choice === value ? ' is-selected' : ''}${reason ? ' is-disabled' : ''}`}>
+                    <input type="radio" name={`studio-location-${area}`} value={value} checked={choice === value} disabled={Boolean(reason)} onChange={() => props.onLocation(area, value)} />
+                    <span><strong>{LOCATION_CHOICE_LABEL[value]}</strong>{reason ? <small>{reason}</small> : null}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
+        ) : (
+          <p className="studio-location__single">Shows <strong>{LOCATION_CHOICE_LABEL[choice]}</strong>.{files.secondary ? '' : ' Add a second logo under Logo files to choose between logos.'}</p>
+        )}
         {!choiceAvailable(choice) ? (
           <p className="studio-variants__note" role="note">This saved choice&apos;s logo file is missing, so nothing shows here. It stays saved until you pick another.</p>
         ) : null}
-        {choice === 'none' ? <p className="studio-logo__hint">No logo shows in the {area}.</p> : null}
+        {overlap ? (
+          <p className="studio-variants__note" role="note">On the homepage, a logo the hero already shows is not repeated in the header. Every other page shows it in the header.</p>
+        ) : null}
+        {area === 'hero' && props.locations.header === 'none' ? (
+          <p className="studio-variants__note" role="note">Other pages have no hero, so they show no logo. Choose Both to also keep it in the header.</p>
+        ) : null}
         <div className="studio-logo__pickers">
           {choiceSlots(choice).filter((slot) => files[slot]).map((slot) => {
             const key = choiceKey(slot, area)
@@ -454,7 +480,7 @@ export function StudioLogoManager(props: Props) {
                 slot={slot}
                 area={area}
                 legend={`${slot === 'primary' ? 'Logo 1' : 'Logo 2'} color`}
-                hint={`Only files you have are available. Changing the ${area} never changes the ${area === 'header' ? 'hero' : 'header'}.`}
+                hint={`Original, White or Black. Changing the ${area} never changes the ${otherArea}.`}
                 value={choices[key]}
                 shownVariant={shown.variant}
                 automatic={shown.automatic}
@@ -464,6 +490,7 @@ export function StudioLogoManager(props: Props) {
                 background={areaBackground(draftDealer, area)}
                 hasLogo={files[slot]}
                 disabled={false}
+                hideMissing
                 onChange={(value) => onChoice(key, value)}
                 onFollow={slot === 'secondary' ? () => onChoice(key, null) : undefined}
               >
@@ -493,13 +520,29 @@ export function StudioLogoManager(props: Props) {
     : (dual && (slotChoicesChanged('secondary', savedChoices, choices) || slotWidthsChanged('secondary', savedWidths, widths))) || display !== savedDisplay || props.secondaryLinkDirty
 
   return (
-    <div className="studio-logos">
-      <section className="studio-logos__intro" aria-labelledby="studio-logos-how">
-        <h3 id="studio-logos-how">How logo choices work</h3>
-        <p><strong>Header</strong>: the bar across the top of every page. <strong>Hero</strong>: the big area above the homepage headline. {pickLocations
-          ? 'Add logo files here, then pick below what the Header and the Hero each show.'
-          : 'Each logo gets its own color and width in each one, and moving the logo never changes them.'}</p>
-      </section>
+    <div className={`studio-logos${pickLocations ? ' is-placement-first' : ''}`}>
+      {pickLocations ? <>
+        <LogoPlacementPicker value={props.placement} saved={props.savedPlacement} hasLogo={files.primary || files.secondary} onChange={props.onPlacement} />
+        {props.placement === 'none' ? (
+          <div className="studio-placement__hidden" role="note" id="studio-logo-hidden">
+            <strong>Your logos will be hidden, not deleted.</strong>
+            <p>The website shows no logo in the Header or the Hero. Your logo files stay saved below, with their colors and sizes, so you can show them again any time by choosing Header, Hero or Both.</p>
+          </div>
+        ) : (
+          <div className="studio-placement__settings" data-placement={props.placement}>
+            {placementAreas(props.placement).map((area) => locationSection(area))}
+          </div>
+        )}
+        <div className="studio-logos__files-head">
+          <h3>Logo files</h3>
+          <p className="studio-logo__hint">Upload, replace or generate White and Black versions. Files save right away.</p>
+        </div>
+      </> : (
+        <section className="studio-logos__intro" aria-labelledby="studio-logos-how">
+          <h3 id="studio-logos-how">How logo choices work</h3>
+          <p><strong>Header</strong>: the bar across the top of every page. <strong>Hero</strong>: the big area above the homepage headline. Each logo gets its own color and width in each one, and moving the logo never changes them.</p>
+        </section>
+      )}
 
       <article className="studio-logo studio-logo--slot" id="logo-original" aria-labelledby="studio-logo-1-title">
         <div className="studio-logo__title">
@@ -611,9 +654,7 @@ export function StudioLogoManager(props: Props) {
       </article>
 
       {pickLocations ? <>
-        {locationSection('header')}
-        {locationSection('hero')}
-        <p className="studio-logo__hint">Marketing banners do not use these choices. They keep using Logo 1.</p>
+        <p className="studio-logo__hint studio-logos__banner-note">Marketing banners do not use these choices. They keep using Logo 1.</p>
       </> : null}
     </div>
   )
