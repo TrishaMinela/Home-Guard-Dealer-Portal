@@ -30,8 +30,10 @@ test('admin navigation omits Marketing Banners while the template route stays re
   assert.doesNotMatch(layout, />Marketing Banners</)
   assert.match(layout, /path="\/admin\/marketing-banners"/)
   assert.match(layout, /<AdminMarketingBannersPage /)
-  assert.match(portal, /label: 'Marketing Tools'/)
-  assert.match(portal, /path: '\/marketing'/)
+  const dealerNav = readFileSync('src/utils/dealerPortalNavigation.ts', 'utf8')
+  assert.match(dealerNav, /label: 'Marketing Tools'/)
+  assert.match(dealerNav, /path: '\/marketing'/)
+  assert.doesNotMatch(dealerNav, /Marketing Banners/)
   assert.doesNotMatch(portal, /Marketing Banners/)
 })
 

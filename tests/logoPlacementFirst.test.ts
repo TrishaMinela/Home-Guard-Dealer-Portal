@@ -373,15 +373,32 @@ test('existing dealers with older settings open unchanged: legacy Hero spot read
   await empty.context.close()
 })
 
-test('Dealer Members see the placement and settings read-only and cannot save', async () => {
-  // NOTE: if the pending sign-in/member-access PR merges first, Members cannot open the Studio at all.
-  const { page, context, writes } = await open('fixture=split', { role: 'member' })
-  for (const value of ['header', 'hero', 'both', 'none'] as const) assert.equal(await card(page, value).locator('input').isDisabled(), true, `${value} locked`)
-  assert.equal(await section(page, 'header').locator('input[value="primary"]').isDisabled(), true)
-  assert.equal(await section(page, 'hero').locator('input[type="number"]').first().isDisabled(), true)
-  assert.equal(await page.locator('#logo-original input[type="file"]').first().isDisabled(), true)
-  assert.equal(await save(page).isDisabled(), true)
-  assert.deepEqual(writes, [])
+test('Dealer Members get Access Denied instead of the Studio; Dealer Admins keep full placement editing', async () => {
+  // After PR #54: Members never reach the Website Branding Studio. The route shows Access Denied, the studio never
+  // mounts, and nothing is written.
+  const member = await browser!.newContext({ viewport: { width: 1440, height: 900 } })
+  const memberWrites: string[] = []
+  await member.route(`${supabase}/**`, async (route) => {
+    if (route.request().method() !== 'GET' && route.request().method() !== 'HEAD') memberWrites.push(route.request().url())
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+  })
+  const memberPage = await member.newPage()
+  await memberPage.goto(`http://127.0.0.1:${port}/?role=member&fixture=split&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
+  await memberPage.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
+  assert.equal(await memberPage.locator('.branding-studio, #studio-logo-placement, .studio-placement__card, #studio-location-header, #studio-location-hero, input[type="file"]').count(), 0)
+  assert.deepEqual(memberWrites, [])
+  await member.close()
+
+  // Dealer Admins: every card, logo, color and width control is enabled, and a placement change saves.
+  const { page, context, writes } = await open('fixture=split')
+  for (const value of ['header', 'hero', 'both', 'none'] as const) assert.equal(await card(page, value).locator('input').isDisabled(), false, `${value} enabled`)
+  assert.equal(await section(page, 'header').locator('input[value="primary"]').isDisabled(), false)
+  assert.equal(await section(page, 'hero').locator('input[type="number"]').first().isDisabled(), false)
+  assert.equal(await page.locator('#logo-original input[type="file"]').first().isDisabled(), false)
+  await card(page, 'header').click()
+  await save(page).click()
+  await page.getByText('Changes saved. Logo placement: Header.').waitFor()
+  assert.deepEqual(rpcNames(writes), ['update_my_dealer_logo_layout'])
   await context.close()
 })
 

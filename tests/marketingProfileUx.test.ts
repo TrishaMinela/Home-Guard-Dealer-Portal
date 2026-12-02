@@ -132,17 +132,16 @@ test('Company Profile shows Website Branding Studio, no separate colors card, an
   await context.close()
 })
 
-test('Dealer Members can review Company Profile but cannot edit it', async () => {
-  const { page, context } = await open('/company', 'member')
-  await page.getByText('Only Dealer Admins can change this.').first().waitFor()
-  assert.equal(await page.getByLabel('Company Name *').isDisabled(), true)
-  assert.equal(await page.getByRole('button', { name: 'Save Company Details' }).isDisabled(), true)
-  assert.equal(await page.getByLabel('Requested slug').count(), 0)
-  await page.getByRole('link', { name: 'Customize Door Builder' }).click()
-  await page.getByRole('heading', { name: 'Website Branding Studio', level: 1 }).waitFor()
-  assert.equal(await page.getByRole('heading', { name: 'Set up your branding in 5 steps' }).count(), 0)
-  assert.equal(await page.getByRole('button', { name: 'Save Changes' }).first().isDisabled(), true)
-  await context.close()
+test('Dealer Members are shown Access Denied instead of Company Profile and the Branding Studio', async () => {
+  for (const path of ['/company', '/company/branding']) {
+    const { page, context, profileSaves } = await open(path, 'member')
+    await page.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
+    assert.equal(await page.getByLabel('Company Name *').count(), 0, path)
+    assert.equal(await page.getByRole('button', { name: /Save/ }).count(), 0, path)
+    assert.equal(await page.getByRole('link', { name: 'Company Profile' }).count(), 0, `${path}: no Company Profile link for members`)
+    assert.equal(profileSaves.length, 0)
+    await context.close()
+  }
 })
 
 test('the first-time guide matches the studio controls and remembers Hide per user', async () => {

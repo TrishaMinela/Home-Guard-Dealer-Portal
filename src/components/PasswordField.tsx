@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 type PasswordFieldProps = {
   id: string
@@ -8,6 +8,8 @@ type PasswordFieldProps = {
   onChange: (value: string) => void
   disabled?: boolean
   required?: boolean
+  /** Optional content on the label's row, e.g. a 'Forgot password?' link. */
+  labelAside?: ReactNode
 }
 
 export function PasswordField({
@@ -18,12 +20,18 @@ export function PasswordField({
   onChange,
   disabled = false,
   required = true,
+  labelAside,
 }: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false)
 
   return (
     <>
-      <label htmlFor={id}>{label}</label>
+      {labelAside ? (
+        <div className="password-field__label-row">
+          <label htmlFor={id}>{label}</label>
+          {labelAside}
+        </div>
+      ) : <label htmlFor={id}>{label}</label>}
       <div className="password-field">
         <input
           id={id}

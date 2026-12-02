@@ -11,14 +11,10 @@ import type { DealerAccount } from '../types/account'
 import { NavIcon } from './NavIcon'
 import { NotificationLauncher, type PortalNotification } from './NotificationLauncher'
 import { dealerInitials } from '../utils/dealerBrand'
+import { sameDealer } from '../utils/dealerResourceAccess'
+import { dealerNavigation, isDealerAdmin } from '../utils/dealerPortalNavigation'
+import { DealerAccessDenied } from './DealerAccessDenied'
 
-const navigation = [
-  { label: 'Dashboard', path: '/dashboard', icon: 'grid' },
-  { label: 'Leads', path: '/leads', icon: 'users' },
-  { label: 'Marketing Tools', path: '/marketing', icon: 'megaphone' },
-  { label: 'Company Profile', path: '/company', icon: 'building' },
-  { label: 'Settings', path: '/settings', icon: 'settings' },
-]
 
 type PortalLayoutProps = {
   dealer: DealerAccount
@@ -41,9 +37,12 @@ export function PortalLayout({
 }: PortalLayoutProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const initials = dealerInitials(dealer.company_name)
+  const isAdmin = isDealerAdmin(dealerRole)
+  const navigation = dealerNavigation(dealerRole)
   const leadData = useLeads(dealer.id)
+  // Only this dealership's leads, even if a response ever contained another dealer's row (RLS already scopes it).
   const notifications: PortalNotification[] = leadData.leads
-    .filter((lead) => lead.status.trim().toLowerCase() === 'new')
+    .filter((lead) => sameDealer(lead.dealer_id, dealer.id) && lead.status.trim().toLowerCase() === 'new')
     .map((lead) => ({
       id: `lead-${lead.id}`,
       type: 'lead',
@@ -147,33 +146,36 @@ export function PortalLayout({
           <Route path="/leads/:leadId?" element={<LeadsPage {...leadData} dealerId={dealer.id} dealerSlug={dealer.slug} dealerName={dealer.company_name} />} />
           <Route
             path="/marketing"
-            element={<MarketingToolsPage dealer={dealer} />}
+            element={isAdmin
+              ? <MarketingToolsPage dealer={dealer} />
+              : <MarketingToolsPage dealer={dealer} logoManagementHref="" logoManagementLabel="Ask a Dealer Admin at your dealership to add a logo." />}
           />
+          {/* Dealer Admin pages. A Dealer Member gets Access Denied and the page is never mounted, so its data is never fetched. */}
           <Route
             path="/company"
-            element={
+            element={isAdmin ? (
               <DealerCompanyProfilePage
                 dealer={dealer}
-                canEditAppearance={dealerRole === 'dealer_admin'}
-                canEditProfile={dealerRole === 'dealer_admin'}
+                canEditAppearance={isAdmin}
+                canEditProfile={isAdmin}
                 onDealerUpdated={onDealerUpdated}
               />
-            }
+            ) : <DealerAccessDenied />}
           />
           <Route
             path="/company/branding"
-            element={
+            element={isAdmin ? (
               <BrandingStudioPage
                 mode="dealer"
                 dealer={dealer}
-                canEditAppearance={dealerRole === 'dealer_admin'}
+                canEditAppearance={isAdmin}
                 backTo="/company"
                 userId={userId}
                 onDealerUpdated={onDealerUpdated}
               />
-            }
+            ) : <DealerAccessDenied />}
           />
-          <Route path="/settings" element={<DealerSettingsPage email={email} />} />
+          <Route path="/settings" element={isAdmin ? <DealerSettingsPage email={email} /> : <DealerAccessDenied />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </main>

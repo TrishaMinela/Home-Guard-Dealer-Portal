@@ -26,6 +26,8 @@ function useBannerDialog(open: boolean) {
 }
 
 function ManagementLink({ href, label }: { href: string; label: string }) {
+  // No destination (Dealer Members cannot manage logos): show the guidance as text instead of a link.
+  if (!href) return <p className="mbl-help">{label}</p>
   if (href.startsWith('/')) return <Link className="button button--outline" to={href}>{label}</Link>
   return <a className="button button--outline" href={href}>{label}</a>
 }

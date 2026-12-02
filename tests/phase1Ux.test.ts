@@ -68,7 +68,7 @@ test('wording covers staff sign-in, invite destination, leads, disabled dealers,
   const crm = readFileSync('src/components/DealerCrmIntegrations.tsx', 'utf8')
   const library = readFileSync('src/components/marketing-banners/MarketingBannerLibrary.tsx', 'utf8')
   const settings = readFileSync('src/pages/DealerSettingsPage.tsx', 'utf8')
-  assert.match(login, /Portal access/)
+  assert.doesNotMatch(login, /eyebrow">Portal access/, 'the sign-in eyebrow was removed')
   assert.match(login, /Dealers and Home Guard staff/)
   assert.doesNotMatch(login, /Dealer access/)
   assert.equal(portalEntryCopy('/admin').button, 'Go to Home Guard Admin')

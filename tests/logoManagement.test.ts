@@ -231,12 +231,18 @@ test('a dealer with no saved choice is never given one automatically; the automa
   await context.close()
 })
 
-test('Dealer Members can review logos but cannot change them', async () => {
-  const { page, context, writes } = await open('dual', 'member')
-  await page.getByText('Only Dealer Admins can change this.').waitFor()
-  assert.equal(await page.locator('input[name="studio-homepage-spot"][value="header"]').isDisabled(), true)
-  assert.equal(await picker(page, 'Logo 1', /In the hero/).locator('input[value="white"]').isDisabled(), true)
-  assert.equal(await page.getByRole('button', { name: 'Save Changes' }).first().isDisabled(), true)
+test('Dealer Members are shown Access Denied instead of the logo controls', async () => {
+  // Dealer Members no longer reach the Website Branding Studio: the route shows Access Denied and the studio never mounts.
+  const context = await browser!.newContext({ viewport: { width: 1440, height: 900 } })
+  const writes: string[] = []
+  await context.route(`${supabase}/**`, async (route) => {
+    if (route.request().method() !== 'GET' && route.request().method() !== 'HEAD') writes.push(route.request().url())
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+  })
+  const page = await context.newPage()
+  await page.goto(`http://127.0.0.1:${port}/?role=member&fixture=dual&widths=off&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
+  await page.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
+  assert.equal(await page.locator('.branding-studio, #studio-location-header, #studio-location-hero, input[type="number"], input[type="file"]').count(), 0)
   assert.equal(writes.length, 0)
   await context.close()
 })
