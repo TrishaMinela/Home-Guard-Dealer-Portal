@@ -51,20 +51,22 @@
 .welcome-tutorial__description.is-compact { font-size: 14px; }
 .welcome-tutorial__progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
 .welcome-tutorial__progress p { margin: 0; color: var(--color-teal-dark); font-size: 13px; font-weight: 700; }
-.welcome-tutorial__progress ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.welcome-tutorial__progress li { width: 28px; height: 6px; border-radius: 999px; background: var(--color-border); }
-.welcome-tutorial__progress li.is-done { background: var(--color-teal); }
-.welcome-tutorial__progress li.is-current { background: var(--color-gold); box-shadow: inset 0 0 0 1px rgba(5, 4, 11, .25); }
+.welcome-tutorial__bar { display: flex; gap: 6px; flex: 1 1 140px; max-width: 260px; }
+.welcome-tutorial__bar span { flex: 1 1 0; min-width: 0; height: 8px; border-radius: 999px; background: var(--color-border); }
+.welcome-tutorial__bar span.is-done { background: var(--color-teal); }
+.welcome-tutorial__bar span.is-current { background: var(--color-gold); box-shadow: inset 0 0 0 1px rgba(5, 4, 11, .25); }
 
 .welcome-tutorial__step { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-canvas); }
 .welcome-tutorial__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; color: var(--color-teal-dark); background: #fff; box-shadow: inset 0 0 0 1px var(--color-border); }
 .welcome-tutorial__icon svg { width: 30px; height: 30px; }
 .welcome-tutorial__copy h3 { margin: 0 0 4px; font-size: 19px; }
-.welcome-tutorial__copy p { margin: 0 0 8px; line-height: 1.5; }
-.welcome-tutorial__where { color: var(--color-muted); font-size: 13px; }
-.welcome-tutorial__where strong { color: var(--color-ink); }
-.welcome-tutorial__copy ul { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 20px; line-height: 1.5; }
-.welcome-tutorial__note { margin: 12px 0 0 !important; padding: 10px 12px; border-left: 4px solid var(--color-gold); border-radius: 6px; background: #fff; font-size: 14px; }
+.welcome-tutorial__copy p { line-height: 1.5; }
+.welcome-tutorial__copy p { margin: 0; font-size: 16px; }
+.welcome-tutorial__action { grid-column: 1 / -1; width: 100%; min-height: 50px; font-size: 16px; }
+.welcome-tutorial__resume h3 { margin: 0 0 6px; font-size: 19px; }
+.welcome-tutorial__resume h3:focus { outline: none; }
+.welcome-tutorial__resume p { margin: 0 0 8px; line-height: 1.5; }
+.welcome-tutorial__next { border-color: var(--color-teal); color: var(--color-teal-dark); font-weight: 700; }
 
 .welcome-tutorial__actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid var(--color-border); }
 .welcome-tutorial__nav { display: flex; gap: 10px; }
@@ -88,6 +90,7 @@
   .welcome-tutorial__icon svg { width: 24px; height: 24px; }
   .welcome-tutorial__actions { flex-wrap: wrap; padding: 12px 14px 14px; }
   .welcome-tutorial__nav { flex: 1 1 auto; justify-content: flex-end; }
-  .welcome-tutorial__nav .button { flex: 1 1 0; }
+  .welcome-tutorial__nav .button { flex: 1 1 0; min-height: 48px; }
+  .welcome-tutorial__actions .button { min-height: 48px; }
   .welcome-tutorial__skip { padding-inline: 8px; }
 }

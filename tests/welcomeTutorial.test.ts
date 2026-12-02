@@ -3,17 +3,25 @@
 // locally; nothing reaches a real project, and no invitation or reset email is sent.
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import playwright, { type Browser, type BrowserContext, type Page, type Route } from 'playwright-core'
 import {
   TUTORIAL_METADATA_KEY,
   WELCOME_DESCRIPTION,
+  WELCOME_DESCRIPTION_MEMBER,
   WELCOME_TITLE,
+  resumeIndex,
   shouldAutoOpenTutorial,
+  stateOnLeave,
   tutorialMetadata,
   tutorialStatusFromMetadata,
+  tutorialStepFromMetadata,
+  tutorialStepPath,
   tutorialSteps,
+  welcomeDescription,
 } from '../src/features/welcome-tutorial/tutorial.ts'
 
 const port = 5273
@@ -55,40 +63,92 @@ test.after(async () => {
   }
 })
 
-const ADMIN_TITLES = ['Your Dashboard', 'Company Information', 'Website Branding Studio', 'Leads', 'Marketing Tools']
-const MEMBER_TITLES = ['Your Dashboard', 'Leads', 'Marketing Tools']
+const ADMIN_TITLES = ['Dashboard', 'Company Profile', 'Website Branding Studio', 'Leads', 'Marketing Tools']
+const MEMBER_TITLES = ['Dashboard', 'Leads', 'Marketing Tools']
 
 // ---------- Content and rules (no browser) ----------
 
-test('Dealer Admins get five steps and Dealer Members get three, built on the real features', () => {
+test('Dealer Admins get five steps and Dealer Members get three, with the exact copy and button labels', () => {
   assert.deepEqual(tutorialSteps('dealer_admin').map((step) => step.title), ADMIN_TITLES)
   assert.deepEqual(tutorialSteps('member').map((step) => step.title), MEMBER_TITLES)
   assert.equal(WELCOME_TITLE, 'Welcome to Your Dealer Portal!')
   assert.match(WELCOME_DESCRIPTION, /^Your Dealer Portal is where you can manage your company information, customize your Door Builder, view customer leads, and access marketing materials\. Here's how to get started\.$/)
 
-  const text = (role: 'dealer_admin' | 'member') => tutorialSteps(role).map((step) => [step.title, step.where, step.intro, ...step.points, step.note ?? ''].join(' ')).join(' ')
-  // Members are never pointed at pages they cannot use (Company Profile, Branding Studio, Settings).
-  assert.doesNotMatch(text('member'), /Company Profile|Branding|Company Information|Settings|Save Changes|Header|Hero|Colors/i)
-  assert.deepEqual(tutorialSteps('member').map((step) => step.where), ['Dashboard', 'Leads', 'Marketing Tools'])
+  assert.deepEqual(tutorialSteps('dealer_admin').map((step) => [step.text, step.actionLabel]), [
+    ['See your latest leads, submissions and dealership activity in one place.', 'Go to Dashboard'],
+    ['Keep your company information, contact details and website address up to date.', 'Open Company Profile'],
+    ['Upload your logo, choose where it appears, adjust your colors and preview your changes. Logo files save right away; placement, size and colors need Save Changes.', 'Customize Branding'],
+    ["View your contacts and explore each customer's door designs and submissions.", 'View Leads'],
+    ["Download marketing banners and copy your dealership's Door Builder link for your website.", 'Open Marketing Tools'],
+  ])
+  // Admins get her exact welcome text. Members get a version that names only what they can use.
+  assert.equal(welcomeDescription('dealer_admin'), WELCOME_DESCRIPTION)
+  assert.equal(welcomeDescription('member'), WELCOME_DESCRIPTION_MEMBER)
+  assert.doesNotMatch(WELCOME_DESCRIPTION_MEMBER, /company information|Door Builder|branding|customize/i)
+  assert.match(WELCOME_DESCRIPTION_MEMBER, /leads[\s\S]*marketing materials/)
+  // Short: one or two sentences per step.
+  for (const step of tutorialSteps('dealer_admin')) assert.ok(step.text.split(/(?<=\.)\s/).length <= 2 && step.text.split(/\s+/).length < 40, step.title)
 
-  const branding = tutorialSteps('dealer_admin')[2]
-  for (const words of ['Logo 1', 'Logo 2', 'Header', 'Hero', 'Both', 'No Logo', 'Original', 'White', 'Black', 'width', 'Colors', 'Draft preview', 'Save Changes']) {
-    assert.match([branding.intro, ...branding.points].join(' '), new RegExp(words), words)
+  // Members are never pointed at pages they cannot use (Company Profile, Branding Studio, Settings).
+  const memberText = tutorialSteps('member').map((step) => [step.title, step.text, step.actionLabel].join(' ')).join(' ')
+  assert.doesNotMatch(memberText, /Company|Branding|Settings|Save Changes|logo/i)
+  assert.deepEqual(tutorialSteps('member').map((step) => step.path), ['/dashboard', '/leads', '/marketing'])
+})
+
+test('every button opens a page its role may open: admin-only steps never reach a Member', async () => {
+  assert.deepEqual(tutorialSteps('dealer_admin').map((step) => step.path), ['/dashboard', '/company', '/company/branding', '/leads', '/marketing'])
+  const adminOnly = tutorialSteps('dealer_admin').filter((step) => step.adminOnly).map((step) => step.path)
+  assert.deepEqual(adminOnly, ['/company', '/company/branding'])
+  for (const step of tutorialSteps('dealer_admin')) {
+    assert.equal(tutorialStepPath('dealer_admin', step), step.path)
+    // Even if a Member somehow held an admin-only step, its button would have no destination.
+    assert.equal(tutorialStepPath('member', step), step.adminOnly ? null : step.path)
   }
-  assert.match(branding.note ?? '', /Logo files save right away/)
-  assert.match(branding.note ?? '', /only when you choose Save Changes/)
-  assert.match(tutorialSteps('dealer_admin')[3].points.join(' '), /one contact[\s\S]*each of their Door Builder submissions separately/)
-  assert.match(tutorialSteps('dealer_admin')[4].points.join(' '), /Door Builder link[\s\S]*banner[\s\S]*PNG or JPG[\s\S]*embed code/)
-  // Copy is short enough for a phone: no step longer than ~90 words.
-  for (const step of tutorialSteps('dealer_admin')) assert.ok([step.intro, ...step.points, step.note ?? ''].join(' ').split(/\s+/).length < 90, step.title)
+  // Same role gating as PR #54 (src/utils/dealerPortalNavigation.ts) when it is present: every step's page is allowed for its role.
+  const gating = resolve('src/utils/dealerPortalNavigation.ts')
+  if (existsSync(gating)) {
+    const { dealerPathAllowed } = await import(pathToFileURL(gating).href) as { dealerPathAllowed: (role: string, path: string) => boolean }
+    for (const role of ['dealer_admin', 'member'] as const) {
+      for (const step of tutorialSteps(role)) assert.equal(dealerPathAllowed(role, step.path), true, `${role} ${step.path}`)
+    }
+    for (const step of tutorialSteps('dealer_admin')) assert.equal(dealerPathAllowed('member', step.path), !step.adminOnly, step.path)
+  }
 })
 
 test('the tutorial names only controls that exist in the Portal', () => {
-  const sources = ['src/pages/DashboardPage.tsx', 'src/pages/DealerCompanyProfilePage.tsx', 'src/pages/LeadsPage.tsx', 'src/pages/MarketingToolsPage.tsx', 'src/components/StudioLogoManager.tsx', 'src/components/marketing-banners/BannerLibraryDialogs.tsx', 'src/features/branding-studio/sections.ts', 'src/pages/BrandingStudioPage.tsx']
-    .map((file) => readFileSync(file, 'utf8')).join('\n')
-  for (const name of ['Recent Submissions', 'Save Company Details', 'Request New Visualizer URL', 'Copy Door Builder Link', 'Copy Embed Code', 'Customize Banner', 'Download PNG', 'Download JPG', 'Logo 1', 'Logo 2', 'Save Changes', 'Draft preview', 'Colors', 'Export']) {
-    assert.ok(sources.includes(name), name)
+  const sources = ['src/pages/BrandingStudioPage.tsx', 'src/features/branding-studio/sections.ts'].map((file) => readFileSync(file, 'utf8')).join('\n')
+  for (const name of ['Save Changes', 'Colors', 'Draft preview']) assert.ok(sources.includes(name), name)
+  // Each action button's page has the heading the user lands on.
+  const headings: Record<string, [string, string]> = { '/leads': ['src/pages/LeadsPage.tsx', '<h1>Leads</h1>'], '/marketing': ['src/pages/MarketingToolsPage.tsx', '<h1>Marketing Tools</h1>'], '/company': ['src/pages/DealerCompanyProfilePage.tsx', '<h1>Company Profile</h1>'], '/dashboard': ['src/pages/DashboardPage.tsx', '<h1>Welcome, '] }
+  for (const [path, [file, heading]] of Object.entries(headings)) assert.ok(readFileSync(file, 'utf8').includes(heading), path)
+})
+
+test('progress rules: Finish and Skip are final, leaving keeps the place, completed and skipped are never rewritten', () => {
+  assert.deepEqual(stateOnLeave('dealer_admin', 'pending', 'skip', 2), { status: 'skipped' })
+  assert.deepEqual(stateOnLeave('dealer_admin', 'in_progress', 'finish', 4), { status: 'completed' })
+  assert.deepEqual(stateOnLeave('dealer_admin', 'pending', 'dismiss', 2), { status: 'in_progress', step: 'branding' })
+  assert.deepEqual(stateOnLeave('dealer_admin', null, 'dismiss', 3), { status: 'in_progress', step: 'leads' })
+  // Closing the automatic tutorial on its very first step counts as skipping it; an existing user just closing it saves nothing.
+  assert.deepEqual(stateOnLeave('dealer_admin', 'pending', 'dismiss', 0), { status: 'skipped' })
+  assert.equal(stateOnLeave('dealer_admin', null, 'dismiss', 0), null)
+  assert.equal(stateOnLeave('dealer_admin', 'in_progress', 'dismiss', 0), null)
+  // A button keeps the place at the NEXT step; the last step's button finishes the tour.
+  assert.deepEqual(stateOnLeave('dealer_admin', 'pending', 'action', 0), { status: 'in_progress', step: 'company' })
+  assert.deepEqual(stateOnLeave('member', 'pending', 'action', 0), { status: 'in_progress', step: 'leads' })
+  assert.deepEqual(stateOnLeave('member', 'pending', 'action', 2), { status: 'completed' })
+  assert.equal(stateOnLeave('dealer_admin', null, 'action', 4), null, 'an existing account with nothing saved writes nothing when it finishes')
+  assert.equal(stateOnLeave('dealer_admin', null, 'skip', 1), null)
+  assert.equal(stateOnLeave('dealer_admin', null, 'finish', 4), null)
+  for (const final of ['completed', 'skipped'] as const) {
+    for (const reason of ['skip', 'finish', 'dismiss', 'action'] as const) assert.equal(stateOnLeave('dealer_admin', final, reason, 2), null, `${final} ${reason}`)
   }
+  // Continue is offered only for a saved in-progress step that this role actually has, past step 1.
+  assert.equal(resumeIndex('dealer_admin', 'in_progress', 'branding'), 2)
+  assert.equal(resumeIndex('member', 'in_progress', 'leads'), 1)
+  assert.equal(resumeIndex('member', 'in_progress', 'branding'), null, 'a Member never resumes at an admin-only step')
+  assert.equal(resumeIndex('dealer_admin', 'in_progress', 'dashboard'), null)
+  assert.equal(resumeIndex('dealer_admin', 'completed', 'branding'), null)
+  assert.equal(resumeIndex('dealer_admin', 'in_progress', null), null)
 })
 
 test('completion is read from the user, and only an invitation marks a user "pending"', () => {
@@ -96,16 +156,22 @@ test('completion is read from the user, and only an invitation marks a user "pen
   assert.equal(tutorialStatusFromMetadata({ full_name: 'Sample' }), null)
   assert.equal(tutorialStatusFromMetadata({ [TUTORIAL_METADATA_KEY]: 'pending' }), null)
   assert.equal(tutorialStatusFromMetadata({ [TUTORIAL_METADATA_KEY]: { status: 'bogus' } }), null)
-  for (const status of ['pending', 'completed', 'skipped'] as const) {
+  for (const status of ['pending', 'in_progress', 'completed', 'skipped'] as const) {
     assert.equal(tutorialStatusFromMetadata(tutorialMetadata(status)), status)
   }
-  assert.deepEqual(tutorialMetadata('completed', new Date('2026-12-02T15:00:00.000Z')), { hgi_welcome_tutorial: { version: 1, status: 'completed', updated_at: '2026-12-02T15:00:00.000Z' } })
+  assert.deepEqual(tutorialMetadata('completed', null, new Date('2026-12-02T15:00:00.000Z')), { hgi_welcome_tutorial: { version: 1, status: 'completed', updated_at: '2026-12-02T15:00:00.000Z' } })
+  // Progress is the same single key: status in_progress plus the step to continue at (and no step for other statuses).
+  assert.deepEqual(tutorialMetadata('in_progress', 'branding', new Date('2026-12-02T15:00:00.000Z')), { hgi_welcome_tutorial: { version: 1, status: 'in_progress', step: 'branding', updated_at: '2026-12-02T15:00:00.000Z' } })
+  assert.equal(tutorialStepFromMetadata(tutorialMetadata('in_progress', 'leads')), 'leads')
+  assert.equal(tutorialStepFromMetadata(tutorialMetadata('completed', 'leads')), null)
+  assert.equal(tutorialStepFromMetadata({ hgi_welcome_tutorial: { status: 'in_progress', step: 'nonsense' } }), null)
 
   // Opens by itself only for "pending", and not after Finish or Skip on this device.
   assert.equal(shouldAutoOpenTutorial('pending', null), true)
   assert.equal(shouldAutoOpenTutorial('pending', 'completed'), false)
   assert.equal(shouldAutoOpenTutorial('pending', 'skipped'), false)
-  for (const saved of [null, 'completed', 'skipped'] as const) assert.equal(shouldAutoOpenTutorial(saved, null), false)
+  assert.equal(shouldAutoOpenTutorial('pending', 'in_progress'), false)
+  for (const saved of [null, 'in_progress', 'completed', 'skipped'] as const) assert.equal(shouldAutoOpenTutorial(saved, null), false)
 
   const invite = readFileSync('src/components/InviteSetupPage.tsx', 'utf8')
   const reset = readFileSync('src/components/ResetPasswordPage.tsx', 'utf8')
@@ -117,7 +183,7 @@ test('completion is read from the user, and only an invitation marks a user "pen
   // Password reset and change never touch it.
   assert.doesNotMatch(reset + change, /tutorial|updateUser\(\{ data/i)
   // The portal saves Finish/Skip on the user's own account; no browser-only storage is the source of truth.
-  assert.match(app, /updateUser\(\{ data: tutorialMetadata\(status\) \}\)/)
+  assert.match(app, /updateUser\(\{ data: tutorialMetadata\(status, step\) \}\)/)
   // No access rule reads user_metadata: dealer access still comes from dealer_users.
   assert.doesNotMatch(readFileSync('src/hooks/useAccountAccess.ts', 'utf8') + readFileSync('src/utils/authorizedDestination.ts', 'utf8'), /user_metadata/)
 })
@@ -269,9 +335,10 @@ test('a Dealer Member sees only Dashboard, Leads and Marketing Tools, and has an
   const { page, context } = await openHarness({ tutorial: 'pending', role: 'member', width: 390 })
   const dialog = dialogOf(page)
   await dialog.waitFor()
+  await dialog.getByText(WELCOME_DESCRIPTION_MEMBER).waitFor()
   await shot(page, 'member-step1-mobile-390')
   assert.deepEqual(await stepTitles(page), MEMBER_TITLES)
-  assert.doesNotMatch(await dialog.innerText(), /Company Profile|Branding Studio|Company Information|Settings/)
+  assert.doesNotMatch(await dialog.innerText(), /Company Profile|Branding Studio|Company Information|Settings|customize your Door Builder/)
   // No links out of the popup at all, so it can never send a Member to a restricted page.
   assert.equal(await dialog.locator('a').count(), 0)
   await dialog.getByRole('button', { name: 'Finish' }).click()
@@ -317,7 +384,7 @@ test('the Branding Studio ⓘ sits by the heading, opens the tutorial, and leave
 })
 
 test('the popup fits and scrolls inside itself from desktop to phone, with no page overflow', async () => {
-  for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [375, 667], [375, 560]] as const) {
+  for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [375, 667], [375, 380]] as const) {
     const { page, context } = await openHarness({ tutorial: 'pending', width, height })
     const dialog = dialogOf(page)
     await dialog.waitFor()
@@ -334,7 +401,7 @@ test('the popup fits and scrolls inside itself from desktop to phone, with no pa
       if (step === 4 && width === 375 && height === 667) await shot(page, 'admin-finish-mobile-375')
       if (step < 4) await dialog.getByRole('button', { name: 'Next', exact: true }).click()
     }
-    if (width === 375 && height === 560) {
+    if (width === 375 && height === 380) {
       // Short phone screen: the steps scroll inside the popup while the buttons stay visible.
       const scroll = await page.evaluate(() => { const body = document.querySelector('.welcome-tutorial__body')!; return [body.scrollHeight, body.clientHeight, getComputedStyle(body).overflowY] })
       assert.ok(Number(scroll[0]) > Number(scroll[1]) && scroll[2] === 'auto', JSON.stringify(scroll))
@@ -543,4 +610,239 @@ test('real app: a re-sent invitation does not restart a tutorial the user alread
   await settled(page)
   assert.equal(await dialogOf(page).count(), 0)
   await context.close()
+})
+
+// ---------- Step buttons, progress and Continue ----------
+
+const PAGE_HEADING: Record<string, RegExp> = {
+  dashboard: /^Welcome, /, company: /^Company Profile$/, branding: /^Website Branding Studio$/, leads: /^Leads$/, marketing: /^Marketing Tools$/,
+}
+const START_ELSEWHERE: Record<string, string> = { dashboard: '/leads', company: '/dashboard', branding: '/dashboard', leads: '/dashboard', marketing: '/dashboard' }
+const ACTION_LABEL: Record<string, string> = { dashboard: 'Go to Dashboard', company: 'Open Company Profile', branding: 'Customize Branding', leads: 'View Leads', marketing: 'Open Marketing Tools' }
+const metaOf = (page: Page, role: 'dealer_admin' | 'member') => page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? 'null')?.hgi_welcome_tutorial ?? null, `harness-account-metadata:harness-${role}`)
+
+async function toStep(page: Page, titles: string[], title: string) {
+  const dialog = dialogOf(page)
+  for (let index = 0; index < titles.indexOf(title); index += 1) await dialog.getByRole('button', { name: 'Next', exact: true }).click()
+  await dialog.getByRole('heading', { name: title, level: 3 }).waitFor()
+}
+
+test('each step button closes the popup, opens the right page and focuses its heading, for Admins and Members', async () => {
+  const roles: Array<['dealer_admin' | 'member', string[], string[]]> = [
+    ['dealer_admin', ['dashboard', 'company', 'branding', 'leads', 'marketing'], ADMIN_TITLES],
+    ['member', ['dashboard', 'leads', 'marketing'], MEMBER_TITLES],
+  ]
+  for (const [role, ids, titles] of roles) {
+    for (const id of ids) {
+      const { page, context } = await openHarness({ tutorial: 'pending', role: role === 'member' ? 'member' : 'admin', path: START_ELSEWHERE[id] })
+      const dialog = dialogOf(page)
+      await dialog.waitFor()
+      await toStep(page, [...titles], titles[ids.indexOf(id)])
+      const button = dialog.getByRole('button', { name: ACTION_LABEL[id] })
+      assert.equal(await button.count(), 1)
+      const box = await button.boundingBox()
+      assert.ok(box && box.height >= 44, `${id} button is a comfortable tap target`)
+      await button.click()
+      await dialog.waitFor({ state: 'detached' })
+      try {
+        await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector('main h1')?.textContent ?? ''), PAGE_HEADING[id].source, { timeout: 8000 })
+        // Focus lands on the new page's heading and nothing is left inert.
+        await page.waitForFunction(() => document.activeElement === document.querySelector('main h1'), undefined, { timeout: 8000 })
+      } catch (error) {
+        throw new Error(`${role} ${id}: heading=${await page.evaluate(() => document.querySelector('main h1')?.textContent)} focus=${await page.evaluate(() => document.activeElement?.tagName + ':' + document.activeElement?.textContent?.slice(0, 40))} ${error}`)
+      }
+      assert.equal(await page.evaluate(() => document.body.classList.contains('has-dialog')), false)
+      const saved = await metaOf(page, role)
+      const nextId = ids[ids.indexOf(id) + 1]
+      assert.equal(saved.status, nextId ? 'in_progress' : 'completed', `${role} ${id}`)
+      assert.equal(saved.step, nextId, `${role} ${id} keeps the place at the next step`)
+      await context.close()
+    }
+  }
+})
+
+test('a Dealer Member never sees or reaches an admin-only step or page from the tutorial', async () => {
+  const { page, context } = await openHarness({ tutorial: 'pending', role: 'member' })
+  const dialog = dialogOf(page)
+  await dialog.waitFor()
+  const seen: string[] = []
+  for (let index = 0; index < 3; index += 1) {
+    seen.push(await dialog.locator('h3').innerText())
+    seen.push(await dialog.locator('.welcome-tutorial__action').innerText())
+    if (index < 2) await dialog.getByRole('button', { name: 'Next', exact: true }).click()
+  }
+  assert.doesNotMatch(seen.join(' '), /Company Profile|Branding|Settings/)
+  assert.equal(await dialog.locator('a').count(), 0)
+  // A saved admin-only step (for example from stale data) cannot make a Member resume at it.
+  await context.close()
+  const stale = await openHarness({ role: 'member', tutorial: 'in_progress', extra: '&tutorialStep=branding' })
+  await stale.page.getByRole('button', { name: 'Open the Dealer Portal tutorial' }).click()
+  await dialogOf(stale.page).getByText('Step 1 of 3').waitFor()
+  assert.equal(await dialogOf(stale.page).getByRole('button', { name: 'Continue' }).count(), 0)
+  await stale.context.close()
+})
+
+test('leaving partway keeps the place; ⓘ offers Continue or Start over; Skip and Finish are final', async () => {
+  const { page, context } = await openHarness({ tutorial: 'pending' })
+  const dialog = dialogOf(page)
+  await dialog.waitFor()
+  await toStep(page, ADMIN_TITLES, 'Website Branding Studio')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  assert.deepEqual({ status: (await metaOf(page, 'dealer_admin')).status, step: (await metaOf(page, 'dealer_admin')).step }, { status: 'in_progress', step: 'branding' })
+
+  // Refresh: it does not open by itself, and ⓘ offers to continue.
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.portal-main h1').first().waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await dialog.count(), 0)
+  const help = page.getByRole('button', { name: 'Open the Dealer Portal tutorial' })
+  await help.click()
+  await dialog.getByRole('heading', { name: 'Pick up where you left off?' }).waitFor()
+  await dialog.getByText('You were on step 3 of 5:').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'Back' }).count(), 0)
+  await shot(page, 'admin-continue-desktop-1440')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByText('Step 3 of 5').waitFor()
+  await dialog.getByRole('heading', { name: 'Website Branding Studio', level: 3 }).waitFor()
+
+  // Closing the resumed tutorial at the same step keeps the place; Start over begins at step 1.
+  await dialog.getByRole('button', { name: 'Close tutorial' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal((await metaOf(page, 'dealer_admin')).step, 'branding')
+  await help.click()
+  await dialog.getByRole('button', { name: 'Start over' }).click()
+  await dialog.getByText('Step 1 of 5').waitFor()
+  await dialog.getByRole('button', { name: 'Close tutorial' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal((await metaOf(page, 'dealer_admin')).step, 'branding', 'closing at step 1 does not erase the saved place')
+
+  // Skip from the Continue prompt is final: no more Continue, and nothing opens by itself.
+  await help.click()
+  await dialog.getByRole('button', { name: 'Skip Tutorial' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal((await metaOf(page, 'dealer_admin')).status, 'skipped')
+  await help.click()
+  await dialog.getByText('Step 1 of 5').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'Continue' }).count(), 0)
+  // Walking through a finished tutorial again changes nothing that is saved.
+  await toStep(page, ADMIN_TITLES, 'Marketing Tools')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal((await metaOf(page, 'dealer_admin')).status, 'skipped')
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.portal-main h1').first().waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await dialog.count(), 0)
+  await context.close()
+
+  // Finish is final too.
+  const done = await openHarness({ tutorial: 'in_progress', extra: '&tutorialStep=leads' })
+  await done.page.getByRole('button', { name: 'Open the Dealer Portal tutorial' }).click()
+  await dialogOf(done.page).getByText('You were on step 4 of 5:').waitFor()
+  await dialogOf(done.page).getByRole('button', { name: 'Continue' }).click()
+  await dialogOf(done.page).getByText('Step 4 of 5').waitFor()
+  await dialogOf(done.page).getByRole('button', { name: 'Next', exact: true }).click()
+  await dialogOf(done.page).getByRole('button', { name: 'Finish' }).click()
+  await dialogOf(done.page).waitFor({ state: 'detached' })
+  assert.equal((await metaOf(done.page, 'dealer_admin')).status, 'completed')
+  assert.equal((await metaOf(done.page, 'dealer_admin')).step, undefined)
+  await done.context.close()
+})
+
+test('progress is per user: another user on the same browser neither sees nor changes it', async () => {
+  const { page, context } = await openHarness({ tutorial: 'pending' })
+  await dialogOf(page).waitFor()
+  await toStep(page, ADMIN_TITLES, 'Leads')
+  await dialogOf(page).getByRole('button', { name: 'Close tutorial' }).click()
+  await dialogOf(page).waitFor({ state: 'detached' })
+  const admin = await metaOf(page, 'dealer_admin')
+  assert.equal(admin.step, 'leads')
+  // The Member of the same browser has their own value: nothing to continue, and their pending tutorial still opens.
+  await page.goto(`${origin}/?path=%2Fdashboard&role=member&tutorial=pending#dealer-portal-harness`, { waitUntil: 'networkidle' })
+  await dialogOf(page).waitFor()
+  await dialogOf(page).getByText('Step 1 of 3').waitFor()
+  assert.equal(await dialogOf(page).getByRole('button', { name: 'Continue' }).count(), 0)
+  assert.equal(await metaOf(page, 'member'), null)
+  assert.deepEqual(await metaOf(page, 'dealer_admin'), admin)
+  await context.close()
+})
+
+test('if saving to the account fails, leaving partway still stops it opening by itself on this device', async () => {
+  const { page, context } = await openHarness({ tutorial: 'pending', extra: '&tutorialSave=fail' })
+  await dialogOf(page).waitFor()
+  await toStep(page, ADMIN_TITLES, 'Leads')
+  await dialogOf(page).getByRole('button', { name: 'Close tutorial' }).click()
+  await dialogOf(page).waitFor({ state: 'detached' })
+  assert.equal(await page.evaluate(() => window.localStorage.getItem('hgi:welcome-tutorial:v1:harness-dealer_admin')), 'in_progress:leads')
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.portal-main h1').first().waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await dialogOf(page).count(), 0)
+  await page.getByRole('button', { name: 'Open the Dealer Portal tutorial' }).click()
+  await dialogOf(page).getByText('You were on step 4 of 5:').waitFor()
+  await context.close()
+})
+
+test('real app: progress follows the user through refresh, sign-out and another device, and a step button navigates', async () => {
+  const account = newAccount({ hgi_welcome_tutorial: { version: 1, status: 'pending', updated_at: '2026-12-02T12:00:00.000Z' } })
+  const context = await browser!.newContext({ viewport: { width: 1280, height: 900 } })
+  await installSupabase(context, account)
+  const page = await context.newPage()
+  await signIn(page, 'Sample-start-1')
+  await dialogOf(page).waitFor()
+  await toStep(page, ADMIN_TITLES, 'Leads')
+  await page.keyboard.press('Escape')
+  await dialogOf(page).waitFor({ state: 'detached' })
+  await page.waitForTimeout(300)
+  assert.deepEqual({ status: (account.metadata.hgi_welcome_tutorial as { status: string }).status, step: (account.metadata.hgi_welcome_tutorial as { step: string }).step }, { status: 'in_progress', step: 'leads' })
+  assert.equal(account.userUpdates.length, 1)
+  assert.deepEqual(Object.keys(account.userUpdates[0]), ['data'], 'only the profile data is written, never a password or setting')
+
+  await page.getByRole('button', { name: 'Sign Out' }).first().click()
+  await page.getByRole('button', { name: 'Sign In' }).waitFor()
+  await signIn(page, 'Sample-start-1')
+  await settled(page)
+  assert.equal(await dialogOf(page).count(), 0, 'not automatically after signing back in')
+  await context.close()
+
+  // Another device: ⓘ offers Continue at the saved step; its button navigates to the real route.
+  const other = await browser!.newContext({ viewport: { width: 390, height: 844 } })
+  await installSupabase(other, account)
+  const phone = await other.newPage()
+  await signIn(phone, 'Sample-start-1')
+  await settled(phone)
+  assert.equal(await dialogOf(phone).count(), 0)
+  await phone.getByRole('button', { name: 'Open the Dealer Portal tutorial' }).click()
+  await dialogOf(phone).getByText('You were on step 4 of 5:').waitFor()
+  await dialogOf(phone).getByRole('button', { name: 'Continue' }).click()
+  await dialogOf(phone).getByRole('button', { name: 'View Leads' }).click()
+  await dialogOf(phone).waitFor({ state: 'detached' })
+  await phone.waitForURL(`${origin}/leads`)
+  await phone.getByRole('heading', { name: 'Leads', level: 1 }).waitFor()
+  await phone.waitForTimeout(300)
+  assert.equal((account.metadata.hgi_welcome_tutorial as { step: string }).step, 'marketing')
+  assert.deepEqual(account.dataWrites, [])
+  await other.close()
+})
+
+// ---------- Screenshots of every step (only when WELCOME_TUTORIAL_SHOTS is set) ----------
+
+test('screenshots: every step for an Admin and a Member, on desktop and mobile', async () => {
+  if (!shots) return
+  for (const [role, ids, titles] of [
+    ['admin', ['dashboard', 'company', 'branding', 'leads', 'marketing'], ADMIN_TITLES],
+    ['member', ['dashboard', 'leads', 'marketing'], MEMBER_TITLES],
+  ] as const) {
+    for (const [width, label] of [[1440, 'desktop-1440'], [390, 'mobile-390']] as const) {
+      const { page, context } = await openHarness({ tutorial: 'pending', role, width })
+      await dialogOf(page).waitFor()
+      for (let index = 0; index < ids.length; index += 1) {
+        await dialogOf(page).getByRole('heading', { name: titles[index], level: 3 }).waitFor()
+        await shot(page, `${role}-step${index + 1}-${ids[index]}-${label}`)
+        if (index < ids.length - 1) await dialogOf(page).getByRole('button', { name: 'Next', exact: true }).click()
+      }
+      await context.close()
+    }
+  }
 })

@@ -37,7 +37,7 @@ test('studio tabs are Logos and Colors; old Logo Display links open Logos', () =
     assert.equal(studioSectionFromValue(legacyTarget), 'logos', legacyTarget)
   }
   // The welcome tutorial (which replaced the 5-step banner) never names the old Logo Display tab.
-  assert.ok(tutorialSteps('dealer_admin').every((step) => !/Logo Display/.test([step.intro, ...step.points, step.note ?? ''].join(' '))))
+  assert.ok(tutorialSteps('dealer_admin').every((step) => !/Logo Display/.test([step.title, step.text, step.actionLabel].join(' '))))
 })
 
 test('root cause: with no saved choice the dark header shows White automatically, the hero shows Original', () => {
