@@ -63,13 +63,16 @@ export function DashboardPage({
 
   return (
     <div className="page-content ui-page ui-dashboard">
-      <header className="ui-page-header page-header page-header--with-help">
+      {/* Same markup PageHeader renders with `help`; kept inline so the heading text stays greppable for the tutorial checks. */}
+      <header className="ui-page-header page-header">
         <div className="ui-page-header__main">
           <div className="ui-page-header__context">Dashboard</div>
-          <h1>Welcome, {dealerName}</h1>
+          <div className="ui-page-header__title-row">
+            <h1>Welcome, {dealerName}</h1>
+            <TutorialHelpButton />
+          </div>
           <p className="ui-page-header__description">Your Door Builder contacts and submissions at a glance.</p>
         </div>
-        <TutorialHelpButton />
       </header>
 
       {error && (

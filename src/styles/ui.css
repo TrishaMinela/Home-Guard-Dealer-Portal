@@ -189,7 +189,7 @@
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px;
   margin: 0 0 18px; padding: 0 0 16px; border-bottom: 1px solid var(--hg-border);
 }
-.portal-shell .page-header:not(.page-header--with-action):not(.page-header--with-help) { display: block; }
+.portal-shell .page-header:not(.page-header--with-action):not(.page-header--with-help):not(.ui-page-header) { display: block; }
 .portal-shell .page-header h1, .ui-page-header h1 {
   margin: 0; color: var(--hg-ink); font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.015em;
 }
@@ -690,3 +690,58 @@ dialog h2 { font-family: var(--hg-font); letter-spacing: -.01em; }
 .branding-studio .branding-studio__editor-body { padding-bottom: 40px; }
 /* The Door Builder preview keeps its own end space so its footer can always scroll clear of floating controls. */
 .branding-studio__preview { --notification-clearance: 96px; }
+
+/* ================= Pass 3: remaining pages (PR 2) ================= */
+
+/* Page headers that predate PageHeader: title + description left, the one action right. */
+.portal-shell .page-header > h1 + p, .portal-shell .page-header--with-action > div > h1 + p {
+  max-width: 760px; margin: 4px 0 0; color: var(--hg-muted); font-size: 13px; line-height: 1.5;
+}
+.portal-shell .page-header.page-header:not(.ui-page-header):has(> .button) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; align-items: center;
+}
+.portal-shell .page-header.page-header:not(.ui-page-header):has(> .button) > :not(.button) { grid-column: 1; }
+.portal-shell .page-header.page-header:not(.ui-page-header):has(> .button) > .button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.portal-shell .page-header > a:not(.button):last-child { display: inline-block; margin-top: 6px; color: var(--hg-teal); font-size: 13px; font-weight: 500; }
+@media (max-width: 760px) {
+  .portal-shell .page-header.page-header:not(.ui-page-header):has(> .button) { grid-template-columns: minmax(0, 1fr); }
+  .portal-shell .page-header.page-header:not(.ui-page-header):has(> .button) > .button { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 10px; }
+}
+
+/* Inline help (Tutorial ⓘ) sits right after the title, so it never pushes header actions onto a new row. */
+.ui-page-header__title-row > .tutorial-help { flex: 0 0 auto; }
+
+/* Quiet labels: sentence case, small and muted, instead of tiny all-caps. */
+.portal-shell :is(.lead-detail__item dt, .lead-contact__summary dt, .dealer-detail__item dt, .catalog-status__details dt,
+  .ai-metric-card p, .ai-combined-usage dt, .ai-usage-details dt, .ai-issue__details dt, .ai-usage-table thead th,
+  .month-end-billing__metrics dt, .month-end-billing__controls label, .billing-header-actions label, .billing-client-metric p,
+  .billing-client-charge-detail dt, .billing-client-history-card span, .door-style-card__facts dt, .door-style-editor__asset-summary dt,
+  .door-thumbnail-manager dt, .door-managed-asset dt, .door-managed-asset__title small, .door-builder-webhook__meta dt,
+  .notification-summary, .leads-table th, .mbl-field span) {
+  color: var(--hg-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+.portal-shell :is(.dealer-detail-group h3, .typography-settings-grid legend) { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.portal-shell :is(.issue-severity, .billing-status, .catalog-status__badge) {
+  padding: 2px 8px; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; line-height: 18px;
+}
+.portal-shell .ai-usage-table thead th { background: var(--hg-canvas); }
+@media (max-width: 760px) {
+  .portal-shell .lead-contacts-table td[data-label]::before { color: var(--hg-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+}
+
+/* Contact record: facts read as label/value pairs. */
+.portal-shell .lead-detail__item dd { color: var(--hg-ink); font-size: 13.5px; }
+
+/* AI Usage: issue cards and toolbars use the same panel rhythm. */
+.portal-shell .ai-issue__details > div { border: 1px solid var(--hg-border); background: var(--hg-panel); box-shadow: none; }
+
+/* Settings: section cards sit closer together. */
+.portal-shell .settings-form { gap: 14px; }
+
+/* Internal User Management and billing: tables match .ui-table rows. */
+.portal-shell :is(.internal-table, .data-table) th { color: var(--hg-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+/* Branding Studio chrome (colors and borders only; no size changes, so #65's sticky offsets still hold). */
+.branding-studio__pills button { color: var(--hg-ink); background: var(--hg-hover); }
+.branding-studio__pills button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--hg-teal) 35%, transparent); background: var(--hg-teal-50); color: var(--hg-teal-700); font-weight: 600; }
+.branding-studio__pills button:focus-visible { outline: 2px solid var(--hg-teal); outline-offset: 2px; }
