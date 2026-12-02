@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { LeadRowLimitNote } from '../components/LeadRowLimitNote'
+import { TutorialHelpButton } from '../components/WelcomeTutorial'
 import type { LeadDataState } from '../types/lead'
 import { dealerInitials } from '../utils/dealerBrand'
 import { sameDealer } from '../utils/dealerResourceAccess'
@@ -74,10 +75,11 @@ export function DashboardPage({
 
   return (
     <div className="page-content">
-      <header className="page-header">
+      <header className="page-header page-header--with-help">
         <p className="eyebrow">Dashboard</p>
         <h1>Welcome, {dealerName}</h1>
         <p>Here’s a quick look at your dealer activity.</p>
+        <TutorialHelpButton />
       </header>
 
       {error && (

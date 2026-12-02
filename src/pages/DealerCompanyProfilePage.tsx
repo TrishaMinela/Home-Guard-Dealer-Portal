@@ -245,7 +245,7 @@ export function DealerCompanyProfilePage({
           <p className="eyebrow">Branding</p>
           <h2 id="branding-studio-title">Website Branding Studio</h2>
           <p>{canEditAppearance
-            ? 'Upload your logos, choose where they appear, and set your Door Builder colors with a large live preview. A short first-time guide inside walks you through each step.'
+            ? 'Upload your logos, choose where they appear, and set your Door Builder colors with a large live preview. Select Tutorial for a quick walkthrough.'
             : 'Review your logos and how they appear on your Door Builder. Logo and color changes are available to dealer admins.'}</p>
         </div>
         <Link className="button button--primary" to="/company/branding">Customize Door Builder</Link>

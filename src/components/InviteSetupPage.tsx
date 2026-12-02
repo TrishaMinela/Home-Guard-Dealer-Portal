@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { AuthBrand } from './AuthBrand'
 import { PasswordField } from './PasswordField'
 import { supabase } from '../lib/supabase'
+import { tutorialMetadata, tutorialStatusFromMetadata } from '../features/welcome-tutorial/tutorial'
 import { authorizedDestination } from '../utils/authorizedDestination'
 import { passwordRuleError } from '../utils/passwordRules'
 import { portalEntryCopy } from '../utils/portalEntryCopy'
@@ -106,6 +107,12 @@ export function InviteSetupPage() {
     setIsSaving(true)
     isUpdatingPassword.current = true
     const { error: updateError } = await supabase.auth.updateUser({ password })
+    if (!updateError && !tutorialStatusFromMetadata(session.user.user_metadata)) {
+      // Marks this newly invited user so the Dealer Portal welcome tutorial opens once after they sign in.
+      // A separate, best-effort save: if it fails, setup still succeeds and the tutorial stays available from ⓘ.
+      // Password resets, existing accounts and anyone who already finished or skipped it never get this mark.
+      await supabase.auth.updateUser({ data: tutorialMetadata('pending') }).catch(() => undefined)
+    }
     isUpdatingPassword.current = false
     setIsSaving(false)
     if (updateError) {
