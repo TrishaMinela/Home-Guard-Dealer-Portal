@@ -887,6 +887,18 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const active = sectionMeta[panel]
 
   const editorBodyRef = useRef<HTMLElement>(null)
+  // The toolbar + Logos/Colors pills stay pinned on the Dealer Details page; the sticky preview and editor head sit just below them.
+  const barRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bar = barRef.current
+    const studio = bar?.parentElement
+    if (!bar || !studio || typeof ResizeObserver === 'undefined') return
+    const sync = () => studio.style.setProperty('--dd-bar-h', `${Math.ceil(bar.getBoundingClientRect().height)}px`)
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(bar)
+    return () => observer.disconnect()
+  }, [])
   // Choosing a placement (or editing a location) shows that part of the preview (the hero can be below the fold in the preview).
   useEffect(() => {
     if (!focusArea) return
@@ -975,6 +987,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
 
   return (
     <div className={`branding-studio${editing ? ' is-editing' : ''}`}>
+      <div className="branding-studio__bar" ref={barRef}>
       <header className="branding-studio__toolbar">
         {backTo ? <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link> : null}
         <div className="branding-studio__identity">
@@ -999,6 +1012,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             {item.label}
           </button>
         ))}
+      </div>
       </div>
       <div className="branding-studio__workspace">
         <section className="branding-studio__preview" aria-label="Live preview">

@@ -118,22 +118,31 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
 .dealer-detail-page .dd-section .crm-audit-history { margin: 0; padding: 16px; border: 1px solid var(--dd-line); border-radius: var(--dd-radius-card); background: #fff; }
 .dealer-detail-page .dd-editor .dealer-form,
 .dealer-detail-page .dd-editor .content-card { margin: 0; }
-.portal-main:has(.dd-studio) { display: flex; flex-direction: column; overflow: hidden; }
-.dealer-detail-page:has(.dd-studio) {
-  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden;
-}
+/* Branding tab: the whole Dealer Details page scrolls (portal-main is the one scroller). The Studio is NOT clamped to the
+   leftover viewport height any more; its toolbar + Logos/Colors pills stay pinned and only the preview scrolls on its own. */
+.portal-main:has(.dd-studio) { overflow-y: auto; }
+.dealer-detail-page:has(.dd-studio) { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; overflow: visible; }
 .dealer-detail-page:has(.dd-studio) .dd-heading,
-.dealer-detail-page:has(.dd-studio) .dd-door-link,
 .dealer-detail-page:has(.dd-studio) .dd-section-bar,
 .dealer-detail-page:has(.dd-studio) .dealer-detail-nav,
 .dealer-detail-page:has(.dd-studio) > .portal-alert { flex: 0 0 auto; }
 .dealer-detail-page:has(.dd-studio) .dd-section-bar,
 .dealer-detail-page:has(.dd-studio) .dealer-detail-nav { position: static; }
-.dealer-detail-page:has(.dd-studio) .dealer-detail-page__sections { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.dealer-detail-page:has(.dd-studio) .dd-studio { display: flex; flex-direction: column; min-height: 0; height: auto; overflow: hidden; }
+.dealer-detail-page:has(.dd-studio) .dealer-detail-page__sections { flex: 0 0 auto; min-height: 0; overflow: visible; }
+.dealer-detail-page:has(.dd-studio) .dd-studio { display: block; min-height: 0; height: auto; overflow: visible; }
 .dealer-detail-page .branding-studio {
-  flex: 1 1 auto; height: auto; min-height: 0; max-height: none;
-  border: 1px solid var(--dd-line); border-radius: var(--dd-radius-card); overflow: hidden;
+  --dd-bar-h: 118px;
+  flex: 0 0 auto; height: auto; min-height: 0; max-height: none;
+  border: 1px solid var(--dd-line); border-radius: var(--dd-radius-card); overflow: clip;
+}
+.dealer-detail-page .branding-studio__bar { flex: 0 0 auto; background: #fff; box-shadow: 0 1px 0 var(--dd-line); }
+@media (min-width: 768px) { .dealer-detail-page .branding-studio__bar { position: sticky; top: 0; z-index: 6; } }
+.dealer-detail-page .branding-studio__workspace { height: auto; min-height: 0; grid-template-rows: auto; overflow: visible; align-items: start; }
+.dealer-detail-page .branding-studio__preview { height: clamp(420px, 72dvh, 720px); }
+@media (min-width: 1024px) {
+  .dealer-detail-page .branding-studio__preview { position: sticky; top: var(--dd-bar-h); height: max(420px, calc(100dvh - var(--dd-bar-h) - 8px)); }
+  .dealer-detail-page .branding-studio__editor { height: auto; min-height: 480px; overflow: visible; }
+  .dealer-detail-page .branding-studio__editor-head { top: var(--dd-bar-h); }
 }
 .dd-crumb { display: flex; align-items: center; gap: 8px; color: var(--dd-muted); font-size: 13px; }
 .dd-crumb a { color: var(--dd-muted); text-decoration: none; }
