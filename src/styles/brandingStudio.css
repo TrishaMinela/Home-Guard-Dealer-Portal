@@ -321,3 +321,24 @@ fieldset.studio-lock:disabled label.button { color: #6b7280; background: #f3f4f6
 .studio-logo__sep { flex: none; }
 .studio-logo__name { flex: 1 1 10ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-logo__size { flex: none; }
+
+/* Colors tab rows (restored after #63) and the Accent Color setting. */
+.studio-color-list { display: grid; }
+.studio-color-row { display: grid; grid-template-columns: 110px 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 12px 0; border-top: 1px solid var(--dd-line); }
+.studio-color-row:first-child { border-top: 0; padding-top: 0; }
+.studio-color-row label { font-size: 13px; font-weight: 600; }
+.studio-color-row__swatch { width: 28px; height: 28px; border: 1px solid var(--dd-line); border-radius: 8px; }
+.studio-color-row input { min-height: 36px; border: 1px solid var(--dd-line); border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px; }
+.studio-color-row button { min-height: 36px; border: 1px solid var(--dd-line); border-radius: 8px; padding: 0 10px; background: #fff; color: #374151; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.studio-color-row__error { grid-column: 2 / -1; margin: 0; color: #8a2424; font-size: 12px; }
+.studio-accent { display: grid; gap: 8px; padding-bottom: 12px; border-top: 1px solid var(--dd-line); }
+.studio-accent .studio-color-row { border-top: 0; }
+.studio-accent__toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.studio-accent__toggle input { width: 18px; height: 18px; margin: 0; accent-color: #0d666c; }
+.studio-accent__hint { margin: 0; color: #4b5563; font-size: 12px; line-height: 1.4; }
+.studio-accent__sample { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.studio-accent__card { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 2px solid var(--studio-accent-ring, var(--studio-accent)); border-radius: 8px; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--studio-accent) 22%, transparent); font-size: 12px; font-weight: 600; }
+.studio-accent__card i { display: inline-grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: var(--studio-accent); color: var(--studio-accent-ink); font-size: 11px; font-style: normal; }
+.studio-accent__step { padding: 4px 2px; border-bottom: 3px solid var(--studio-accent); font-size: 12px; font-weight: 600; }
+/* Admin Branding tab pins the toolbar and the Colors header; keep a row scrolled into view (focus, find) below them. */
+.dealer-detail-page .studio-color-row :is(input, button) { scroll-margin-top: calc(var(--dd-bar-h, 0px) + 96px); }

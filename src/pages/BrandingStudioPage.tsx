@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { TutorialHelpButton } from '../components/WelcomeTutorial'
 import { DoorBuilderAppearancePreview } from '../components/DoorBuilderAppearancePreview'
@@ -15,7 +15,7 @@ import { STUDIO_SECTIONS, isLegacyBrandingTarget, runBrandingSave, studioSection
 import { supabase } from '../lib/supabase'
 import '../styles/brandingStudio.css'
 import type { AdminDealer } from '../types/admin'
-import { DOOR_BUILDER_PRIMARY_FALLBACK, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, mergeAppearanceSave, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
+import { ACCENT_KEY, DOOR_BUILDER_PRIMARY_FALLBACK, accentMatchesButton, dealerAccent, normalizeHexColor, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, mergeAppearanceSave, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
 import { normalizeLogoWebsiteUrl } from '../utils/logoWebsiteUrl'
 import { generateDefaultDealerLightLogo } from '../utils/dealerLightLogo'
 import { generatedLightLogoMessage, logoVariantSavePlan, normalizeLogoDisplay, type DealerLogoDisplay, type DealerLogoVariant } from '../utils/dealerLogoVariants'
@@ -47,6 +47,37 @@ function patchTextColor(current: DoorBuilderAppearance | null | undefined, hex: 
   next.bodyText = hex || ''
   next.headingText = hex || ''
   return Object.keys(next).length ? next : null
+}
+
+// Accent Color lives in door_builder_appearance.accentColor. '' (removed on save) means Match Button Color.
+function patchAccent(current: DoorBuilderAppearance | null | undefined, hex: string | null) {
+  const next: DoorBuilderAppearance = { ...(current ?? {}) }
+  next[ACCENT_KEY] = hex || ''
+  return next
+}
+
+const ACCENT_NOT_READY = 'A custom Accent Color needs a one-time database update from Home Guard first. Turn Match Button Color back on to save your other changes.'
+
+function AccentColorRow({ appearance, brand, onChange }: { appearance: DoorBuilderAppearance | null; brand: { primary: string; secondary: string }; onChange: (hex: string | null) => void }) {
+  const accent = dealerAccent(appearance, brand)
+  return (
+    <div className="studio-accent">
+      <ColorRow id="studio-accent-color" label="Accent color" value={accent.chosen} onCommit={(hex) => onChange(hex)} onReset={() => onChange(null)} />
+      <label className="studio-accent__toggle">
+        <input type="checkbox" id="studio-accent-match" checked={accent.matchesButton} onChange={(event) => onChange(event.target.checked ? null : accent.chosen)} />
+        <span>Match Button Color</span>
+      </label>
+      <p className="studio-accent__hint">
+        {accent.matchesButton ? 'Follows your Button color, even when it changes.' : 'Custom accent. It stays the same when the Button color changes.'}
+        {' '}Used for selected cards, the active step, and underlines in the Door Builder.
+      </p>
+      <div className="studio-accent__sample" aria-hidden="true" style={{ '--studio-accent': accent.visible, '--studio-accent-ink': accent.foreground, '--studio-accent-ring': accent.adjusted ? accent.foreground : accent.visible } as CSSProperties}>
+        <span className="studio-accent__card"><i>✓</i>Selected</span>
+        <span className="studio-accent__step">Active step</span>
+      </div>
+      {accent.adjusted ? <p className="studio-accent__hint" role="status">This color is very light, so selections use a darker shade ({accent.visible}) to stay visible.</p> : null}
+    </div>
+  )
 }
 
 function ColorRow({ id, label, value, onCommit, onReset }: { id: string; label: string; value: string; onCommit: (hex: string) => void; onReset: () => void }) {
@@ -474,12 +505,13 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
 
   async function saveAppearance(current: AdminDealer, value: DoorBuilderAppearance | null) {
     const merged = mergeAppearanceSave(current.door_builder_appearance, value)
+    const notReady = (error: { message?: string }) => !accentMatchesButton(merged) && /appearance/i.test(error.message ?? '') ? new Error(ACCENT_NOT_READY) : error
     if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update(appearanceUpdate(merged)).eq('id', current.id)
-      if (updateError) throw updateError
+      if (updateError) throw notReady(updateError)
     } else {
       const { error: saveError } = await supabase.rpc('update_my_dealer_door_builder_appearance', appearanceRpcArgs(current.id, merged))
-      if (saveError) throw saveError
+      if (saveError) throw notReady(saveError)
     }
     return { ...current, door_builder_appearance: merged }
   }
@@ -881,7 +913,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
 
   const sectionMeta = {
     logos: ['Logos', 'Changes wait for Save Changes. Logo files save right away.'],
-    colors: ['Colors', 'Header, footer, button, and text. Reset returns a color to its default. Other saved colors stay as they are.'],
+    colors: ['Colors', 'Header, footer, button, text, and accent. Reset returns a color to its default. Other saved colors stay as they are.'],
     typography: ['Typography', 'Headings and body type update the preview immediately.'],
   } as const
   const active = sectionMeta[panel]
@@ -925,6 +957,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const buttonColor = /^#[0-9a-f]{3,6}$/i.test(brand.primary) ? brand.primary : DOOR_BUILDER_PRIMARY_FALLBACK
   function setAppearanceColor(key: 'headerBackground' | 'footerBackground', hex: string | null) {
     setAppearanceDraft((current) => patchAppearance(current === undefined ? dealer.door_builder_appearance ?? null : current, key, hex))
+  }
+  function setAccentColor(hex: string | null) {
+    setAppearanceDraft((current) => patchAccent(current === undefined ? dealer.door_builder_appearance ?? null : current, hex))
   }
   function setTextColor(hex: string | null) {
     setAppearanceDraft((current) => patchTextColor(current === undefined ? dealer.door_builder_appearance ?? null : current, hex))
@@ -974,6 +1009,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             <ColorRow id="studio-footer-color" label="Footer color" value={footerColor} onCommit={(hex) => setAppearanceColor('footerBackground', hex)} onReset={() => setAppearanceColor('footerBackground', null)} />
             <ColorRow id="studio-button-color" label="Button color" value={buttonColor} onCommit={(hex) => setBrandDraft({ primary: hex, secondary: dealer.secondary_color ?? '' })} onReset={() => setBrandDraft({ primary: '', secondary: dealer.secondary_color ?? '' })} />
             <ColorRow id="studio-text-color" label="Text color" value={textColor} onCommit={setTextColor} onReset={() => setTextColor(null)} />
+            <AccentColorRow appearance={appearance} brand={{ primary: normalizeHexColor(buttonColor, DOOR_BUILDER_PRIMARY_FALLBACK), secondary: normalizeHexColor(colorBrand.secondary, DOOR_BUILDER_SECONDARY_FALLBACK) }} onChange={setAccentColor} />
           </div>
         ) : <p>Appearance settings are available to dealer admins.</p>
       )}

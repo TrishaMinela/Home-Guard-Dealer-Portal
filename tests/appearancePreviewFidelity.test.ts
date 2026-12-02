@@ -105,7 +105,8 @@ test('the preview shows the real builder layout and does not call the network', 
   })
   assert.equal(labelBeforeHeading, true)
   assert.equal(await page.locator('.db-appearance-preview .stepper button > span').first().evaluate((element) => getComputedStyle(element).display), 'none')
-  assert.equal(await page.locator('.db-appearance-preview .stepper .active').evaluate((element) => getComputedStyle(element, '::before').backgroundColor), 'rgb(248, 211, 14)')
+  // The active-step line is the dealer accent (Match Button Color by default: #235176), not Home Guard yellow.
+  assert.equal(await page.locator('.db-appearance-preview .stepper .active').evaluate((element) => getComputedStyle(element, '::before').backgroundColor), 'rgb(35, 81, 118)')
   assert.equal(await page.getByRole('button', { name: 'Dealer Mode' }).count(), 1)
   assert.equal(await page.getByRole('heading', { name: /Start with a popular style/ }).count(), 1)
   const wideFrame = await page.locator('.db-preview-frame').evaluate((element) => element.getBoundingClientRect().width)
