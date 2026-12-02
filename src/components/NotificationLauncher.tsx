@@ -52,10 +52,7 @@ export function NotificationLauncher({ notifications, error = '', onNotification
       {isOpen && (
         <aside className="notification-drawer" aria-labelledby="notification-drawer-title">
           <div className="notification-drawer__header">
-            <div>
-              <p className="eyebrow">Activity</p>
-              <h2 id="notification-drawer-title">Notifications</h2>
-            </div>
+            <h2 id="notification-drawer-title">Notifications</h2>
             <button
               className="notification-drawer__close"
               type="button"
