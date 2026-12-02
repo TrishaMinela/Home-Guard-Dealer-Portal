@@ -132,64 +132,33 @@ test('Company Profile shows Website Branding Studio, no separate colors card, an
   await context.close()
 })
 
-test('Dealer Members can review Company Profile but cannot edit it', async () => {
-  const { page, context } = await open('/company', 'member')
-  await page.getByText('Only Dealer Admins can change this.').first().waitFor()
-  assert.equal(await page.getByLabel('Company Name *').isDisabled(), true)
-  assert.equal(await page.getByRole('button', { name: 'Save Company Details' }).isDisabled(), true)
-  assert.equal(await page.getByLabel('Requested slug').count(), 0)
-  await page.getByRole('link', { name: 'Customize Door Builder' }).click()
-  await page.getByRole('heading', { name: 'Website Branding Studio', level: 1 }).waitFor()
-  assert.equal(await page.getByRole('heading', { name: 'Set up your branding in 5 steps' }).count(), 0)
-  assert.equal(await page.getByRole('button', { name: 'Save Changes' }).first().isDisabled(), true)
-  await context.close()
+test('Dealer Members are shown Access Denied instead of Company Profile and the Branding Studio', async () => {
+  for (const path of ['/company', '/company/branding']) {
+    const { page, context, profileSaves } = await open(path, 'member')
+    await page.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
+    assert.equal(await page.getByLabel('Company Name *').count(), 0, path)
+    assert.equal(await page.getByRole('button', { name: /Save/ }).count(), 0, path)
+    assert.equal(await page.getByRole('link', { name: 'Company Profile' }).count(), 0, `${path}: no Company Profile link for members`)
+    assert.equal(profileSaves.length, 0)
+    await context.close()
+  }
 })
 
-test('the first-time guide matches the studio controls and remembers Hide per user', async () => {
+test('the 5-step banner is gone; the studio keeps every control and offers the ⓘ Tutorial instead', async () => {
   const { page, context } = await open('/company/branding', 'admin')
-  const guide = page.getByRole('region', { name: 'Set up your branding in 5 steps' })
-  await guide.waitFor()
-  const steps = guide.locator('ol > li strong')
-  assert.deepEqual(await steps.allTextContents(), [
-    'Upload your logo',
-    'Choose where it appears',
-    'Adjust your colors',
-    'Review the preview',
-    'Save your changes',
-  ])
-  // Every control the guide names exists in the studio.
+  await page.getByRole('heading', { name: 'Website Branding Studio', level: 1 }).waitFor()
+  assert.equal(await page.getByRole('region', { name: 'Set up your branding in 5 steps' }).count(), 0)
+  assert.equal(await page.getByText(/Show the 5-step setup guide|Hide guide/).count(), 0)
   for (const name of ['Logos', 'Colors', 'Desktop', 'Mobile', 'Discard Changes', 'Save Changes']) {
     assert.ok(await page.getByRole('button', { name, exact: true }).count() > 0, name)
   }
-  // Logo Display was merged into Logos; the guide no longer names a tab that does not exist.
-  assert.equal(await page.getByRole('button', { name: 'Logo Display', exact: true }).count(), 0)
-  assert.doesNotMatch(await guide.textContent() ?? '', /Logo Display/)
   await page.getByText('Replace Logo', { exact: true }).first().waitFor()
-  assert.match(await guide.textContent() ?? '', /Upload Original or Replace Logo/)
-  assert.doesNotMatch(await guide.textContent() ?? '', /automatically|instantly updates|live Door Builder/i)
-
-  const showMe = guide.getByRole('button', { name: 'Show me', exact: true })
-  assert.equal(await showMe.count(), 3)
-  await showMe.nth(2).click()
+  await page.getByRole('button', { name: 'Colors', exact: true }).first().click()
   await page.getByLabel('Header color').waitFor()
-  await showMe.nth(1).click()
-  await page.getByRole('heading', { name: 'Where should your logo appear?', exact: true }).waitFor()
-  await page.getByRole('heading', { name: 'Header logo settings', exact: true }).waitFor()
-
-  await guide.getByRole('button', { name: 'Hide guide' }).click()
-  await page.getByRole('button', { name: /Show the 5-step setup guide/ }).waitFor()
-  assert.equal(await page.evaluate(() => window.localStorage.getItem('hgi:branding-studio-guide:v1:harness-dealer_admin')), 'collapsed')
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: /Show the 5-step setup guide/ }).waitFor()
-  assert.equal(await page.getByRole('region', { name: 'Set up your branding in 5 steps' }).count(), 0)
-
-  // Another user on the same browser still sees the guide.
-  await page.evaluate(() => {
-    window.localStorage.removeItem('hgi:branding-studio-guide:v1:harness-dealer_admin')
-    window.localStorage.setItem('hgi:branding-studio-guide:v1:someone-else', 'collapsed')
-  })
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.getByRole('region', { name: 'Set up your branding in 5 steps' }).waitFor()
+  // An existing account never sees the tutorial by itself; ⓘ opens it.
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  await page.getByRole('button', { name: 'Open the Dealer Portal tutorial' }).click()
+  await page.getByRole('dialog', { name: 'Welcome to Your Dealer Portal!' }).waitFor()
   await context.close()
 })
 

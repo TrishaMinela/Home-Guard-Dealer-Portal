@@ -12,6 +12,7 @@ import { ResetPasswordPage } from './components/ResetPasswordPage'
 import { AuthBrand } from './components/AuthBrand'
 import { useAccountAccess } from './hooks/useAccountAccess'
 import { supabase } from './lib/supabase'
+import { tutorialMetadata, tutorialStatusFromMetadata, tutorialStepFromMetadata } from './features/welcome-tutorial/tutorial'
 import './App.css'
 import './styles/dealerDetail.css'
 
@@ -172,6 +173,15 @@ function App() {
         dealer={access.dealer}
         dealerRole={access.dealerRole}
         userId={access.userId}
+        tutorial={{
+          status: tutorialStatusFromMetadata(user.user_metadata),
+          step: tutorialStepFromMetadata(user.user_metadata),
+          // The signed-in user's own profile data (user_metadata). Display preference only: no access rule reads it.
+          save: async ({ status, step }) => {
+            const { error: saveError } = await supabase.auth.updateUser({ data: tutorialMetadata(status, step) })
+            if (saveError) throw saveError
+          },
+        }}
         email={user.email ?? ''}
         signOutError={error}
         onSignOut={handleSignOut}

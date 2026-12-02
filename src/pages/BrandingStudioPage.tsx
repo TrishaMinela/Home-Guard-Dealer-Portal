@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { BrandingStudioGuide } from '../components/BrandingStudioGuide'
+import { TutorialHelpButton } from '../components/WelcomeTutorial'
 import { DoorBuilderAppearancePreview } from '../components/DoorBuilderAppearancePreview'
 import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSettings'
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
@@ -90,8 +90,6 @@ type Props = {
   dealer: AdminDealer
   canEditAppearance: boolean
   backTo?: string
-  /** Signed-in user, used only to remember a collapsed first-time guide on this device. */
-  userId?: string
   onDealerUpdated: (dealer: AdminDealer) => void
 }
 
@@ -117,7 +115,7 @@ export function AdminBrandingStudioRoute({
   )
 }
 
-export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, userId, onDealerUpdated }: Props) {
+export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, onDealerUpdated }: Props) {
   const canWrite = mode === 'admin' || canEditAppearance
   const [params, setParams] = useSearchParams()
   const requested = studioSectionFromValue(params.get('section')) ?? studioSectionFromValue(window.location.hash) ?? 'logos'
@@ -965,7 +963,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
       <header className="branding-studio__toolbar">
         {backTo ? <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link> : null}
         <div className="branding-studio__identity">
-          <h1>{mode === 'dealer' ? 'Website Branding Studio' : 'Branding Studio'}</h1>
+          <div className="branding-studio__title-row">
+            <h1>{mode === 'dealer' ? 'Website Branding Studio' : 'Branding Studio'}</h1>
+            {mode === 'dealer' ? <TutorialHelpButton /> : null}
+          </div>
           <p>Manage logos, placement, and the homepage colors.</p>
         </div>
         <p className={`branding-studio__status${dirty ? '' : ' is-clean'}`} role="status">{dirty ? 'Unsaved changes' : '✓ All changes saved'}</p>
@@ -984,7 +985,6 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, us
           </button>
         ))}
       </div>
-      {mode === 'dealer' && canWrite ? <BrandingStudioGuide key={userId ?? 'anonymous'} userId={userId} onOpenSection={choose} /> : null}
       <div className="branding-studio__workspace">
         <section className="branding-studio__preview" aria-label="Live preview">
           <div className="branding-studio__preview-card" data-logo-placement={panel === 'logos' && widthsSupported && !showingSaved ? logoPlacement : undefined}>

@@ -1655,3 +1655,61 @@ body.admin-drawer-open { overflow: hidden; overscroll-behavior: none; }
 .notification-read-tag { margin-left: 8px; padding: 1px 6px; border-radius: 999px; background: #eef1f1; color: var(--color-muted); font-size: 10px; font-weight: 700; }
 .notification-show-older { display: block; width: calc(100% - 36px); margin: 10px 18px 14px; padding: 9px 12px; border: 1px solid #d5dcdc; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .notification-show-older:hover, .notification-show-older:focus-visible { background: #f3f6f6; }
+
+/* Sign-in page (2026 refresh): brand above a clean card, calm flat background, clear hierarchy. */
+.login-page {
+  align-items: start; padding: clamp(32px, 9vh, 96px) 20px 40px;
+  background: var(--color-canvas);
+}
+.login-shell { width: min(100%, 420px); display: grid; gap: 24px; justify-items: center; }
+.login-shell > .brand-lockup { gap: 14px; }
+.login-shell .auth-logo { height: 44px; }
+.login-shell .brand-name { font-size: 16px; }
+.login-page .login-card {
+  width: 100%; padding: 36px 36px 32px; border: 1px solid var(--color-border);
+  border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(24,33,36,.05), 0 8px 24px rgba(24,33,36,.05);
+}
+.login-page .login-card__intro { margin: 0 0 28px; }
+.login-page .login-card__intro h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; letter-spacing: -.015em; }
+.login-page .login-card__intro p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.55; }
+.login-page .login-form { display: grid; gap: 18px; }
+.login-form__field { display: grid; gap: 8px; }
+.login-page .login-form label { margin: 0; color: var(--color-ink); font-size: 13px; font-weight: 600; }
+.login-page .login-form input {
+  min-height: 46px; padding: 11px 14px; border-color: var(--color-border-strong); border-radius: 10px;
+  background: #fff; font-size: 15px;
+}
+.login-page .login-form input::placeholder { color: #9aa3a6; }
+.login-page .login-form input:hover:not(:disabled):not(:focus) { border-color: #9fabaa; }
+.login-page .login-form input:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,102,108,.15); }
+.login-page .login-form input:disabled { background: #f6f8f8; color: var(--color-muted); }
+.password-field__label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.login-page .login-form__forgot { justify-self: auto; margin: 0; font-size: 13px; font-weight: 600; text-decoration: none; }
+.login-page .login-form__forgot:hover { text-decoration: underline; }
+.login-page .login-form__forgot:focus-visible { outline: 3px solid rgba(248,211,14,.7); outline-offset: 2px; border-radius: 4px; }
+.login-page .password-field input { padding-right: 52px; }
+.login-page .password-field__toggle { right: 5px; width: 38px; height: 38px; border-radius: 8px; }
+.login-page .form-message { min-height: 0; margin: -6px 0 -4px; }
+.login-page .form-message:empty { display: none; }
+.login-page .form-message .message {
+  margin: 0; padding: 10px 12px; border: 1px solid rgba(165,42,42,.22); border-radius: 8px; background: rgba(165,42,42,.05);
+}
+.login-page .login-form__submit { min-height: 48px; margin-top: 4px; border-radius: 10px; font-size: 14px; letter-spacing: .01em; }
+.login-page .login-form__submit:hover:not(:disabled) { transform: none; }
+.login-help { margin: 0; color: var(--color-muted); font-size: 13px; line-height: 1.5; text-align: center; }
+@media (max-width: 520px) {
+  .login-page { padding: 28px 16px 32px; }
+  .login-shell { gap: 20px; }
+  .login-page .login-card { padding: 26px 20px 24px; border-radius: 12px; }
+  .login-page .login-card__intro { margin-bottom: 22px; }
+  .login-page .login-card__intro h1 { font-size: 24px; }
+  .login-shell .auth-logo { height: 38px; }
+}
+
+/* Dealer Member opening a Dealer Admin page. */
+.access-denied { display: grid; justify-items: start; gap: 12px; max-width: 620px; padding: 28px; }
+.access-denied h1 { margin: 0; font-size: clamp(22px, 3vw, 28px); line-height: 1.2; }
+.access-denied p:not(.eyebrow) { margin: 0; color: var(--color-muted); line-height: 1.6; }
+.access-denied .eyebrow { margin: 0; color: var(--color-error); }
+.access-denied .button { margin-top: 6px; }
+@media (max-width: 520px) { .access-denied { padding: 22px 18px; } .access-denied .button { width: 100%; } }

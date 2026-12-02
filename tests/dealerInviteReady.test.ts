@@ -439,22 +439,21 @@ test('a dealer admin can change a password, review only their own pages, and sig
   await page.close()
 })
 
-test('a dealer member can review the dealership but cannot save company or branding changes', async () => {
+test('a dealer member sees only Dashboard, Leads and Marketing Tools and is denied the admin pages', async () => {
   const page = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
   await installSupabase(page, 'member')
   await signIn(page)
-  await page.getByRole('link', { name: 'Company Profile' }).click()
-  await page.getByText('Company details and the Visualizer URL can be changed by a dealer admin.').waitFor()
-  assert.equal(await page.getByLabel('Company Name *').isDisabled(), true)
-  assert.equal(await page.getByRole('button', { name: 'Save Company Details' }).isDisabled(), true)
-  await page.getByText('Visualizer URL changes are available to dealer admins.').waitFor()
+  const nav = page.getByRole('navigation', { name: 'Portal navigation' })
+  assert.deepEqual(await nav.getByRole('link').allInnerTexts(), ['Dashboard', 'Leads', 'Marketing Tools'])
+  for (const path of ['/company', '/company/branding', '/settings']) {
+    await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
+    assert.equal(await page.getByLabel('Company Name *').count(), 0, path)
+    assert.equal(await page.getByRole('button', { name: /Save/ }).count(), 0, path)
+  }
   await shot(page, 'company-member-desktop')
-  await page.getByRole('link', { name: 'Customize Door Builder' }).click()
-  await page.getByRole('button', { name: 'Colors', exact: true }).click()
-  await page.getByText('Appearance settings are available to dealer admins.').waitFor()
-  await page.getByText('Only Dealer Admins can change this.').waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Save Changes' }).first().isDisabled(), true)
-  await shot(page, 'branding-member-desktop')
+  await page.getByRole('link', { name: 'Go to Dashboard' }).click()
+  await page.getByRole('heading', { name: 'Welcome, Northwind Doors' }).waitFor()
   await page.close()
 })
 

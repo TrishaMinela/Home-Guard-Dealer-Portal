@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { PortalLayout } from './components/PortalLayout'
+import type { TutorialPersistence } from './components/WelcomeTutorial'
+import { tutorialMetadata, tutorialStatusFromMetadata, tutorialStepFromMetadata, type TutorialStepId } from './features/welcome-tutorial/tutorial'
 import type { DealerAccount } from './types/account'
 import './App.css'
 
@@ -159,9 +161,27 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
   },
 }
 
+// ?tutorial=pending stands in for a newly invited user (the welcome tutorial opens by itself); no value = an existing
+// account. Finish/Skip "saves to the account" in harness-only browser storage, so a reload acts like signing in again.
+function harnessTutorial(userId: string, requested: string | null, requestedStep: string | null): TutorialPersistence {
+  const accountKey = `harness-account-metadata:${userId}`
+  let stored: unknown = null
+  try { stored = JSON.parse(window.localStorage.getItem(accountKey) ?? 'null') } catch { stored = null }
+  const fromParam = requested === 'pending' || requested === 'in_progress' || requested === 'completed' || requested === 'skipped' ? requested : null
+  return {
+    status: tutorialStatusFromMetadata(stored) ?? fromParam,
+    step: tutorialStatusFromMetadata(stored) ? tutorialStepFromMetadata(stored) : (requestedStep as TutorialStepId | null),
+    save: async ({ status, step }) => {
+      if (new URLSearchParams(window.location.search).get('tutorialSave') === 'fail') throw new Error('Synthetic save failure')
+      window.localStorage.setItem(accountKey, JSON.stringify(tutorialMetadata(status, step)))
+    },
+  }
+}
+
 export function DealerPortalHarness() {
   const params = new URLSearchParams(window.location.search)
   const role = params.get('role') === 'member' ? 'member' : 'dealer_admin'
+  const [tutorial] = useState(() => harnessTutorial(`harness-${role}`, params.get('tutorial'), params.get('tutorialStep')))
   const path = params.get('path') ?? '/company'
   const fixture = fixtures[params.get('fixture') ?? ''] ?? {}
   // ?logo=wide|square|tall|small|large swaps Logo 1 for a synthetic shape. ?widths=off: width columns not installed yet.
@@ -179,6 +199,7 @@ export function DealerPortalHarness() {
         dealer={dealer}
         dealerRole={role}
         userId={`harness-${role}`}
+        tutorial={tutorial}
         email={role === 'member' ? 'member@sampledoors.example' : 'admin@sampledoors.example'}
         signOutError=""
         onSignOut={async () => undefined}
