@@ -64,8 +64,11 @@ test('dealer members do not get company or branding write controls', () => {
   const portal = readFileSync('src/components/PortalLayout.tsx', 'utf8')
   const profile = readFileSync('src/pages/DealerCompanyProfilePage.tsx', 'utf8')
   const studio = readFileSync('src/pages/BrandingStudioPage.tsx', 'utf8')
-  assert.match(portal, /canEditProfile=\{dealerRole === 'dealer_admin'\}/)
-  assert.match(portal, /canEditAppearance=\{dealerRole === 'dealer_admin'\}/)
+  // Dealer Members never mount these pages (Access Denied); the write flags stay as a second guard.
+  assert.match(portal, /path="\/company"\n\s+element=\{isAdmin \? \(/)
+  assert.match(portal, /path="\/company\/branding"\n\s+element=\{isAdmin \? \(/)
+  assert.match(portal, /canEditProfile=\{isAdmin\}/)
+  assert.match(portal, /canEditAppearance=\{isAdmin\}/)
   assert.match(profile, /disabled=\{!canEditProfile\}/)
   assert.match(profile, /if \(!canEditProfile\) return/)
   assert.match(studio, /const canWrite = mode === 'admin' \|\| canEditAppearance/)

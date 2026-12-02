@@ -315,10 +315,19 @@ test('before the new columns exist the Studio keeps the old spot and Logo 2 cont
   await context.close()
 })
 
-test('members see the Header and Hero choices but cannot change them', async () => {
-  const { page, context } = await open('fixture=split', { role: 'member' })
-  assert.equal(await location(page, 'header').locator('input[value="primary"]').isDisabled(), true)
-  assert.equal(await location(page, 'hero').locator('input[value="none"]').isDisabled(), true)
+test('members are shown Access Denied instead of the Header and Hero choices', async () => {
+  // Dealer Members no longer reach the Website Branding Studio: the route shows Access Denied and the studio never mounts.
+  const context = await browser!.newContext({ viewport: { width: 1440, height: 900 } })
+  const writes: string[] = []
+  await context.route(`${supabase}/**`, async (route) => {
+    if (route.request().method() !== 'GET' && route.request().method() !== 'HEAD') writes.push(route.request().url())
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+  })
+  const page = await context.newPage()
+  await page.goto(`http://127.0.0.1:${port}/?role=member&fixture=split&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
+  await page.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
+  assert.equal(await page.locator('.branding-studio, #studio-location-header, #studio-location-hero, input[type="number"], input[type="file"]').count(), 0)
+  assert.equal(writes.length, 0)
   await context.close()
 })
 
