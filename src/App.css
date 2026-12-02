@@ -560,11 +560,6 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
   padding: 18px 20px; border-bottom: 1px solid var(--color-border);
 }
 .dealer-list-toolbar .filter-field { width: min(100%,220px); }
-.dealer-row { cursor: pointer; transition: background 150ms ease; }
-.dealer-row:hover, .dealer-row:focus-visible { background: rgba(13,102,108,.045); outline: none; }
-.dealer-row--disabled { background: rgba(104,114,118,.045); }
-.dealer-row--disabled td:not(:last-child) { opacity: .68; }
-.dealer-company-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .dealer-form { overflow: hidden; }
 .dealer-form__section { padding: 28px; }
 .dealer-form__section-heading { margin-bottom: 24px; }
@@ -820,11 +815,7 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
 }
 .settings-logo-item h3 { font-size: 14px; }
 .settings-logo-item p { margin-top: 6px; color: var(--color-muted); font-size: 11px; line-height: 1.5; }
-.settings-form__actions {
-  position: sticky; bottom: 18px; z-index: 5; display: flex; justify-content: center;
-  padding: 16px 18px; border: 1px solid var(--color-border); border-radius: var(--radius-card);
-  background: rgba(255,255,255,.94); box-shadow: var(--shadow-card); backdrop-filter: blur(10px);
-}
+.settings-form__actions { display: flex; justify-content: flex-end; }
 .banner-link-card { overflow: hidden; }
 .banner-copy-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 22px 26px; }
 .banner-copy-row code { min-width: 0; color: var(--color-teal-dark); font-size: 13px; overflow-wrap: anywhere; }
@@ -1323,7 +1314,7 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
   .settings-card__body { padding: 20px 18px; }
   .settings-logo-grid { grid-template-columns: 1fr; }
   .settings-logo-item { grid-template-columns: 68px minmax(0,1fr); padding: 15px; }
-  .settings-form__actions { bottom: 84px; }
+  .settings-form__actions .button { width: 100%; }
   .banner-copy-row { align-items: stretch; flex-direction: column; }
   .banner-copy-row .button { width: 100%; }
   .banner-copy-row, .banner-embed-body { padding: 20px 18px; }

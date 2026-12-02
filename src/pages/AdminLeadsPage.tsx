@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { LeadContactHistory } from '../components/LeadContactHistory'
 import { LeadContactTable } from '../components/LeadContactTable'
 import { LeadRowLimitNote } from '../components/LeadRowLimitNote'
 import type { AdminDataState, AdminLead } from '../types/admin'
 import { dateStamp, exportCsv } from '../utils/csvExport'
+import { dealerFilterFromParam } from '../utils/dealerDirectory'
 import { leadContactCsvColumns, leadSubmissionCsvColumns } from '../utils/leadContactCsv'
 import {
   filterLeadContacts,
@@ -42,7 +43,13 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error, leadsIncomple
   const navigate = useNavigate()
   const { leadId } = useParams()
   const [search, setSearch] = useState('')
-  const [dealerId, setDealerId] = useState('all')
+  // A dealer's page can open this list already filtered to that dealer (?dealer=<id>).
+  const [searchParams] = useSearchParams()
+  const [dealerFilter, setDealerId] = useState(() => dealerFilterFromParam(searchParams.get('dealer')))
+  // An id that is not a known dealer falls back to all dealers once the dealers have loaded.
+  const dealerId = dealerFilter === 'all' || dealerFilter === 'hgi' || isLoading || dealers.some((dealer) => dealer.id === dealerFilter)
+    ? dealerFilter
+    : 'all'
   const [status, setStatus] = useState('All')
   const [sort, setSort] = useState<LeadContactSort>('latest')
   const [page, setPage] = useState(1)

@@ -6,8 +6,11 @@ import { DealerUserAccess } from './components/DealerUserAccess'
 import { DoorBuilderLeadWebhook, type WebhookTestResult } from './components/DoorBuilderLeadWebhook'
 import { buildSampleZapierLead, DEFAULT_SAMPLE_CONTACT, doorBuilderLeadSource, ZAPIER_TEST_ACCEPTED_NOTE } from './utils/doorBuilderZapierPayload'
 import { AdminMarketingBannersPage } from './pages/AdminMarketingBannersPage'
+import { AdminDealersPage } from './pages/AdminDealersPage'
+import { AdminLeadsPage } from './pages/AdminLeadsPage'
 import { DealerDetailPage } from './pages/DealerDetailPage'
 import type { AdminDealer } from './types/admin'
+import type { Lead } from './types/lead'
 import './App.css'
 import './styles/dealerDetail.css'
 
@@ -38,6 +41,64 @@ const dealer = {
   slug_request_status: null,
   slug_requested_at: null,
 } satisfies AdminDealer
+
+// Synthetic dealers for the directory preview. Nothing here is a real dealer.
+const otherDealers: AdminDealer[] = [
+  {
+    ...dealer,
+    id: '7a3d2b51-9c2f-4e4b-8d88-2b3c4d5e6f70',
+    company_name: 'Lakeview Entry Doors',
+    slug: 'lakeview-entry',
+    primary_contact_name: 'Morgan Ellis',
+    email: 'morgan@lakeview.example',
+    phone: '555-0192',
+    website: 'https://lakeview.example',
+    created_at: '2023-06-02T15:00:00.000Z',
+    slug_request_status: 'pending',
+    requested_slug: 'lakeview-doors',
+    slug_requested_at: '2026-11-20T15:00:00.000Z',
+  },
+  {
+    ...dealer,
+    id: '8b4e3c62-0d3a-4f5c-9e99-3c4d5e6f7081',
+    company_name: 'Summit Glass & Door',
+    slug: 'summit-glass',
+    primary_contact_name: null,
+    email: null,
+    phone: null,
+    logo_url: null,
+    logo_light_url: null,
+    created_at: '2024-01-18T15:00:00.000Z',
+  },
+  {
+    ...dealer,
+    id: '9c5f4d73-1e4b-4a6d-8faa-4d5e6f708192',
+    company_name: 'Cedar Ridge Windows',
+    slug: 'cedar-ridge',
+    primary_contact_name: 'Sam Rivera',
+    email: 'sam@cedarridge.example',
+    phone: '555-0117',
+    is_active: false,
+    created_at: '2022-09-30T15:00:00.000Z',
+  },
+]
+const harnessDealers: AdminDealer[] = [dealer, ...otherDealers]
+
+function syntheticLead(index: number, dealerId: string, first: string, last: string): Lead {
+  const stamp = new Date(Date.UTC(2026, 10, 20 - index, 15)).toISOString()
+  return {
+    id: `00000000-0000-4000-8000-00000000010${index}`, submission_id: null, dealer_id: dealerId,
+    first_name: first, last_name: last, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.test`, phone: `555-010${index}`,
+    address: null, city: 'Springfield', state: 'IN', zip: `4600${index}`, preferred_contact_method: 'email', project_timeline: null,
+    comments: null, status: 'new', source: 'visualizer', visualizer_url: null, utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null,
+    door_configuration: null, created_at: stamp, updated_at: stamp,
+  }
+}
+const harnessLeads: Lead[] = [
+  syntheticLead(1, dealer.id, 'Pat', 'Harbor'),
+  syntheticLead(2, dealer.id, 'Dana', 'Pine'),
+  syntheticLead(3, otherDealers[0].id, 'Lee', 'Lakeview'),
+]
 
 const samplePayload = buildSampleZapierLead({
   contact: { ...DEFAULT_SAMPLE_CONTACT, note: '' },
@@ -147,19 +208,31 @@ function previewStartsOnLeads() {
   return params.get('section') === 'leads' || webhookTest === 'success' || webhookTest === 'failure'
 }
 
+function startPath() {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('path') === 'dealers') return '/admin/dealers'
+  if (params.get('path') === 'leads') return params.get('filter') ? `/admin/leads?dealer=${params.get('filter')}` : '/admin/leads'
+  const section = params.get('section')
+  const known = ['company', 'branding', 'leads', 'marketing', 'crm', 'visualizer', 'access']
+  const id = params.get('dealer') ?? dealer.id
+  if (section && known.includes(section)) return `/admin/dealers/${id}/${section}`
+  return previewStartsOnLeads() ? `/admin/dealers/${id}/leads` : `/admin/dealers/${id}`
+}
+
 export function DealerDetailPreviewHarness() {
   const requested = new URLSearchParams(window.location.search).get('webhookTest')
+  const limitedAccess = new URLSearchParams(window.location.search).get('access') === 'limited'
   const outcome = requested === 'failure' || requested === 'success' ? requested : null
   const detail = (
     <DealerDetailPage
-      dealers={[dealer]}
+      dealers={harnessDealers}
       isLoading={false}
       error=""
       successMessage=""
       onDealerUpdated={() => {}}
       onClearSuccess={() => {}}
-      canManageDealerUsers
-      canManageDealerCredentials
+      canManageDealerUsers={!limitedAccess}
+      canManageDealerCredentials={!limitedAccess}
       webhookPreview={webhookPreview(outcome)}
       crmPreview={crmPreview}
       marketingPreview={marketingPreview}
@@ -167,13 +240,14 @@ export function DealerDetailPreviewHarness() {
     />
   )
   return (
-    <MemoryRouter initialEntries={[previewStartsOnLeads() ? `/admin/dealers/${dealer.id}/leads` : `/admin/dealers/${dealer.id}`]}>
+    <MemoryRouter initialEntries={[startPath()]}>
       <div className="portal-shell dd-preview-shell">
         <main className="portal-main">
           <Routes>
             <Route path="/admin/dealers/:dealerId/*" element={detail} />
             <Route path="/admin/dealers/:dealerId" element={detail} />
-            <Route path="/admin/dealers" element={<div className="page-content"><h1>Dealers</h1></div>} />
+            <Route path="/admin/dealers" element={<AdminDealersPage dealers={harnessDealers} leads={[]} leadsIncomplete={false} refresh={() => {}} replaceDealer={() => {}} isLoading={false} error="" successMessage="" onClearSuccess={() => {}} />} />
+            <Route path="/admin/leads/:leadId?" element={<AdminLeadsPage dealers={harnessDealers} leads={harnessLeads} leadsIncomplete={false} refresh={() => {}} replaceDealer={() => {}} isLoading={false} error="" />} />
             <Route path="/admin/marketing-banners" element={<AdminMarketingBannersPage dealers={[dealer]} />} />
           </Routes>
         </main>
