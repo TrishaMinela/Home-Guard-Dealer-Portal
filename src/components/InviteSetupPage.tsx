@@ -108,7 +108,7 @@ export function InviteSetupPage() {
     isUpdatingPassword.current = true
     const { error: updateError } = await supabase.auth.updateUser({ password })
     if (!updateError && !tutorialStatusFromMetadata(session.user.user_metadata)) {
-      // Marks this newly invited user so the Dealer Portal welcome tutorial opens once after they sign in.
+      // Marks this newly invited user so the welcome tutorial opens once after they sign in, for whichever Portal their role opens.
       // A separate, best-effort save: if it fails, setup still succeeds and the tutorial stays available from ⓘ.
       // Password resets, existing accounts and anyone who already finished or skipped it never get this mark.
       await supabase.auth.updateUser({ data: tutorialMetadata('pending') }).catch(() => undefined)

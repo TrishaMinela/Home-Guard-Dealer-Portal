@@ -6,6 +6,7 @@ import type { AdminDataState } from '../types/admin'
 import type { AiAdminIssue } from '../types/aiAdminIssue'
 import { groupLeadsByContact, leadContactMetrics } from '../utils/leadContacts'
 import { NOTIFICATION_PAGE_SIZE, orderNotifications, unreadNotificationCount } from '../utils/notificationList'
+import { TutorialHelpButton } from '../components/WelcomeTutorial'
 import '../styles/leadContacts.css'
 
 type AdminDashboardPageProps = AdminDataState & {
@@ -77,10 +78,11 @@ export function AdminDashboardPage({
 
   return (
     <div className="page-content">
-      <header className="page-header admin-page-header">
+      <header className="page-header admin-page-header page-header--with-help">
         <p className="eyebrow">Home Guard</p>
         <h1>Home Guard Admin Dashboard</h1>
         <p>Overview of dealers and leads across the portal.</p>
+        <TutorialHelpButton />
       </header>
 
       {error && <div className="portal-alert" role="alert">{error}</div>}

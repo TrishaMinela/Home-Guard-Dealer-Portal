@@ -1,15 +1,18 @@
 import { createContext, useCallback, useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  WELCOME_TITLE,
   resumeIndex,
   shouldAutoOpenTutorial,
   stateOnLeave,
+  tourIntro,
   tutorialDeviceKey,
+  tutorialEyebrow,
+  tutorialHelpLabel,
   tutorialStepPath,
   tutorialSteps,
   welcomeDescription,
-  type DealerTutorialRole,
+  welcomeTitle,
+  type TutorialRole,
   type LeaveReason,
   type TutorialSave,
   type TutorialStep,
@@ -28,7 +31,7 @@ export type TutorialPersistence = {
   save: (state: TutorialSave) => Promise<void>
 }
 
-type TutorialContextValue = { open: () => void }
+type TutorialContextValue = { open: () => void; role: TutorialRole }
 
 const TutorialContext = createContext<TutorialContextValue | null>(null)
 
@@ -87,13 +90,13 @@ function focusPageHeading() {
 }
 
 type ProviderProps = {
-  role: DealerTutorialRole
+  role: TutorialRole
   userId?: string
   persistence?: TutorialPersistence
   children: ReactNode
 }
 
-/** Dealer-portal tutorial: opens by itself once for a newly invited user, and any time from an ⓘ Tutorial button. */
+/** Portal tutorial for every role: opens by itself once for a newly invited user, and any time from an ⓘ Tutorial button. */
 export function WelcomeTutorialProvider({ role, userId, persistence, children }: ProviderProps) {
   const navigate = useNavigate()
   const device = useMemo(() => readDevice(userId), [userId])
@@ -127,7 +130,7 @@ export function WelcomeTutorialProvider({ role, userId, persistence, children }:
     }
   }, [role, status, userId, persistence, navigate])
 
-  const value = useMemo(() => ({ open }), [open])
+  const value = useMemo(() => ({ open, role }), [open, role])
 
   return (
     <TutorialContext.Provider value={value}>
@@ -137,12 +140,12 @@ export function WelcomeTutorialProvider({ role, userId, persistence, children }:
   )
 }
 
-/** ⓘ Tutorial control. Renders nothing outside the dealer portal (for example HGI staff editing a dealer). */
+/** ⓘ Tutorial control. Renders nothing outside a tutorial provider (for example HGI staff editing a dealer). */
 export function TutorialHelpButton({ className = '' }: { className?: string }) {
   const context = useContext(TutorialContext)
   if (!context) return null
   return (
-    <button type="button" className={`tutorial-help ${className}`.trim()} aria-haspopup="dialog" aria-label="Open the Dealer Portal tutorial" title="Help and tutorial" onClick={context.open}>
+    <button type="button" className={`tutorial-help ${className}`.trim()} aria-haspopup="dialog" aria-label={tutorialHelpLabel(context.role)} title="Help and tutorial" onClick={context.open}>
       <span className="tutorial-help__icon" aria-hidden="true">i</span>
       <span className="tutorial-help__label">Tutorial</span>
     </button>
@@ -154,11 +157,18 @@ const icons: Record<TutorialStepId, ReactNode> = {
   company: <><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /><path d="M16 9h2a2 2 0 0 1 2 2v10" /><path d="M8 7h4M8 11h4M8 15h4M3 21h18" /></>,
   branding: <><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Z" /><circle cx="7.5" cy="11" r="1.2" /><circle cx="10" cy="7" r="1.2" /><circle cx="15" cy="7.5" r="1.2" /></>,
   leads: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></>,
+  admin_dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+  admin_dealers: <><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /><path d="M16 9h2a2 2 0 0 1 2 2v10" /><path d="M8 7h4M8 11h4M8 15h4M3 21h18" /></>,
+  admin_leads: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></>,
+  admin_inventory: <><path d="M3 8l9-5 9 5v8l-9 5-9-5V8Z" /><path d="M3 8l9 5 9-5M12 13v8" /></>,
+  admin_ai_usage: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+  admin_billing: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
+  admin_billing_access: <><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3Z" /><path d="m9 12 2 2 4-4" /></>,
   marketing: <><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13" /></>,
 }
 
 type DialogProps = {
-  role: DealerTutorialRole
+  role: TutorialRole
   /** Index of the step the user left at, or null to start at the beginning. */
   resumeAt: number | null
   onClose: (reason: LeaveReason, index: number, target?: TutorialStep) => void
@@ -211,8 +221,8 @@ function WelcomeTutorialDialog({ role, resumeAt, onClose }: DialogProps) {
         <header className="welcome-tutorial__head">
           <div className="brand-mark welcome-tutorial__mark" aria-hidden="true">HG</div>
           <div className="welcome-tutorial__titles">
-            <p className="eyebrow">Home Guard Dealer Portal</p>
-            <h2 id={titleId} ref={heading} tabIndex={-1}>{WELCOME_TITLE}</h2>
+            <p className="eyebrow">{tutorialEyebrow(role)}</p>
+            <h2 id={titleId} ref={heading} tabIndex={-1}>{welcomeTitle(role)}</h2>
           </div>
           <button type="button" className="welcome-tutorial__close" aria-label="Close tutorial" onClick={leave}>×</button>
         </header>
@@ -225,7 +235,7 @@ function WelcomeTutorialDialog({ role, resumeAt, onClose }: DialogProps) {
             </section>
           ) : (
             <>
-              <p id={descriptionId} className={`welcome-tutorial__description${index === 0 ? '' : ' is-compact'}`}>{index === 0 ? welcomeDescription(role) : `${role === 'member' ? 'A quick tour of the pages you can use.' : 'A quick tour of your Dealer Portal.'}`}</p>
+              <p id={descriptionId} className={`welcome-tutorial__description${index === 0 ? '' : ' is-compact'}`}>{index === 0 ? welcomeDescription(role) : tourIntro(role)}</p>
               <div className="welcome-tutorial__progress">
                 <p aria-live="polite">Step {index + 1} of {steps.length}</p>
                 <div className="welcome-tutorial__bar" role="progressbar" aria-label="Tutorial progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1} aria-valuetext={`Step ${index + 1} of ${steps.length}`}>
