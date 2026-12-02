@@ -163,3 +163,38 @@ test('the Home Guard admin cards keep their own gold accent', () => {
   assert.match(css, /\.metric-card--admin::before \{[^}]*background: var\(--color-gold\)/)
   assert.doesNotMatch(css, /\.metric-card::before/)
 })
+
+// The cleaned-up Dashboard still carries the welcome tutorial's ⓘ button beside the heading, for both roles.
+for (const [role, steps] of [['admin', 5], ['member', 3]] as const) {
+  test(`${role} Dashboard: no label, no accent border, and the ⓘ Tutorial button beside the heading opens the tutorial`, async () => {
+    for (const width of [1440, 390]) {
+      const { page, context } = await open('/dashboard', role, width)
+      await page.getByRole('heading', { name: /^Welcome, /, level: 1 }).waitFor()
+      assert.deepEqual(await visibleEyebrows(page), [], `no all-caps label at ${width}px`)
+      const cards = await page.locator('.metric-card').evaluateAll((elements) => elements.map((element) => {
+        const style = getComputedStyle(element)
+        const before = getComputedStyle(element, '::before')
+        return { accent: before.content !== 'none' && before.content !== 'normal', sides: [style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor], width: style.borderTopWidth }
+      }))
+      assert.equal(cards.length, 4)
+      for (const card of cards) {
+        assert.equal(card.accent, false)
+        assert.equal(new Set(card.sides).size, 1, 'one neutral border color on every side')
+        assert.notEqual(card.sides[0], 'rgb(13, 102, 108)', 'not the brand teal')
+        assert.equal(card.width, '1px')
+      }
+      // The ⓘ button sits in the same header as the heading and is not hidden.
+      const header = page.locator('.page-header', { has: page.getByRole('heading', { name: /^Welcome, /, level: 1 }) })
+      const help = header.getByRole('button', { name: 'Open the Dealer Portal tutorial' })
+      assert.equal(await help.count(), 1, `ⓘ button beside the heading at ${width}px`)
+      assert.ok(await help.isVisible())
+      assert.equal(await page.getByRole('dialog', { name: 'Welcome to Your Dealer Portal!' }).count(), 0, 'an existing account does not get the popup by itself')
+      await help.click()
+      const dialog = page.getByRole('dialog', { name: 'Welcome to Your Dealer Portal!' })
+      await dialog.waitFor()
+      await dialog.getByText(`Step 1 of ${steps}`).waitFor()
+      assert.ok((await dialog.getByRole('button', { name: 'Next', exact: true }).count()) === 1)
+      await context.close()
+    }
+  })
+}
