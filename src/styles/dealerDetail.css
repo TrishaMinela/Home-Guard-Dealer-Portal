@@ -72,7 +72,6 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
   stroke-linejoin: round;
 }
 
-.dd-open-section { margin: 0 0 4px; color: var(--dd-teal); font-size: 13px; font-weight: 700; }
 .dd-heading { display: grid; gap: 14px; margin-bottom: var(--dd-gap); }
 .dd-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 var(--dd-pad) var(--dd-pad); }
 .dd-shortcuts a {
@@ -124,6 +123,7 @@ body:has(.dealer-detail-page) { overflow-x: clip; }
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden;
 }
 .dealer-detail-page:has(.dd-studio) .dd-heading,
+.dealer-detail-page:has(.dd-studio) .dd-door-link,
 .dealer-detail-page:has(.dd-studio) .dd-section-bar,
 .dealer-detail-page:has(.dd-studio) .dealer-detail-nav,
 .dealer-detail-page:has(.dd-studio) > .portal-alert { flex: 0 0 auto; }

@@ -560,11 +560,6 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
   padding: 18px 20px; border-bottom: 1px solid var(--color-border);
 }
 .dealer-list-toolbar .filter-field { width: min(100%,220px); }
-.dealer-row { cursor: pointer; transition: background 150ms ease; }
-.dealer-row:hover, .dealer-row:focus-visible { background: rgba(13,102,108,.045); outline: none; }
-.dealer-row--disabled { background: rgba(104,114,118,.045); }
-.dealer-row--disabled td:not(:last-child) { opacity: .68; }
-.dealer-company-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .dealer-form { overflow: hidden; }
 .dealer-form__section { padding: 28px; }
 .dealer-form__section-heading { margin-bottom: 24px; }
