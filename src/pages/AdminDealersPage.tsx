@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { getDealerVisualizerDisplayUrl } from '../config/visualizer'
 import type { AdminDataState, AdminDealer } from '../types/admin'
 import { dateStamp, exportCsv, type CsvColumn } from '../utils/csvExport'
+import { dealerVisualizerStatus } from '../utils/dealerDirectory'
+import '../styles/dealersDirectory.css'
 
 const dealerExportColumns: CsvColumn<AdminDealer>[] = [
   { header: 'Company Name', value: (dealer) => dealer.company_name },
@@ -29,6 +32,18 @@ type AdminDealersPageProps = AdminDataState & {
   onClearSuccess: () => void
 }
 
+function ChevronRight() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  )
+}
+
+function withoutProtocol(url: string) {
+  return url.replace(/^https?:\/\//, '')
+}
+
 export function AdminDealersPage({
   dealers,
   isLoading,
@@ -37,20 +52,21 @@ export function AdminDealersPage({
   onClearSuccess,
 }: AdminDealersPageProps) {
   const [statusFilter, setStatusFilter] = useState('all')
-  const navigate = useNavigate()
   const filteredDealers = dealers.filter((dealer) => {
     if (statusFilter === 'active') return dealer.is_active
     if (statusFilter === 'disabled') return !dealer.is_active
     return true
   })
+  const countText = filteredDealers.length === dealers.length
+    ? `${dealers.length} ${dealers.length === 1 ? 'dealer' : 'dealers'}`
+    : `${filteredDealers.length} of ${dealers.length} dealers`
 
   return (
-    <div className="page-content">
+    <div className="page-content dealer-directory-page">
       <header className="page-header admin-page-header page-header--with-action">
         <div>
-          <p className="eyebrow">Home Guard</p>
           <h1>Dealers</h1>
-          <p>View every dealership with access to the dealer portal.</p>
+          <p>Manage dealerships with their own branded Door Builder and Visualizer. Select a dealer to view its setup, branding, leads, and integrations.</p>
         </div>
         <Link
           className="button button--primary"
@@ -67,7 +83,7 @@ export function AdminDealersPage({
         </div>
       )}
 
-      <section className="content-card leads-card">
+      <section className="content-card leads-card" aria-label="Dealer list">
         <div className="dealer-list-toolbar">
           <button
             className="button button--outline"
@@ -97,57 +113,61 @@ export function AdminDealersPage({
           <div className="data-state">No dealers match this status.</div>
         )}
         {!isLoading && !error && filteredDealers.length > 0 && (
-          <div className="table-scroll">
-            <table className="leads-table admin-table">
-              <thead>
-                <tr>
-                  <th>Company Name</th>
-                  <th>Slug</th>
-                  <th>Primary Contact</th>
-                  <th>Email</th>
-                  <th>Phone</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredDealers.map((dealer) => (
-                  <tr
-                    className={`dealer-row ${dealer.is_active ? '' : 'dealer-row--disabled'}`}
-                    key={dealer.id}
-                    role="link"
-                    tabIndex={0}
-                    onClick={() => navigate(`/admin/dealers/${dealer.id}`)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        navigate(`/admin/dealers/${dealer.id}`)
-                      }
-                    }}
-                  >
-                    <td data-label="Company Name">
-                      <div className="dealer-company-cell">
-                        <strong>{dealer.company_name}</strong>
-                        {dealer.slug_request_status === 'pending' && (
-                          <span className="status-badge status-badge--pending-url">
-                            URL Request Pending
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td data-label="Slug">{dealer.slug}</td>
-                    <td data-label="Primary Contact">{dealer.primary_contact_name || '—'}</td>
-                    <td data-label="Email">{dealer.email || '—'}</td>
-                    <td data-label="Phone">{dealer.phone || '—'}</td>
-                    <td data-label="Status">
+          <>
+            <p className="dealer-directory__count" role="status">{countText}</p>
+            <div className="dealer-directory__head" aria-hidden="true">
+              <span>Dealer</span>
+              <span>Primary contact</span>
+              <span>Status</span>
+            </div>
+            <ul className="dealer-directory" aria-label="Dealers">
+              {filteredDealers.map((dealer) => {
+                const visualizer = dealerVisualizerStatus(dealer)
+                const relationId = `dealer-relation-${dealer.id}`
+                const contactLine = [dealer.email, dealer.phone].filter(Boolean).join(' · ')
+                return (
+                  <li className={`dealer-entry${dealer.is_active ? '' : ' dealer-entry--disabled'}`} key={dealer.id}>
+                    <div className="dealer-entry__main">
+                      {/* One real link per entry. Its ::after stretches over the whole entry, so the row is one target. */}
+                      <Link
+                        className="dealer-entry__link"
+                        to={`/admin/dealers/${dealer.id}`}
+                        aria-describedby={relationId}
+                        onClick={onClearSuccess}
+                      >
+                        {dealer.company_name}
+                      </Link>
+                      <p className="dealer-entry__relation" id={relationId}>
+                        <span>{visualizer.label}</span>
+                        {dealer.slug.trim() && <span className="dealer-entry__url">{withoutProtocol(getDealerVisualizerDisplayUrl(dealer.slug.trim()))}</span>}
+                      </p>
+                      {(visualizer.note || dealer.slug_request_status === 'pending') && (
+                        <p className="dealer-entry__notes">
+                          {visualizer.note && <span className="dealer-entry__note">{visualizer.note}</span>}
+                          {dealer.slug_request_status === 'pending' && (
+                            <span className="status-badge status-badge--pending-url">URL Request Pending</span>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                    <div className="dealer-entry__contact">
+                      <span className="dealer-entry__contact-name">{dealer.primary_contact_name || '—'}</span>
+                      {contactLine && <span className="dealer-entry__contact-line">{contactLine}</span>}
+                    </div>
+                    <div className="dealer-entry__status">
                       <span className={`status-badge ${dealer.is_active ? 'status-badge--active' : 'status-badge--inactive'}`}>
                         {dealer.is_active ? 'Active' : 'Disabled'}
                       </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                    <span className="dealer-entry__action" aria-hidden="true">
+                      <span className="dealer-entry__action-text">View Dealer</span>
+                      <ChevronRight />
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
         )}
       </section>
     </div>

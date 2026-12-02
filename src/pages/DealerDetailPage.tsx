@@ -11,6 +11,8 @@ import { DealerDetailSectionNav } from '../components/DealerDetailSectionNav'
 import { DealerCrmIntegrations } from '../components/DealerCrmIntegrations'
 import { DoorBuilderLeadWebhook } from '../components/DoorBuilderLeadWebhook'
 import { DealerSetupChecklist } from '../components/DealerSetupChecklist'
+import { DealerManagementHub } from '../components/DealerManagementHub'
+import { DealerVisualizerLink } from '../components/DealerVisualizerLink'
 import { DisableDealerDialog } from '../components/DisableDealerDialog'
 import { DealerOutlineIcon } from '../components/DealerOutlineIcon'
 import { dealerSectionFromLegacyHash, dealerSectionFromPathname, dealerSectionHref, dealerDetailSections, scrollToDealerDetailTarget } from '../components/dealerDetailSections'
@@ -247,7 +249,6 @@ export function DealerDetailPage({
   const sectionTitle = sectionPath === 'company/edit' ? 'Edit company' : section.label
   const website = dealer.website?.trim() ?? ''
   const visualizerUrl = getDealerVisualizerDisplayUrl(dealer.slug)
-  const headerHref = website || visualizerUrl
 
   return (
     <div className="page-content dealer-detail-page">
@@ -260,12 +261,14 @@ export function DealerDetailPage({
         </nav>
         <div className="dd-heading__row">
           <div className="dd-heading__copy">
-            <p className="dd-open-section">{sectionTitle}</p>
             <h1>{dealer.company_name}</h1>
-            <a className="dd-website" href={headerHref} target="_blank" rel="noreferrer">
-              <DealerOutlineIcon name="external" />
-              <span>{headerHref}</span>
-            </a>
+            {website ? (
+              <a className="dd-website" href={website} target="_blank" rel="noreferrer">
+                <DealerOutlineIcon name="external" />
+                <span>{website}</span>
+                <span className="sr-only"> (dealer website, opens in a new tab)</span>
+              </a>
+            ) : null}
             <div className="dd-meta">
               <StatusBadge active={dealer.is_active} />
               <span className="dd-meta__item">Dealer ID: {dealer.id}</span>
@@ -331,6 +334,8 @@ export function DealerDetailPage({
         </div>
       )}
 
+      <DealerVisualizerLink key={dealer.id} dealer={dealer} />
+
       <div className="dd-section-bar">
         <DealerDetailSectionNav
           dealerId={dealer.id}
@@ -352,6 +357,11 @@ export function DealerDetailPage({
       <div className="dealer-detail-page__sections">
         {sectionPath === '' && (
           <>
+            <DealerManagementHub
+              dealerId={dealer.id}
+              canManageDealerCredentials={canManageDealerCredentials}
+              canManageDealerUsers={canManageDealerUsers}
+            />
             <section className="content-card dd-section" aria-labelledby="dealer-summary-heading">
               <DealerSectionHeader icon="building" eyebrow="Dealer" title="Dealer summary" headingId="dealer-summary-heading" description="Key details for this dealer. Use the tabs to change a setting." />
               <dl className="dd-rows">
