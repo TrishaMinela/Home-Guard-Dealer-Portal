@@ -1,0 +1,66 @@
+/* The shared Portal dialog: a centered card with a fixed header (title and X), one inner scroll area,
+   and an optional fixed footer. The scrollbar belongs to the body, so it sits inside the card's border. */
+.portal-modal {
+  --modal-width: 600px;
+  width: min(var(--modal-width), calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px);
+  margin: auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--color-border); border-radius: 16px;
+  color: var(--color-ink); background: #fff; box-shadow: 0 24px 80px rgba(5, 4, 11, .28);
+}
+.portal-modal[open] { display: flex; flex-direction: column; }
+.portal-modal::backdrop { background: rgba(5, 4, 11, .58); backdrop-filter: blur(2px); }
+.portal-modal--sm { --modal-width: 480px; }
+.portal-modal--md { --modal-width: 600px; }
+.portal-modal--lg { --modal-width: 760px; }
+.portal-modal--xl { --modal-width: 960px; }
+
+.portal-modal__header {
+  flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  padding: 16px 14px 14px 24px; border-bottom: 1px solid var(--color-border); background: #fff;
+}
+.portal-modal__titles { min-width: 0; padding-top: 6px; }
+.portal-modal__titles h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.portal-modal__titles p { margin: 4px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.5; }
+.portal-modal__close {
+  flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 1px solid transparent; border-radius: 10px; color: var(--color-muted); background: transparent; cursor: pointer;
+}
+.portal-modal__close svg { width: 20px; height: 20px; }
+.portal-modal__close:hover:not(:disabled) { color: var(--color-ink); border-color: var(--color-border); background: var(--color-canvas); }
+.portal-modal__close:disabled { cursor: not-allowed; opacity: .45; }
+.portal-modal :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid rgba(248, 211, 14, .85); outline-offset: 2px; }
+
+.portal-modal__body {
+  position: relative; /* contains visually hidden inputs, so they scroll with the body and never scroll the dialog itself */
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 20px 24px; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent;
+}
+.portal-modal__body::-webkit-scrollbar { width: 10px; }
+.portal-modal__body::-webkit-scrollbar-thumb { border: 2px solid #fff; border-radius: 999px; background: var(--color-border-strong); }
+.portal-modal__footer {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 14px 24px; border-top: 1px solid var(--color-border); background: #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-modal[open] { animation: portal-modal-in .16s ease-out; }
+  .portal-modal[open]::backdrop { animation: portal-modal-fade .16s ease-out; }
+}
+@keyframes portal-modal-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes portal-modal-fade { from { opacity: 0; } }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .portal-modal__close { width: 44px; height: 44px; }
+  .portal-modal__footer .button { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .portal-modal { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-radius: 14px; }
+  .portal-modal--lg, .portal-modal--xl { width: 100vw; max-height: 100dvh; border: 0; border-radius: 0; }
+  .portal-modal__header { padding: 12px 8px 12px 16px; }
+  .portal-modal__titles h2 { font-size: 18px; }
+  .portal-modal__body { padding: 16px; }
+  .portal-modal__footer { display: grid; grid-template-columns: 1fr 1fr; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .portal-modal__footer .button { width: 100%; }
+  .portal-modal--sm .portal-modal__footer { grid-template-columns: 1fr; }
+  .portal-modal--sm .portal-modal__footer > :last-child { order: -1; }
+}

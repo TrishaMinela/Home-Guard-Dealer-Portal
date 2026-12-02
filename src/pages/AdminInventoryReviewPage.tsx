@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { ModalFrame } from '../components/modal/ModalFrame'
 import { Link } from 'react-router-dom'
 import { changeLabels, useCatalogReview, type CatalogChange } from '../hooks/useCatalogReview'
 import { supabase } from '../lib/supabase'
@@ -19,7 +20,7 @@ export function AdminInventoryReviewPage() {
   const [checking, setChecking] = useState(false)
   const [message, setMessage] = useState('')
   const [publishError, setPublishError] = useState('')
-  const modal = useRef<HTMLDialogElement>(null)
+  const [publishOpen, setPublishOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const changes = data?.changes ?? []
   const styleIds = [...new Set(changes.map(change => change.styleId))]
@@ -32,15 +33,15 @@ export function AdminInventoryReviewPage() {
     setChecking(true); setPublishError(''); setMessage('')
     const latest = await refresh()
     setChecking(false)
-    if (latest && latest.changes.length && !latest.errors.length) modal.current?.showModal()
+    if (latest && latest.changes.length && !latest.errors.length) setPublishOpen(true)
   }
   async function publish() {
     if (!data || publishing) return
     setPublishing(true); setPublishError('')
     const result = await supabase.rpc('publish_door_catalog', { p_revision: data.revision.id, p_fingerprint: data.fingerprint })
     setPublishing(false)
-    if (result.error) { setPublishError(result.error.message); modal.current?.close(); await refresh(); return }
-    modal.current?.close()
+    if (result.error) { setPublishError(result.error.message); setPublishOpen(false); await refresh(); return }
+    setPublishOpen(false)
     setMessage('Catalog published. A fresh DRAFT is ready for future edits. The customer Door Builder has not been switched to Supabase.')
     setStyleFilter(''); setTypeFilter('')
     await refresh()
@@ -74,13 +75,21 @@ export function AdminInventoryReviewPage() {
       </section>)}
       <section className="content-card inventory-publication-history"><h2>Publication history</h2>{!data.history.length ? <p>No catalog has been published yet.</p> : <div className="inventory-history-scroll"><table><thead><tr><th>Revision</th><th>Published</th><th>Published by</th><th>Source revision</th><th>Changes</th><th>Status</th></tr></thead><tbody>{data.history.map(item => <tr key={item.id}><td>{item.id}</td><td>{date(item.published_at)}</td><td>{item.published_by ?? 'Not recorded'}</td><td>{item.base_revision_id ?? 'Initial catalog'}</td><td>{item.publication_change_count ?? 'Not recorded'}</td><td>{item.status === 'published' ? 'Current' : 'Historical'}</td></tr>)}</tbody></table></div>}</section>
     </>}
-    <dialog className="inventory-publish-dialog" ref={modal} aria-labelledby="inventory-publish-title" onClose={() => trigger.current?.focus()}
-      onCancel={event => { if (publishing) event.preventDefault() }}
-      onClick={event => { if (publishing || event.target !== event.currentTarget) return; const r=event.currentTarget.getBoundingClientRect(); if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) modal.current?.close() }}>
-      <h2 id="inventory-publish-title">Publish Door Catalog?</h2><p>You are about to publish the reviewed draft:</p>
+    <ModalFrame
+      open={publishOpen}
+      title="Publish Door Catalog?"
+      size="md"
+      className="inventory-publish-dialog"
+      // Publishing changes the backend catalog, so a click on the backdrop must not answer it.
+      dismissOnBackdrop={false}
+      busy={publishing}
+      returnFocusRef={trigger}
+      onRequestClose={() => { if (!publishing) setPublishOpen(false) }}
+      footer={<><button type="button" className="button button--outline" disabled={publishing} onClick={() => setPublishOpen(false)}>Cancel</button><button type="button" className="button button--primary" disabled={publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish'}</button></>}
+    >
+      <p>You are about to publish the reviewed draft:</p>
       <ul><li>{styleIds.length} Door Styles changed</li><li>{availabilityCount} availability changes</li><li>{imageCount} image replacements</li><li>{changes.length} total pending changes</li></ul>
       <p>This revision becomes the current published catalog. A new editable DRAFT will be created from it. Existing publication history is preserved.</p><p>The customer Door Builder remains on local inventory.</p>
-      <div><button autoFocus type="button" className="button button--outline" disabled={publishing} onClick={() => modal.current?.close()}>Cancel</button><button type="button" className="button button--primary" disabled={publishing} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish'}</button></div>
-    </dialog>
+    </ModalFrame>
   </div>
 }

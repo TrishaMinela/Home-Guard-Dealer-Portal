@@ -74,19 +74,19 @@ test('the disable confirmation stays above the page at every width and scroll po
       const centerY = box.y + box.height / 2
       assert.ok(Math.abs(centerX - viewport.width / 2) < 24, `${width} horizontal center`)
       assert.ok(Math.abs(centerY - viewport.height / 2) < 80, `${width} vertical center`)
-      const topmost = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="dialog"]')?.getAttribute('role') ?? document.elementFromPoint(x, y)?.className, { x: centerX, y: centerY })
+      const topmost = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('dialog')?.tagName.toLowerCase() ?? document.elementFromPoint(x, y)?.className, { x: centerX, y: centerY })
       assert.equal(topmost, 'dialog', `${width} scrolled=${scrolled} topmost ${topmost}`)
       const covered = await page.evaluate(() => {
         const nav = document.querySelector('.dealer-detail-nav')
         if (!nav) return 'missing-nav'
         const rect = nav.getBoundingClientRect()
         const hit = document.elementFromPoint(rect.left + 20, rect.top + 10)
-        return hit?.closest('.disable-dealer-modal') ? 'backdrop' : hit?.className ?? 'none'
+        // Under a modal dialog the page behind is inert: the sticky nav cannot be hit, the backdrop is.
+        return hit?.closest('.dealer-detail-nav') ? 'nav' : 'backdrop'
       })
       assert.equal(covered, 'backdrop', `${width} sticky nav ${covered}`)
-      const backdrop = await page.locator('.disable-dealer-modal').boundingBox()
-      assert.ok(backdrop && backdrop.width >= viewport.width - 1 && backdrop.height >= viewport.height - 1)
-      assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden')
+      // A native modal dialog: the page behind is inert and the page scroll is locked.
+      assert.equal(await page.evaluate(() => document.querySelector('dialog:modal') != null && getComputedStyle(document.body).overflowY), 'hidden')
       await page.mouse.wheel(0, 400)
       assert.equal(await scroller.evaluate((element) => element.scrollTop), before)
       await page.keyboard.press('Escape')
@@ -98,12 +98,19 @@ test('the disable confirmation stays above the page at every width and scroll po
   }
 
   const { dialog } = await openAt(page, 390, true)
+  // Focus starts on Cancel (the safe choice). Tab order is X, Cancel, Disable, and it wraps inside the dialog.
+  const label = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent)
+  assert.equal(await label(), 'Cancel')
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Disable')
+  assert.equal(await label(), 'Disable')
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Cancel')
+  assert.equal(await label(), 'Close')
+  await page.keyboard.press('Tab')
+  assert.equal(await label(), 'Cancel')
   await page.keyboard.press('Shift+Tab')
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Disable')
+  assert.equal(await label(), 'Close')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await label(), 'Disable')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(updates.length, 0)
@@ -113,7 +120,12 @@ test('the disable confirmation stays above the page at every width and scroll po
   await backdropDialog.waitFor()
   await backdropDialog.locator('h2').click()
   assert.equal(await backdropDialog.isVisible(), true)
+  // Destructive: a click on the dimmed backdrop must NOT dismiss it (popup standard). Cancel, the X and Escape do.
   await page.mouse.click(8, 8)
+  await page.waitForTimeout(250)
+  assert.equal(await backdropDialog.isVisible(), true)
+  assert.equal(updates.length, 0)
+  await backdropDialog.getByRole('button', { name: 'Close' }).click()
   await backdropDialog.waitFor({ state: 'hidden' })
   await page.waitForFunction(() => document.activeElement?.textContent === 'Disable Dealer')
   assert.equal(updates.length, 0)

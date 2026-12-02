@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   WELCOME_TITLE,
@@ -16,6 +16,7 @@ import {
   type TutorialStepId,
   type TutorialStatus,
 } from '../features/welcome-tutorial/tutorial'
+import { useDialogBehavior } from './modal/useDialogBehavior'
 import '../styles/welcomeTutorial.css'
 
 export type TutorialPersistence = {
@@ -156,10 +157,6 @@ const icons: Record<TutorialStepId, ReactNode> = {
   marketing: <><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13" /></>,
 }
 
-function focusable(root: HTMLElement) {
-  return [...root.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
-}
-
 type DialogProps = {
   role: DealerTutorialRole
   /** Index of the step the user left at, or null to start at the beginning. */
@@ -174,25 +171,15 @@ function WelcomeTutorialDialog({ role, resumeAt, onClose }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const stepHeading = useRef<HTMLHeadingElement>(null)
-  const previousFocus = useRef<HTMLElement | null>(null)
   const titleId = useId()
   const descriptionId = useId()
   const step = steps[index]
   const last = index === steps.length - 1
 
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    if (!element.open) element.showModal()
-    document.body.classList.add('has-dialog')
-    heading.current?.focus()
-    return () => {
-      document.body.classList.remove('has-dialog')
-      if (element.open) element.close()
-      previousFocus.current?.focus()
-    }
-  }, [])
+  // Same standard as every Portal dialog: Escape, the X and the backdrop all leave and keep the user's place.
+  // Focus starts on the title, stays inside, and returns to the button that opened it.
+  const leave = () => onClose('dismiss', resuming ? 0 : index)
+  const behavior = useDialogBehavior({ dialogRef: dialog, onRequestClose: leave, initialFocusRef: heading })
 
   function go(next: number) {
     setIndex(next)
@@ -200,22 +187,8 @@ function WelcomeTutorialDialog({ role, resumeAt, onClose }: DialogProps) {
     window.requestAnimationFrame(() => stepHeading.current?.focus())
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key === 'Tab') {
-      const items = focusable(event.currentTarget)
-      if (!items.length) return
-      const first = items[0]
-      const lastItem = items[items.length - 1]
-      const active = document.activeElement
-      if (event.shiftKey && (active === first || !event.currentTarget.contains(active) || active === heading.current)) {
-        event.preventDefault()
-        lastItem.focus()
-      } else if (!event.shiftKey && active === lastItem) {
-        event.preventDefault()
-        first.focus()
-      }
-      return
-    }
+  function onArrowKeys(event: KeyboardEvent<HTMLDialogElement>) {
+    if (!dialog.current?.contains(event.target as Node)) return
     if (resuming) return
     const target = event.target as HTMLElement
     if (target.closest('button') && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) return
@@ -231,9 +204,8 @@ function WelcomeTutorialDialog({ role, resumeAt, onClose }: DialogProps) {
       className="welcome-tutorial"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      onKeyDown={onKeyDown}
-      // Escape closes it and keeps the user's place. A click on the backdrop does nothing, so it never closes by accident.
-      onCancel={(event) => { event.preventDefault(); onClose('dismiss', resuming ? 0 : index) }}
+      {...behavior}
+      onKeyDown={(event) => { behavior.onKeyDown(event); onArrowKeys(event) }}
     >
       <div className="welcome-tutorial__frame">
         <header className="welcome-tutorial__head">
@@ -242,7 +214,7 @@ function WelcomeTutorialDialog({ role, resumeAt, onClose }: DialogProps) {
             <p className="eyebrow">Home Guard Dealer Portal</p>
             <h2 id={titleId} ref={heading} tabIndex={-1}>{WELCOME_TITLE}</h2>
           </div>
-          <button type="button" className="welcome-tutorial__close" aria-label="Close tutorial" onClick={() => onClose('dismiss', resuming ? 0 : index)}>×</button>
+          <button type="button" className="welcome-tutorial__close" aria-label="Close tutorial" onClick={leave}>×</button>
         </header>
         <div className="welcome-tutorial__body">
           {resuming && resumeStep ? (

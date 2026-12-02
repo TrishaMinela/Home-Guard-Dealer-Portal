@@ -1,30 +1,17 @@
-import { useEffect, useId, useRef } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import type { ResolvedMarketingBanner } from '../../features/marketing-banners/catalog.ts'
 import type { BannerLogoLayout } from '../../features/marketing-banners/logoLayout.ts'
 import type { DealerLogoVariant } from '../../features/marketing-banners/logos.ts'
+import { Modal } from '../Modal'
 import { BannerLogoEditor } from './BannerLogoEditor'
 import { BannerPreviewCanvas } from './BannerPreviewCanvas'
 
 type SharedDialogProps = {
   banner: ResolvedMarketingBanner | null
   onClose: () => void
-}
-
-function useBannerDialog(open: boolean) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const closeButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (open && !element.open) {
-      element.showModal()
-      window.requestAnimationFrame(() => closeButton.current?.focus())
-    } else if (!open && element.open) {
-      element.close()
-    }
-  }, [open])
-  return { dialog, closeButton }
+  /** The card button that opened the dialog, so focus returns there even when one dialog hands off to the other. */
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 function ManagementLink({ href, label }: { href: string; label: string }) {
@@ -32,6 +19,18 @@ function ManagementLink({ href, label }: { href: string; label: string }) {
   if (!href) return <p className="mbl-help">{label}</p>
   if (href.startsWith('/')) return <Link className="button button--outline" to={href}>{label}</Link>
   return <a className="button button--outline" href={href}>{label}</a>
+}
+
+/**
+ * Keeps the preview at the banner's own proportions but never taller than the space the dialog allows.
+ * This wrapper only sets a width; the preview inside is untouched and measures itself as before.
+ */
+/**
+ * Keeps the banner at its own proportions and short enough for the window. With the logo editor, only its banner stage is
+ * narrowed (CSS), so the Reset Position and size controls under it keep the whole row.
+ */
+function PreviewFit({ banner, editor = false, children }: { banner: ResolvedMarketingBanner; editor?: boolean; children: ReactNode }) {
+  return <div className={`mbl-preview-fit${editor ? ' mbl-preview-fit--editor' : ''}`} style={{ '--mbl-ratio': banner.width / banner.height } as CSSProperties}>{children}</div>
 }
 
 export function BannerPreviewDialog({
@@ -42,6 +41,7 @@ export function BannerPreviewDialog({
   onCustomize,
   onDownload,
   downloading,
+  returnFocusRef,
 }: SharedDialogProps & {
   logoUrl: string | null
   logoLayout?: BannerLogoLayout | null
@@ -49,28 +49,28 @@ export function BannerPreviewDialog({
   onDownload: () => void
   downloading: boolean
 }) {
-  const { dialog, closeButton } = useBannerDialog(Boolean(banner))
-  const titleId = useId()
   return (
-    <dialog ref={dialog} className="mbl-dialog" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose() }} onClose={onClose}>
-      {banner ? (
+    <Modal
+      open={Boolean(banner)}
+      title={banner?.headline ?? ''}
+      description={banner ? `Banner ${banner.slot} · ${banner.placementLabel}` : undefined}
+      size="lg"
+      className="mbl-dialog"
+      returnFocusRef={returnFocusRef}
+      onClose={onClose}
+      footer={banner ? (
         <>
-          <div className="mbl-dialog__header">
-            <p className="eyebrow">Banner {banner.slot}</p>
-            <h2 id={titleId}>{banner.headline}</h2>
-            <p className="mbl-help">{banner.placementLabel}.</p>
-          </div>
-          <div className="mbl-dialog__body">
-            <BannerPreviewCanvas templateUrl={banner.imageUrl} logoUrl={logoUrl} placement={banner.placement} logoLayout={logoLayout} label={`${banner.headline} preview`} />
-            <div className="mbl-dialog__actions">
-              <button className="button button--primary" type="button" onClick={onCustomize}>Customize Banner</button>
-              <button className="button button--outline" type="button" disabled={downloading || !logoUrl} onClick={onDownload}>{downloading ? 'Preparing PNG…' : 'Download'}</button>
-              <button ref={closeButton} className="button button--outline" type="button" onClick={onClose}>Close</button>
-            </div>
-          </div>
+          <button className="button button--outline" type="button" disabled={downloading || !logoUrl} onClick={onDownload}>{downloading ? 'Preparing PNG…' : 'Download'}</button>
+          <button className="button button--primary" type="button" onClick={onCustomize}>Customize Banner</button>
         </>
+      ) : undefined}
+    >
+      {banner ? (
+        <PreviewFit banner={banner}>
+          <BannerPreviewCanvas templateUrl={banner.imageUrl} logoUrl={logoUrl} placement={banner.placement} logoLayout={logoLayout} label={`${banner.headline} preview`} />
+        </PreviewFit>
       ) : null}
-    </dialog>
+    </Modal>
   )
 }
 
@@ -86,6 +86,7 @@ export function BannerCustomizeDialog({
   downloading,
   logoManagementHref,
   logoManagementLabel,
+  returnFocusRef,
 }: SharedDialogProps & {
   variants: DealerLogoVariant[]
   logoId: string | null
@@ -97,19 +98,42 @@ export function BannerCustomizeDialog({
   logoManagementHref: string
   logoManagementLabel: string
 }) {
-  const { dialog, closeButton } = useBannerDialog(Boolean(banner))
-  const titleId = useId()
   const selected = variants.find((item) => item.id === logoId) ?? variants[0] ?? null
   return (
-    <dialog ref={dialog} className="mbl-dialog" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose() }} onClose={onClose}>
-      {banner ? (
+    <Modal
+      open={Boolean(banner)}
+      title="Customize Banner"
+      description={banner ? `${banner.headline} · ${banner.width} × ${banner.height}` : undefined}
+      size="xl"
+      className="mbl-dialog mbl-dialog--customize"
+      returnFocusRef={returnFocusRef}
+      // Downloading is not a save, so nothing here needs a discard prompt today. Pass dirty when the editor holds unsaved edits.
+      onClose={onClose}
+      footer={banner ? (
         <>
-          <div className="mbl-dialog__header">
-            <p className="eyebrow">Customize banner {banner.slot}</p>
-            <h2 id={titleId}>{banner.headline}</h2>
-            <p className="mbl-help">The logo keeps its proportions, colors, and transparency. The download uses the same placement as this preview.</p>
+          <button className="button button--primary" type="button" disabled={!selected || downloading !== null} onClick={() => onDownload('png')}>{downloading === 'png' ? 'Preparing PNG…' : 'Download PNG'}</button>
+          <button className="button button--outline" type="button" disabled={!selected || downloading !== null} onClick={() => onDownload('jpeg')}>{downloading === 'jpeg' ? 'Preparing JPG…' : 'Download JPG'}</button>
+        </>
+      ) : undefined}
+    >
+      {banner ? (
+        <div className="mbl-customize">
+          <div className="mbl-customize__preview">
+            <PreviewFit banner={banner} editor={Boolean(selected)}>
+              {selected ? (
+                <BannerLogoEditor key={banner.slot} banner={banner} logoUrl={selected.url} layout={logoLayout} onLayoutChange={onLogoLayout} />
+              ) : (
+                <BannerPreviewCanvas
+                  templateUrl={banner.imageUrl}
+                  logoUrl={null}
+                  placement={banner.placement}
+                  label={`${banner.headline} with the selected logo`}
+                />
+              )}
+            </PreviewFit>
+            <p className="mbl-help">The logo keeps its proportions, colors, and transparency. The download uses the same placement as this preview. {banner.placementLabel}.</p>
           </div>
-          <div className="mbl-dialog__body">
+          <div className="mbl-customize__controls">
             {variants.length === 0 ? (
               <div className="mbl-empty">
                 <p>This dealership does not have a logo yet. Add one through the existing logo workflow, then return here to generate the banner.</p>
@@ -127,25 +151,9 @@ export function BannerCustomizeDialog({
                 ))}
               </fieldset>
             )}
-            {selected ? (
-              <BannerLogoEditor key={banner.slot} banner={banner} logoUrl={selected.url} layout={logoLayout} onLayoutChange={onLogoLayout} />
-            ) : (
-              <BannerPreviewCanvas
-                templateUrl={banner.imageUrl}
-                logoUrl={null}
-                placement={banner.placement}
-                label={`${banner.headline} with the selected logo`}
-              />
-            )}
-            <p className="mbl-help">{banner.placementLabel}. {banner.width} × {banner.height} template.</p>
-            <div className="mbl-dialog__actions">
-              <button className="button button--primary" type="button" disabled={!selected || downloading !== null} onClick={() => onDownload('png')}>{downloading === 'png' ? 'Preparing PNG…' : 'Download PNG'}</button>
-              <button className="button button--outline" type="button" disabled={!selected || downloading !== null} onClick={() => onDownload('jpeg')}>{downloading === 'jpeg' ? 'Preparing JPG…' : 'Download JPG'}</button>
-              <button ref={closeButton} className="button button--outline" type="button" onClick={onClose}>Close</button>
-            </div>
           </div>
-        </>
+        </div>
       ) : null}
-    </dialog>
+    </Modal>
   )
 }

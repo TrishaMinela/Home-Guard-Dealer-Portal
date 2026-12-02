@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { ModalFrame } from './modal/ModalFrame'
 
 type Props = {
   originalUrl: string
@@ -11,31 +11,30 @@ type Props = {
 }
 
 export function LogoBackgroundDialog({ originalUrl, removedUrl, reason, busy = false, onAccept, onKeep, onCancel }: Props) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !busy) onCancel()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onCancel])
-
   return (
-    <section className="content-card logo-background-dialog" role="dialog" aria-labelledby="logo-background-title">
-      <p className="eyebrow">Preview</p>
-      <h2 id="logo-background-title">Flat background removed</h2>
-      <p>{reason} Nothing is saved until you choose. Interior lettering that does not touch the outer edge stays. Cancel closes this preview and does not make either version active.</p>
+    <ModalFrame
+      open
+      title="Flat background removed"
+      size="lg"
+      className="logo-background-dialog"
+      // A choice with consequences for the uploaded file: Cancel, the X or Escape end it, a stray backdrop click does not.
+      dismissOnBackdrop={false}
+      busy={busy}
+      onRequestClose={() => { if (!busy) onCancel() }}
+      footer={<>
+        <button className="button button--outline" type="button" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button className="button button--outline" type="button" disabled={busy} onClick={onKeep}>Keep Original</button>
+        <button className="button button--primary" type="button" disabled={busy} onClick={onAccept}>Accept Transparent Logo</button>
+      </>}
+    >
+      <p className="logo-background-dialog__intro">{reason} Nothing is saved until you choose. Interior lettering that does not touch the outer edge stays. Cancel closes this preview and does not make either version active.</p>
       <div className="logo-background-dialog__grid">
         <Preview label="Before" url={originalUrl} />
         <Preview label="After, checkerboard" url={removedUrl} checker />
         <Preview label="After, light" url={removedUrl} tone="light" />
         <Preview label="After, dark" url={removedUrl} tone="dark" />
       </div>
-      <div className="page-actions">
-        <button className="button button--outline" type="button" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button className="button button--outline" type="button" disabled={busy} onClick={onKeep}>Keep Original</button>
-        <button className="button button--primary" type="button" disabled={busy} onClick={onAccept}>Accept Transparent Logo</button>
-      </div>
-    </section>
+    </ModalFrame>
   )
 }
 

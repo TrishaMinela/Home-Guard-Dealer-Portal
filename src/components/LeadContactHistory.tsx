@@ -10,6 +10,7 @@ import {
 } from '../utils/leadContacts'
 import { leadConfigurationSummary } from '../utils/leadConfiguration'
 import { LeadSubmissionDetails } from './LeadSubmissionDetails'
+import { useDialogBehavior } from './modal/useDialogBehavior'
 import '../styles/leadContacts.css'
 
 type RelatedContact = { contact: LeadContact; dealerName: string }
@@ -51,17 +52,8 @@ export function LeadContactHistory({
   const total = contact.submissions.length
   const dealerNames = [...new Set(contact.submissions.map(dealerNameFor))]
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    document.body.classList.add('has-dialog')
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.body.classList.remove('has-dialog')
-    }
-  }, [onClose])
+  const dialog = useRef<HTMLDialogElement>(null)
+  const handlers = useDialogBehavior({ dialogRef: dialog, onRequestClose: onClose })
 
   const reportedViews = useRef(new Set<string>())
   useEffect(() => {
@@ -87,10 +79,7 @@ export function LeadContactHistory({
   const allExpanded = expanded.length === total
 
   return (
-    <div className="lead-detail-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose()
-    }}>
-      <article className="lead-detail lead-contact" role="dialog" aria-modal="true" aria-labelledby="lead-detail-title">
+    <dialog ref={dialog} className="lead-detail lead-contact" aria-labelledby="lead-detail-title" {...handlers}>
         <header className="lead-detail__header">
           <div>
             <p className="eyebrow">Contact history</p>
@@ -175,7 +164,6 @@ export function LeadContactHistory({
             })}
           </ol>
         </div>
-      </article>
-    </div>
+    </dialog>
   )
 }

@@ -271,16 +271,42 @@ test('a newly invited Dealer Admin sees all five steps once; Finish stops it ope
   await context.close()
 })
 
-test('Skip Tutorial and Escape both stop it opening by itself; the backdrop never dismisses it', async () => {
+test('Skip Tutorial, Escape and a backdrop click all stop it opening by itself; leaving partway keeps the place', async () => {
+  // Popup standard (HDV-33): the dimmed backdrop closes it like Escape and the X. On the automatic first step that counts as skipping.
+  const backdropFirst = await openHarness({ tutorial: 'pending' })
+  await dialogOf(backdropFirst.page).waitFor()
+  assert.equal(await backdropFirst.page.evaluate(() => document.querySelector('dialog')?.matches(':modal')), true)
+  await backdropFirst.page.mouse.click(30, 450)
+  await dialogOf(backdropFirst.page).waitFor({ state: 'detached' })
+  assert.equal((await metaOf(backdropFirst.page, 'dealer_admin')).status, 'skipped')
+  await backdropFirst.page.reload({ waitUntil: 'networkidle' })
+  await backdropFirst.page.locator('.portal-main h1').first().waitFor()
+  await backdropFirst.page.waitForTimeout(300)
+  assert.equal(await dialogOf(backdropFirst.page).count(), 0)
+  await backdropFirst.context.close()
+
+  // Partway through, a backdrop click keeps the user's place exactly like Escape does.
+  const partway = await openHarness({ tutorial: 'pending' })
+  await dialogOf(partway.page).waitFor()
+  await toStep(partway.page, ADMIN_TITLES, 'Website Branding Studio')
+  await partway.page.mouse.click(30, 450)
+  await dialogOf(partway.page).waitFor({ state: 'detached' })
+  assert.deepEqual({ status: (await metaOf(partway.page, 'dealer_admin')).status, step: (await metaOf(partway.page, 'dealer_admin')).step }, { status: 'in_progress', step: 'branding' })
+  await partway.context.close()
+
   const { page, context } = await openHarness({ tutorial: 'pending' })
   const dialog = dialogOf(page)
   await dialog.waitFor()
-  // A click on the dimmed backdrop does nothing.
-  await page.mouse.click(30, 450)
+  // Pressing inside the popup and releasing on the backdrop (selecting text) does not close it.
+  const box = (await dialog.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(30, 450)
+  await page.mouse.up()
   await page.waitForTimeout(200)
   assert.equal(await dialog.count(), 1)
   // The page behind is inert while it is open.
-  assert.equal(await page.evaluate(() => document.elementFromPoint(30, 450)?.closest('dialog') != null || document.querySelector('dialog')?.matches(':modal')), true)
+  assert.equal(await page.evaluate(() => document.querySelector('dialog')?.matches(':modal')), true)
   await dialog.getByRole('button', { name: 'Skip Tutorial' }).click()
   await dialog.waitFor({ state: 'detached' })
   await page.reload({ waitUntil: 'networkidle' })

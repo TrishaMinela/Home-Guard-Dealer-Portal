@@ -111,28 +111,13 @@ input:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,102
 .button--danger-outline:hover:not(:disabled) { border-color: var(--color-error); background: rgba(165,42,42,.04); }
 .button--danger { color: var(--color-white); background: var(--color-error); }
 .button--danger:hover:not(:disabled) { background: #7f2020; }
-.confirmation-dialog {
-  width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
-  padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-card);
-  color: var(--color-ink); background: var(--color-white); box-shadow: 0 24px 80px rgba(5,4,11,.3);
-}
-.confirmation-dialog::backdrop { background: rgba(5,4,11,.58); backdrop-filter: blur(2px); }
-.confirmation-dialog__icon {
-  width: 42px; height: 42px; display: grid; place-items: center; margin: 28px 28px 0;
-  border-radius: 50%; color: var(--color-teal-dark); background: rgba(13,102,108,.1); font-size: 18px; font-weight: 800;
-}
-.confirmation-dialog__icon--danger { color: var(--color-error); background: rgba(165,42,42,.09); }
-.confirmation-dialog__copy { display: grid; gap: 11px; padding: 18px 28px 6px; }
-.confirmation-dialog__copy h2 { margin: 0; font-size: 23px; }
+.confirmation-dialog__copy { display: grid; gap: 12px; }
 .confirmation-dialog__copy > p { margin: 0; color: var(--color-muted); line-height: 1.6; }
 .confirmation-dialog__target {
   padding: 10px 12px; overflow-wrap: anywhere; border: 1px solid var(--color-border);
   border-radius: var(--radius-control); color: var(--color-ink) !important; background: var(--color-canvas); font-size: 13px; font-weight: 700;
 }
 .confirmation-dialog__error { color: var(--color-error) !important; }
-.confirmation-dialog__actions { display: flex; justify-content: flex-end; gap: 10px; padding: 20px 28px 28px; }
-.dealer-password-dialog { width: min(500px,calc(100vw - 32px)); }
-.dealer-password-dialog form { display: contents; }
 .dealer-password-field { display: grid; gap: 7px; color: var(--color-text); font-size: 12px; font-weight: 700; }
 .dealer-password-field input { width: 100%; min-height: 44px; }
 .dealer-admin-marketing { margin-top: 20px; padding: 0; scroll-margin-top: 22px; }
@@ -524,14 +509,17 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
   overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
 }
 .has-dialog { overflow: hidden; }
-.lead-detail-backdrop {
-  position: fixed; inset: 0; z-index: 120; display: flex; justify-content: flex-end;
-  padding-left: 24px; background: rgba(5,4,11,.54); backdrop-filter: blur(2px);
-}
+/* Contact history is a side sheet: the dialog is the panel, the dimmed backdrop is the native ::backdrop. */
+dialog.lead-detail::backdrop { background: rgba(5,4,11,.54); backdrop-filter: blur(2px); }
 .lead-detail {
   width: min(700px,100%); height: 100%; display: flex; flex-direction: column;
   background: var(--color-white); box-shadow: -20px 0 52px rgba(5,32,34,.22);
 }
+dialog.lead-detail {
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; max-width: 100%; max-height: none; height: 100dvh;
+  border: 0; color: var(--color-ink); overflow: hidden;
+}
+dialog.lead-detail:not([open]) { display: none; }
 .lead-detail__header {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;
   padding: 28px 30px 24px; border-bottom: 1px solid var(--color-border);
@@ -720,22 +708,7 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
   display: flex; justify-content: flex-end; gap: 10px; margin-top: 28px; padding: 20px 28px;
   border-top: 1px solid var(--color-border); background: rgba(223,228,227,.2);
 }
-.disable-dealer-modal {
-  position: fixed; inset: 0; z-index: 240; display: grid; place-items: center;
-  padding: 16px; background: rgba(5, 4, 11, .58); overflow: auto;
-}
-.disable-dealer-modal__dialog {
-  width: min(480px, 100%); max-height: calc(100dvh - 32px); overflow: auto; margin: auto;
-  padding: 22px; border: 1px solid rgba(165,42,42,.2); border-radius: var(--radius-card);
-  background: var(--color-white); box-shadow: 0 24px 80px rgba(5, 4, 11, .3);
-}
-.disable-dealer-modal__dialog h2 { margin: 0; font-size: 22px; }
-.disable-dealer-modal__dialog p { margin: 8px 0 0; color: var(--color-muted); font-size: 14px; line-height: 1.55; }
-.disable-dealer-modal__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-@media (max-width: 480px) {
-  .disable-dealer-modal__actions { align-items: stretch; flex-direction: column; }
-  .disable-dealer-modal__actions .button { width: 100%; }
-}
+.disable-dealer-modal__text { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.55; }
 .dealer-detail { overflow: hidden; }
 .dealer-detail__heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .dealer-detail__grid {
@@ -1335,7 +1308,6 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
     content: attr(data-label); color: var(--color-muted); font-size: 9px;
     font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
   }
-  .lead-detail-backdrop { padding: 0; }
   .lead-detail { width: 100%; }
   .lead-detail__header { padding: 22px 20px 18px; }
   .lead-detail__body { padding: 0 20px 28px; }
@@ -1346,10 +1318,6 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
   .login-page, .access-state, .invite-page { padding: 16px; }
   .login-card, .access-state__card { padding: 26px 22px; }
   .invite-card { padding: 26px 22px; }
-  .confirmation-dialog__icon { margin: 22px 22px 0; }
-  .confirmation-dialog__copy { padding: 16px 22px 4px; }
-  .confirmation-dialog__actions { display: grid; grid-template-columns: 1fr; padding: 18px 22px 22px; }
-  .confirmation-dialog__actions .button { width: 100%; }
   .door-style-card { grid-template-columns: 1fr; }
   .door-style-card__thumbnail { min-height: 220px; border-right: 0; border-bottom: 1px solid var(--color-border); }
   .door-style-card__thumbnail img { max-height: 190px; }
@@ -1443,7 +1411,7 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
 .logo-variant-preview__stage--header{border-bottom-width:4px}
 .logo-variant-preview__stage img{display:block;width:auto;height:auto;max-width:100%;max-height:56px;object-fit:contain;background:transparent}
 .logo-variant-preview__stage>span{color:var(--color-ink);font-size:12px;line-height:1.4}
-.logo-background-dialog{display:grid;gap:14px;margin:0 0 16px;padding:22px}
+.logo-background-dialog__intro{margin:0 0 14px;color:var(--color-muted);font-size:13px;line-height:1.6}
 .logo-background-dialog__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .logo-background-preview{display:grid;gap:6px;margin:0}
 .logo-background-preview figcaption{font-size:11px;font-weight:700}
@@ -1704,3 +1672,4 @@ body.admin-drawer-open { overflow: hidden; overscroll-behavior: none; }
 .access-denied .eyebrow { margin: 0; color: var(--color-error); }
 .access-denied .button { margin-top: 6px; }
 @media (max-width: 520px) { .access-denied { padding: 22px 18px; } .access-denied .button { width: 100%; } }
+@media (max-width: 640px), (pointer: coarse) { .lead-detail__close { width: 44px; height: 44px; } }

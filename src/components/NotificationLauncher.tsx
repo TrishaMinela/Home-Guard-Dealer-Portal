@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { NOTIFICATION_PAGE_SIZE, orderNotifications, unreadNotificationCount } from '../utils/notificationList'
 
@@ -35,11 +35,24 @@ export function NotificationLauncher({ notifications, error = '', onNotification
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
   const [visibleCount, setVisibleCount] = useState(NOTIFICATION_PAGE_SIZE)
+  const bell = useRef<HTMLButtonElement>(null)
   const ordered = orderNotifications(notifications)
   const visible = ordered.slice(0, visibleCount)
   const olderCount = ordered.length - visible.length
   const count = unreadNotificationCount(notifications)
   const badgeLabel = count > 99 ? '99+' : String(count)
+
+  // Escape closes the drawer and puts focus back on the bell, like every other Portal popup.
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('dialog:modal')) return
+      setIsOpen(false)
+      bell.current?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isOpen])
 
   function openNotification(notification: PortalNotification) {
     onNotificationOpen?.(notification)
@@ -112,6 +125,7 @@ export function NotificationLauncher({ notifications, error = '', onNotification
       )}
 
       <button
+        ref={bell}
         className="notification-bell"
         type="button"
         aria-label={isOpen ? 'Close notifications' : `Open notifications${count ? `, ${count} new` : ''}`}

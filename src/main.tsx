@@ -5,8 +5,10 @@ import App from './App.tsx'
 
 const root = document.getElementById('root')!
 const devHarness = import.meta.env.DEV ? window.location.hash : ''
-if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness' || devHarness === '#admin-settings-harness' || devHarness === '#internal-users-harness') {
-  const load = devHarness === '#internal-users-harness'
+if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness' || devHarness === '#admin-settings-harness' || devHarness === '#internal-users-harness' || devHarness === '#popup-harness') {
+  const load = devHarness === '#popup-harness'
+    ? import('./popupHarness.tsx').then(({ PopupHarness }) => <PopupHarness />)
+    : devHarness === '#internal-users-harness'
     ? import('./internalUsersHarness.tsx').then(({ InternalUsersHarness }) => <InternalUsersHarness />)
     : devHarness === '#admin-settings-harness'
     ? import('./adminSettingsHarness.tsx').then(({ AdminSettingsHarness }) => <AdminSettingsHarness />)

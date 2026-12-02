@@ -24,7 +24,6 @@
 .branding-customizer .dealer-form__actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-start; gap: 8px; width: auto; max-width: 100%; margin: 0; padding: 12px 0 0; background: #fff; }
 .branding-customizer .page-actions,
 .branding-customizer .logo-website-field__actions,
-.branding-customizer .appearance-confirm__actions { display: flex; flex-wrap: wrap; gap: 8px; width: auto; max-width: 100%; min-width: 0; }
 .branding-customizer .button,
 .branding-customizer .upload-button { max-width: 100%; white-space: normal; text-align: center; }
 .branding-customizer .typography-settings-grid,
