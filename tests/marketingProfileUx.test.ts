@@ -173,8 +173,8 @@ test('the first-time guide matches the studio controls and remembers Hide per us
   await showMe.nth(2).click()
   await page.getByLabel('Header color').waitFor()
   await showMe.nth(1).click()
-  await page.getByRole('heading', { name: 'Header', exact: true }).waitFor()
-  await page.getByRole('heading', { name: 'Hero', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Where should your logo appear?', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Header logo settings', exact: true }).waitFor()
 
   await guide.getByRole('button', { name: 'Hide guide' }).click()
   await page.getByRole('button', { name: /Show the 5-step setup guide/ }).waitFor()

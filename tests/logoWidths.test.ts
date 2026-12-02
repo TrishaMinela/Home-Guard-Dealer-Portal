@@ -122,8 +122,8 @@ async function heroLogo(page: playwright.Page) {
   })
 }
 
-async function chooseLocation(page: playwright.Page, area: 'header' | 'hero', value: 'primary' | 'secondary' | 'both' | 'none') {
-  await page.locator('label.studio-segment-option', { has: page.locator(`input[name="studio-location-${area}"][value="${value}"]`) }).click()
+async function choosePlacement(page: playwright.Page, value: 'header' | 'hero' | 'both' | 'none') {
+  await page.locator(`label.studio-placement__card[data-placement="${value}"]`).click()
 }
 
 const heroNumber = '#studio-primary-hero-width-number'
@@ -178,11 +178,11 @@ test('header and hero widths are independent, and moving the logo keeps both', a
   await page.locator(headerNumber).fill('150')
   assert.equal((await heroLogo(page)).width, 300, 'hero unchanged by the header width')
   // Hero None: the homepage header now shows the logo at the header width; the hero width is kept for later.
-  await chooseLocation(page, 'hero', 'none')
+  await choosePlacement(page, 'header')
   const header = await page.locator('.branding-studio__preview .db-appearance-preview > header img').evaluate((element) => (element as HTMLImageElement).offsetWidth)
   assert.equal(header, 150)
   assert.equal(await page.locator(heroNumber).count(), 0)
-  await chooseLocation(page, 'hero', 'primary')
+  await choosePlacement(page, 'both')
   assert.equal(await page.locator(heroNumber).inputValue(), '300')
   assert.equal(await page.locator(headerNumber).inputValue(), '150')
   assert.equal((await heroLogo(page)).width, 300)
@@ -266,7 +266,7 @@ test('if the logo save fails, no logo setting is saved and the draft stays for a
   const header = page.locator('fieldset.studio-variants', { has: page.locator(headerNumber) })
   await header.locator('label.studio-variant', { has: page.locator('input[value="black"]') }).click()
   await page.locator(headerNumber).fill('180')
-  await chooseLocation(page, 'hero', 'none')
+  await choosePlacement(page, 'header')
   await save(page).click()
   await page.getByText(/Logo settings failed/).first().waitFor()
   const rpcs = writes.filter((write) => write.url.includes('/rpc/'))
