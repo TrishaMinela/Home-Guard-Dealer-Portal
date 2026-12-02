@@ -143,6 +143,15 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
     logo_secondary_header_width: 150,
     logo_hero_width: 300,
   },
+  // Banner logo placement checks (TEST ONLY): three logo files with different shapes (wide, square, tall), so switching
+  // the logo version after positioning has to cope with a changed aspect ratio.
+  'banner-shapes': {
+    logo_url: shapes.wide,
+    logo_light_url: shapes.square,
+    logo_black_url: shapes.tall,
+    logo_generated_light_url: null,
+    logo_generated_black_url: null,
+  },
   // No logo in the Header or the Hero.
   none: {
     company_name: 'Prairie Sample Windows (TEST ONLY)',

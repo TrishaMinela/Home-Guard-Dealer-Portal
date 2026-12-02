@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { loadMarketingBanners } from '../../features/marketing-banners/bannerStore.ts'
 import { bannersInCategory, type BannerCategory, type BannerLibraryData, type ResolvedMarketingBanner } from '../../features/marketing-banners/catalog.ts'
 import { marketingBannerFilename } from '../../features/marketing-banners/filename.ts'
+import { readStoredLayouts, writeStoredLayouts, type BannerLogoLayout, type BannerLogoLayouts } from '../../features/marketing-banners/logoLayout.ts'
 import { automaticBannerLogo, dealerLogoVariants, type DealerLogoSource } from '../../features/marketing-banners/logos.ts'
 import { exportMarketingBanner } from '../../features/marketing-banners/renderBanner.ts'
 import '../../features/marketing-banners/marketing-banners.css'
@@ -17,6 +18,14 @@ type MarketingBannerLibraryProps = {
   initialCategory?: BannerCategory
   initialCustomizeSlot?: number | null
   loadBanners?: () => Promise<BannerLibraryData>
+}
+
+function browserSessionStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage
+  } catch {
+    return null
+  }
 }
 
 export function MarketingBannerLibrary({
@@ -37,6 +46,9 @@ export function MarketingBannerLibrary({
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  // Where this dealer placed the logo on each banner. Kept in this browser tab only (sessionStorage), as percentages
+  // of the template. It is never written to the database or to the dealer's branding.
+  const [layouts, setLayouts] = useState<BannerLogoLayouts>(() => readStoredLayouts(browserSessionStorage(), dealer.id))
   const tabFocus = useRef<BannerCategory | null>(null)
   const tabRefs = useRef<Partial<Record<BannerCategory, HTMLButtonElement | null>>>({})
   const baseId = useId()
@@ -59,6 +71,16 @@ export function MarketingBannerLibrary({
     })
     return () => { current = false }
   }, [loadBanners])
+
+  function changeLayout(slot: number, layout: BannerLogoLayout | null) {
+    setLayouts((current) => {
+      const next = { ...current }
+      if (layout) next[slot] = layout
+      else delete next[slot]
+      writeStoredLayouts(browserSessionStorage(), dealer.id, next)
+      return next
+    })
+  }
 
   useEffect(() => {
     if (!tabFocus.current) return
@@ -100,6 +122,7 @@ export function MarketingBannerLibrary({
         templateUrl: banner.imageUrl,
         logoUrl: selectedLogo.url,
         placement: banner.placement,
+        logoLayout: layouts[banner.slot] ?? null,
         format,
         filename: marketingBannerFilename({
           slot: banner.slot,
@@ -173,7 +196,7 @@ export function MarketingBannerLibrary({
                     }}
                   >
                     {selectedLogo ? (
-                      <BannerPreviewCanvas templateUrl={banner.imageUrl} logoUrl={selectedLogo.url} placement={banner.placement} label="" />
+                      <BannerPreviewCanvas templateUrl={banner.imageUrl} logoUrl={selectedLogo.url} placement={banner.placement} logoLayout={layouts[banner.slot] ?? null} label="" />
                     ) : (
                       <img src={banner.imageUrl} alt="" />
                     )}
@@ -206,6 +229,7 @@ export function MarketingBannerLibrary({
       <BannerPreviewDialog
         banner={previewBanner}
         logoUrl={selectedLogo?.url ?? null}
+        logoLayout={previewBanner ? layouts[previewBanner.slot] ?? null : null}
         downloading={busy === `${previewBanner?.slot ?? 0}-png`}
         onClose={() => setPreviewSlot(null)}
         onCustomize={() => { setCustomizeSlot(previewBanner?.slot ?? null); setPreviewSlot(null) }}
@@ -216,6 +240,8 @@ export function MarketingBannerLibrary({
         variants={variants}
         logoId={selectedLogo?.id ?? null}
         onLogoId={setLogoId}
+        logoLayout={customizeBanner ? layouts[customizeBanner.slot] ?? null : null}
+        onLogoLayout={(layout) => { if (customizeBanner) changeLayout(customizeBanner.slot, layout) }}
         downloading={busy === `${customizeBanner?.slot ?? 0}-png` ? 'png' : busy === `${customizeBanner?.slot ?? 0}-jpeg` ? 'jpeg' : null}
         logoManagementHref={logoManagementHref}
         logoManagementLabel={logoManagementLabel}

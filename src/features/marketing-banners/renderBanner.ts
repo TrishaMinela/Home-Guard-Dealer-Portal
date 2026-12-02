@@ -1,3 +1,4 @@
+import { logoLayoutRect, type BannerLogoLayout } from './logoLayout.ts'
 import { bannerCompositePlan, imageNeedsCors, type BannerCompositePlan, type BannerPlacement } from './placement.ts'
 
 export type RenderedBanner = BannerCompositePlan & {
@@ -14,15 +15,33 @@ export function loadDrawableImage(url: string): Promise<HTMLImageElement> {
   })
 }
 
-export async function renderMarketingBanner(input: {
+const imageCache = new Map<string, Promise<HTMLImageElement>>()
+
+/** Same as loadDrawableImage, but decodes each URL once so dragging a logo never reloads files. */
+export function loadCachedImage(url: string): Promise<HTMLImageElement> {
+  let cached = imageCache.get(url)
+  if (!cached) {
+    cached = loadDrawableImage(url)
+    imageCache.set(url, cached)
+    cached.catch(() => { imageCache.delete(url) })
+  }
+  return cached
+}
+
+/**
+ * Draws the banner at the template's native pixel size. The preview, the grid thumbnails and the PNG and JPG
+ * downloads all go through this one function, so a download matches the preview exactly. A dealer layout, when
+ * present, replaces the template's suggested logo position; the logo's proportions are never changed.
+ */
+export function drawMarketingBanner(input: {
   canvas: HTMLCanvasElement
-  templateUrl: string
-  logoUrl: string | null
+  template: HTMLImageElement
+  logo: HTMLImageElement | null
   placement: BannerPlacement
+  logoLayout?: BannerLogoLayout | null
   format: 'png' | 'jpeg'
-}): Promise<BannerCompositePlan> {
-  const template = await loadDrawableImage(input.templateUrl)
-  const logo = input.logoUrl ? await loadDrawableImage(input.logoUrl) : null
+}): BannerCompositePlan {
+  const { template, logo } = input
   const plan = bannerCompositePlan({
     placement: input.placement,
     imageWidth: template.naturalWidth,
@@ -31,6 +50,13 @@ export async function renderMarketingBanner(input: {
     logoHeight: logo?.naturalHeight ?? 0,
     scale: 1,
   })
+  if (logo && input.logoLayout && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
+    plan.logo = logoLayoutRect(input.logoLayout, {
+      templateWidth: template.naturalWidth,
+      templateHeight: template.naturalHeight,
+      aspect: logo.naturalWidth / logo.naturalHeight,
+    })
+  }
   const canvas = input.canvas
   canvas.width = template.naturalWidth
   canvas.height = template.naturalHeight
@@ -48,6 +74,19 @@ export async function renderMarketingBanner(input: {
     context.drawImage(logo, plan.logo.x, plan.logo.y, plan.logo.width, plan.logo.height)
   }
   return plan
+}
+
+export async function renderMarketingBanner(input: {
+  canvas: HTMLCanvasElement
+  templateUrl: string
+  logoUrl: string | null
+  placement: BannerPlacement
+  logoLayout?: BannerLogoLayout | null
+  format: 'png' | 'jpeg'
+}): Promise<BannerCompositePlan> {
+  const template = await loadCachedImage(input.templateUrl)
+  const logo = input.logoUrl ? await loadCachedImage(input.logoUrl) : null
+  return drawMarketingBanner({ canvas: input.canvas, template, logo, placement: input.placement, logoLayout: input.logoLayout, format: input.format })
 }
 
 function canvasBlob(canvas: HTMLCanvasElement, type: string, quality?: number) {
@@ -74,6 +113,7 @@ export async function exportMarketingBanner(input: {
   templateUrl: string
   logoUrl: string
   placement: BannerPlacement
+  logoLayout?: BannerLogoLayout | null
   filename: string
   format: 'png' | 'jpeg'
 }): Promise<BannerCompositePlan> {

@@ -126,3 +126,49 @@
   .mbl-fields, .mbl-admin { grid-template-columns: 1fr; }
   .mbl-logo-option { grid-template-columns: 64px minmax(0, 1fr); }
 }
+
+/* Drag-and-drop logo placement in Customize Banner. The outline and handles are page elements, never part of the canvas or a download. */
+.mbl-logo-editor { display: grid; gap: 10px; min-width: 0; }
+.mbl-logo-editor__hint { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-ink); font-size: 13px; font-weight: 600; line-height: 1.45; }
+.mbl-logo-editor__icon { flex: none; color: var(--color-teal); }
+.mbl-logo-stage { position: relative; padding: 10px; min-width: 0; }
+.mbl-logo-stage__art { position: relative; overflow: hidden; border: 1px solid var(--color-border); border-radius: 10px; background: #eef2f1; }
+.mbl-logo-stage__art canvas { display: block; width: 100%; height: auto; }
+.mbl-logo-overlay { position: absolute; pointer-events: none; }
+.mbl-logo-frame {
+  position: absolute; box-sizing: border-box; pointer-events: auto; cursor: move; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  outline: 2px solid var(--color-teal); box-shadow: 0 0 0 1px rgba(255,255,255,.9), inset 0 0 0 1px rgba(255,255,255,.9);
+  border-radius: 2px;
+}
+.mbl-logo-frame::before { content: ''; position: absolute; inset: -6px; }
+.mbl-logo-frame:hover, .mbl-logo-stage.is-dragging .mbl-logo-frame { background: rgba(13,102,108,.12); }
+.mbl-logo-frame:focus-visible { outline: 3px solid rgba(248,211,14,.95); outline-offset: 1px; }
+.mbl-logo-handle {
+  position: absolute; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--color-teal);
+  border-radius: 3px; background: #fff; box-shadow: 0 1px 3px rgba(5,4,11,.3); touch-action: none;
+}
+.mbl-logo-handle::after { content: ''; position: absolute; inset: -10px; }
+.mbl-logo-frame--compact .mbl-logo-handle::after { inset: -2px; }
+.mbl-logo-handle--nw { top: -7px; left: -7px; cursor: nwse-resize; }
+.mbl-logo-handle--ne { top: -7px; right: -7px; cursor: nesw-resize; }
+.mbl-logo-handle--sw { bottom: -7px; left: -7px; cursor: nesw-resize; }
+.mbl-logo-handle--se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.mbl-logo-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
+.mbl-logo-size { display: flex; flex: 1 1 220px; align-items: center; gap: 12px; min-width: 0; color: var(--color-ink); font-size: 13px; font-weight: 700; }
+.mbl-logo-size span { flex: none; }
+.mbl-logo-size input[type='range'] { flex: 1; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--color-teal); cursor: pointer; }
+@media (pointer: coarse) {
+  .mbl-logo-handle { width: 18px; height: 18px; }
+  .mbl-logo-handle--nw { top: -10px; left: -10px; }
+  .mbl-logo-handle--ne { top: -10px; right: -10px; }
+  .mbl-logo-handle--sw { bottom: -10px; left: -10px; }
+  .mbl-logo-handle--se { right: -10px; bottom: -10px; }
+  .mbl-logo-handle::after { inset: -14px; }
+  .mbl-logo-frame--compact .mbl-logo-handle::after { inset: -4px; }
+}
+@media (max-width: 720px) {
+  .mbl-logo-stage { padding: 8px; }
+  .mbl-logo-controls .button { width: 100%; }
+  .mbl-logo-size { flex-basis: 100%; }
+}
