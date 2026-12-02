@@ -118,7 +118,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
     } else {
       await page.locator('.branding-studio__editor').evaluate((sheet) => { sheet.scrollTop = sheet.scrollHeight })
     }
-    for (const id of ['studio-footer-color', 'studio-button-color', 'studio-text-color']) {
+    for (const id of ['studio-footer-color', 'studio-button-color', 'studio-text-color', 'studio-accent-color', 'studio-accent-match']) {
       await page.locator(`#${id}`).scrollIntoViewIfNeeded()
       const r = await reachable(page, `#${id}`)
       assert.ok(r.inView && r.uncovered, `${id} is visible and not covered (${r.top}-${r.bottom} of ${height})`)

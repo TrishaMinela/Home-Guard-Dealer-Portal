@@ -8,6 +8,13 @@
  * Any other stored key, or a text value that is not black or white, keeps the previous
  * per-key mapping so an older JSON document does not change until it is saved again.
  * No database migration is required. The existing CHECK accepts these keys and values.
+ *
+ * accentColor is the dealer's Accent Color (Branding Studio > Colors). Omitted, empty, or 'primary'
+ * means "Match Button Color": the accent follows the saved Button color, including later changes.
+ * A HEX value is a custom accent that stays when the Button color changes. It is not part of the
+ * six simplified settings or the older per-key mapping, so it never switches a document's mode.
+ * Storing it needs the widened door_builder_appearance_is_valid() allow-list
+ * (supabase/proposed/NOT_APPLIED_20261202210000_door_builder_accent_color.sql in the Portal).
  */
 
 export const LEGACY_APPEARANCE_NOTICE = 'This dealer has older advanced color settings; saving will replace them with the simplified settings.'
@@ -16,6 +23,11 @@ export const DOOR_BUILDER_PRIMARY_FALLBACK = '#0d666c'
 export const DOOR_BUILDER_SECONDARY_FALLBACK = '#05040b'
 export const APPEARANCE_WHITE = '#ffffff'
 export const APPEARANCE_BLACK = '#000000'
+/** The root HGI Door Builder accent. Dealer pages use the dealer accent instead. */
+export const HGI_ACCENT = '#f8d30e'
+export const ACCENT_KEY = 'accentColor'
+/** Selected borders, underlines and step bars are UI marks: WCAG 1.4.11 asks for 3:1 against the surface. */
+export const ACCENT_MIN_CONTRAST = 3
 
 export const APPEARANCE_FIELDS = [
   { group: 'header', key: 'headerBackground', cssVar: '--db-header-background', label: 'Background' },
@@ -63,7 +75,7 @@ export type AppearanceGroupId = (typeof APPEARANCE_FIELDS)[number]['group']
 export type AppearanceToken = (typeof APPEARANCE_FIELDS)[number]['key']
 export type AppearanceReference = 'primary' | 'secondary'
 export type AppearanceValue = AppearanceReference | string
-export type DoorBuilderAppearance = Partial<Record<AppearanceToken, AppearanceValue>>
+export type DoorBuilderAppearance = Partial<Record<AppearanceToken | typeof ACCENT_KEY, AppearanceValue>>
 
 export const APPEARANCE_GROUP_LABELS: Record<AppearanceGroupId, string> = {
   header: 'Header',
@@ -96,7 +108,7 @@ export const SIMPLIFIED_GROUP_LABELS: Record<SimplifiedAppearanceGroup, string> 
 const SIMPLIFIED_KEYS = new Set<string>(SIMPLIFIED_APPEARANCE_FIELDS.map((field) => field.key))
 const SIMPLIFIED_TEXT_KEYS = new Set<string>(SIMPLIFIED_APPEARANCE_FIELDS.filter((field) => field.role === 'text').map((field) => field.key))
 
-const FIELD_KEYS = new Set<string>(APPEARANCE_FIELDS.map((field) => field.key))
+const FIELD_KEYS = new Set<string>([...APPEARANCE_FIELDS.map((field) => field.key), ACCENT_KEY])
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 
 export type BrandColorSource = {
@@ -137,6 +149,7 @@ export function orderedAppearance(config: DoorBuilderAppearance | null | undefin
     if (!value) continue
     next[field.key] = value
   }
+  if (config[ACCENT_KEY]) next[ACCENT_KEY] = config[ACCENT_KEY]
   return Object.keys(next).length > 0 ? next : null
 }
 
@@ -172,6 +185,8 @@ export function appearanceFromStorage(input: unknown): DoorBuilderAppearance | n
     const normalized = normalizeAppearanceValue(raw)
     if (normalized) next[field.key] = normalized
   }
+  const accent = typeof source[ACCENT_KEY] === 'string' ? normalizeAppearanceValue(source[ACCENT_KEY] as string) : null
+  if (accent) next[ACCENT_KEY] = accent
   return orderedAppearance(next)
 }
 
@@ -216,7 +231,7 @@ export function isSimplifiedTextColor(value: AppearanceValue | null | undefined)
 export function appearanceUsesLegacyMapping(config: DoorBuilderAppearance | null | undefined) {
   if (!config) return false
   for (const [key, value] of Object.entries(config)) {
-    if (!value) continue
+    if (!value || key === ACCENT_KEY) continue
     if (!SIMPLIFIED_KEYS.has(key)) return true
     if (SIMPLIFIED_TEXT_KEYS.has(key) && !isSimplifiedTextColor(value)) return true
   }
@@ -242,6 +257,8 @@ export function appearanceEditorPayload(config: DoorBuilderAppearance | null | u
     if (field.role === 'text' && !isSimplifiedTextColor(normalized)) continue
     next[field.key] = normalized
   }
+  const accent = config[ACCENT_KEY] ? normalizeAppearanceValue(config[ACCENT_KEY]) : null
+  if (accent) next[ACCENT_KEY] = accent
   return orderedAppearance(next)
 }
 
@@ -530,4 +547,54 @@ export function describeAppearanceValue(value: AppearanceValue | null | undefine
 
 export function missingAppearanceColumn(message: string | undefined) {
   return Boolean(message && /door_builder_appearance/i.test(message))
+}
+
+/** True when the accent follows the Button color: no accent saved, an empty draft, or 'primary'. */
+export function accentMatchesButton(config: DoorBuilderAppearance | null | undefined) {
+  const value = config?.[ACCENT_KEY]
+  return !value || value === 'primary'
+}
+
+function mixHex(from: string, to: string, amount: number) {
+  const channel = (hex: string, start: number) => Number.parseInt(hex.slice(start, start + 2), 16)
+  const mixed = [1, 3, 5].map((start) => Math.round(channel(from, start) + (channel(to, start) - channel(from, start)) * amount))
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`
+}
+
+/** The chosen accent, darkened (or lightened on dark surfaces) only as far as needed for 3:1 on every surface. */
+export function visibleAccent(hex: string, surfaces: string[] = [APPEARANCE_WHITE]) {
+  const color = normalizeHexColor(hex, HGI_ACCENT)
+  const backgrounds = surfaces.map((surface) => normalizeHexColor(surface, APPEARANCE_WHITE))
+  const meets = (candidate: string) => backgrounds.every((background) => contrastRatio(candidate, background) >= ACCENT_MIN_CONTRAST)
+  if (meets(color)) return color
+  for (const target of [APPEARANCE_BLACK, APPEARANCE_WHITE]) {
+    for (let step = 1; step <= 20; step += 1) {
+      const candidate = mixHex(color, target, step / 20)
+      if (meets(candidate)) return candidate
+    }
+  }
+  return color
+}
+
+export type DealerAccent = {
+  /** What the dealer chose: the custom HEX, or the Button color when matching. */
+  chosen: string
+  /** What the Door Builder paints. Same as chosen unless it was too faint on white or the main background. */
+  visible: string
+  /** Readable ink for text drawn on top of the visible accent. */
+  foreground: string
+  matchesButton: boolean
+  adjusted: boolean
+}
+
+/** One accent resolver for the Door Builder and the Portal preview, so both show the same color. */
+export function dealerAccent(config: DoorBuilderAppearance | null | undefined, brand: { primary: string; secondary: string }): DealerAccent {
+  const matchesButton = accentMatchesButton(config)
+  const custom = matchesButton ? null : resolveAppearanceValue(config?.[ACCENT_KEY], brand)
+  const chosen = custom ?? brand.primary
+  const surfaces = [APPEARANCE_WHITE]
+  const body = appearanceMode(config) === 'simple' ? resolveAppearanceValue(config?.bodyBackground, brand) : null
+  if (body) surfaces.push(body)
+  const visible = visibleAccent(chosen, surfaces)
+  return { chosen, visible, foreground: inkFor(visible), matchesButton: !custom, adjusted: visible !== chosen }
 }

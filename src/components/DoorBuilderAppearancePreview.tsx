@@ -9,6 +9,7 @@ import {
   appearanceCssVars,
   appearanceEditorPayload,
   appearanceMode,
+  dealerAccent,
   inkFor,
   resolveAppearanceValue,
   resolvedBrandColors,
@@ -162,6 +163,8 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
   const [scaledHeight, setScaledHeight] = useState(640)
   const brand = resolvedBrandColors({ primaryColor: dealer.primary_color, secondaryColor: dealer.secondary_color })
   const shown = appearanceEditorPayload(appearance)
+  // Selection highlights (active step, underlines, selected cards) use the dealer accent, like the live Door Builder.
+  const accent = dealerAccent(appearance, brand)
   const headerBackground = resolveAppearanceValue(shown?.headerBackground, brand) ?? brand.secondary
   const footerBackground = resolveAppearanceValue(shown?.footerBackground, brand) ?? brand.secondary
   const headingFont = dealer.heading_font_family ? fontStacks[dealer.heading_font_family] : ''
@@ -176,7 +179,9 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
     '--dealer-secondary': brand.secondary,
     '--dealer-secondary-foreground': inkFor(brand.secondary),
     '--peacock': brand.primary,
-    '--gold': '#f8d30e',
+    '--gold': accent.visible,
+    '--dealer-accent': accent.visible,
+    '--dealer-accent-foreground': accent.foreground,
     ...appearanceCssVars(shown, brand),
     ...(textColor ? { '--db-body-text': textColor, '--db-heading-text': textColor } : {}),
     ...(headingFont ? { '--db-preview-heading-font': headingFont } : {}),
@@ -429,7 +434,7 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
         {surface === 'find'
           ? (shown?.headerBackground
             ? 'Find My Door is using the header color from this draft. Other pages can use a different header. Nothing is published until you save.'
-            : 'Find My Door keeps a black header and gold line until a header color is saved. Homepage and Door Builder use the brand header. This preview does not change the live site.')
+            : 'Find My Door keeps a black header and accent line until a header color is saved. Homepage and Door Builder use the brand header. This preview does not change the live site.')
           : surface === 'homepage'
             ? 'The homepage header is shorter and has no color bar. The logo is in the header or above the headline, the same way the live site does it. Nothing is published until you save.'
             : 'The Door Builder and the visualizer share this header. It is 94px tall on desktop, with the brand colors and a color bar. Nothing is published until you save.'}
