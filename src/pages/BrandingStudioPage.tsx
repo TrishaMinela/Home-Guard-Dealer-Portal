@@ -5,11 +5,12 @@ import { DoorBuilderAppearancePreview } from '../components/DoorBuilderAppearanc
 import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSettings'
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
-import { LogoLocationStrip, StudioLogoManager } from '../components/StudioLogoManager'
+import { StudioLogoManager } from '../components/StudioLogoManager'
 import { getDealerVisualizerUrl } from '../config/visualizer'
-import { locationsForPlacement, placementAreas, placementOf, publishedLogoDraft, rememberLocations, LOGO_PLACEMENT_LABEL, type LogoPlacementChoice, type RememberedLocations } from '../features/branding-studio/logoPlacement'
-import { choiceColumns, logoChoicesChanged, logoLayoutChanges, logoLocationsChanged, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoLocations, savedLogoWidths, variantArgs, widthColumns, type LogoArea, type LogoChoiceKey, type LogoChoices, type LogoLayoutChanges, type LogoWidths } from '../features/branding-studio/logoChoices'
+import { defaultLogoChoice, locationsForPlacement, logoChoiceAvailable, logoDimensions, placementOf, publishedLogoDraft, sameLocations, simplePlacement, LOGO_PLACEMENT_LABEL, type LogoPlacementChoice } from '../features/branding-studio/logoPlacement'
+import { choiceColumns, logoChoicesChanged, logoLayoutChanges, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoWidths, variantArgs, widthColumns, type LogoArea, type LogoChoiceKey, type LogoChoices, type LogoLayoutChanges, type LogoWidths } from '../features/branding-studio/logoChoices'
 import { legacyColumnsForLocations, type LogoLocationChoice, type LogoLocationChoices } from '../utils/logoLocations'
+import { useLogoNaturalSize } from '../features/branding-studio/useLogoNaturalSize'
 import { STUDIO_SECTIONS, isLegacyBrandingTarget, runBrandingSave, studioSectionFromValue, type StudioSectionId } from '../features/branding-studio/sections'
 import { supabase } from '../lib/supabase'
 import '../styles/brandingStudio.css'
@@ -130,8 +131,6 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const [choicesDraft, setChoicesDraft] = useState<LogoChoices | null>(null)
   const [widthsDraft, setWidthsDraft] = useState<LogoWidths | null>(null)
   const [locationsDraft, setLocationsDraft] = useState<LogoLocationChoices | null>(null)
-  // Logo each location showed before "Where should your logo appear?" switched it off. Draft only, never saved.
-  const [rememberedLocations, setRememberedLocations] = useState<RememberedLocations>({})
   const [typographyDraft, setTypographyDraft] = useState<DealerTypographyValues | null>(null)
   const [appearanceDraft, setAppearanceDraft] = useState<DoorBuilderAppearance | null | undefined>(undefined)
   const [brandDraft, setBrandDraft] = useState<{ primary: string; secondary: string } | null>(null)
@@ -149,26 +148,48 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const secondaryLink = secondaryLinkDraft ?? dealer.logo_secondary_website_url ?? ''
 
   const widthsSupported = dealer.logo_widths_supported === true || (dealer.logo_widths_supported !== false && 'logo_header_width' in dealer)
-  const savedLocations = useMemo(() => savedLogoLocations(dealer), [dealer])
-  const locations = locationsDraft ?? savedLocations
-  const logoPlacement = placementOf(locations)
   const logoFiles = { primary: Boolean(dealer.logo_url), secondary: Boolean(dealer.logo_secondary_url) }
-  // Header/Hero logo choices (once their columns exist) also write the closest old spot and Logo 2 display,
-  // so a site that has not been updated yet still shows something sensible. Unchanged choices write nothing.
-  const pendingLocations = widthsSupported && logoLocationsChanged(savedLocations, locationsDraft) ? locationsDraft : null
-  const locationColumns = pendingLocations ? legacyColumnsForLocations(pendingLocations) : null
+  // Two placements only (Header or Hero). A saved Both / No Logo record is READ as Header (`saved.fallback`) and only
+  // rewritten when the dealer saves. See features/branding-studio/logoPlacement.ts.
+  const saved = useMemo(() => simplePlacement(dealer, { primary: Boolean(dealer.logo_url), secondary: Boolean(dealer.logo_secondary_url) }), [dealer])
+  const savedLocations = saved.locations
+  const locations = locationsDraft ?? savedLocations
   const savedPlacement: DealerLogoPlacement = dealer.logo_placement === 'header' ? 'header' : 'hero'
-  const placement = locationColumns?.logo_placement ?? placementDraft ?? savedPlacement
-  const display = locationColumns?.logo_display ?? displayDraft ?? normalizeLogoDisplay(dealer.logo_display)
+  const logoPlacement: LogoPlacementChoice = widthsSupported ? placementOf(locations) : (placementDraft ?? savedPlacement)
+  const savedDisplay = normalizeLogoDisplay(dealer.logo_display)
+  const logoChoice = widthsSupported
+    ? (locations[logoPlacement] === 'none' ? defaultLogoChoice(logoFiles) : locations[logoPlacement]) as Exclude<LogoLocationChoice, 'none'>
+    : (displayDraft ?? savedDisplay) === 'dual' ? 'both' : 'primary'
   const savedChoices = useMemo(() => savedLogoChoices(dealer), [dealer])
   const choices = choicesDraft ?? savedChoices
   const savedWidths = useMemo(() => savedLogoWidths(dealer), [dealer])
   const widths = widthsDraft ?? savedWidths
-  // Save publishes only the locations that show a logo. A location switched off keeps its saved colors and widths
-  // in the database; the draft keeps any edits so switching back before saving restores them.
+  // Save publishes only the location that shows the logo. The other location keeps its saved colors and widths in the
+  // database; the draft keeps any edits so switching back before saving restores them.
   const publishedChoices = choicesDraft && widthsSupported ? publishedLogoDraft(savedChoices, choicesDraft, locations) : choicesDraft
   const publishedWidths = widthsDraft && widthsSupported ? publishedLogoDraft(savedWidths, widthsDraft, locations) : widthsDraft
   const brand = brandDraft ?? { primary: dealer.primary_color ?? '', secondary: dealer.secondary_color ?? '' }
+  const usesLogo2 = logoChoice !== 'primary'
+  const otherDirty = (placementDraft != null && placementDraft !== savedPlacement)
+    || (displayDraft != null && displayDraft !== savedDisplay)
+    || logoChoicesChanged(savedChoices, publishedChoices, usesLogo2)
+    || logoWidthsChanged(savedWidths, publishedWidths, usesLogo2)
+    || (typographyDraft != null && JSON.stringify(typographyDraft) !== JSON.stringify(dealerTypographyValues(dealer)))
+    || (canEditAppearance && appearanceDraft !== undefined && !appearanceEquals(appearanceDraft, dealer.door_builder_appearance ?? null))
+    || (brandDraft != null && (brandDraft.primary !== (dealer.primary_color ?? '') || brandDraft.secondary !== (dealer.secondary_color ?? '')))
+    || linkChanged(primaryLinkDraft, dealer.logo_website_url)
+    || linkChanged(secondaryLinkDraft, dealer.logo_secondary_website_url)
+  const locationsEdited = widthsSupported && locationsDraft != null && !sameLocations(locationsDraft, savedLocations)
+  // A saved Both / No Logo record is rewritten as Header when the dealer saves anything on this page (or picks a placement).
+  const fallbackApplies = widthsSupported && saved.fallback != null && (locationsDraft != null || otherDirty)
+  const pendingLocations = locationsEdited || fallbackApplies ? locations : null
+  const dirty = otherDirty || pendingLocations != null
+  // Header/Hero logo choices (once their columns exist) also write the closest old spot and Logo 2 display,
+  // so a site that has not been updated yet still shows something sensible. Unchanged choices write nothing.
+  const previewLocations = widthsSupported ? (pendingLocations ?? (saved.fallback ? locations : null)) : null
+  const locationColumns = previewLocations ? legacyColumnsForLocations(previewLocations) : null
+  const placement = locationColumns?.logo_placement ?? placementDraft ?? savedPlacement
+  const display = locationColumns?.logo_display ?? displayDraft ?? savedDisplay
   const previewDealer = useMemo(() => ({
     ...dealer,
     primary_color: brand.primary || null,
@@ -177,7 +198,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     logo_display: display,
     ...(choicesDraft ? choiceColumns(choicesDraft) : {}),
     ...(widthsDraft ? widthColumns(widthsDraft) : {}),
-    ...(pendingLocations ? { logo_header_choice: pendingLocations.header, logo_hero_choice: pendingLocations.hero } : {}),
+    ...(previewLocations ? { logo_header_choice: previewLocations.header, logo_hero_choice: previewLocations.hero } : {}),
     ...(typographyDraft ? {
       heading_font_family: typographyDraft.headingFontFamily || null,
       heading_font_weight: typographyDraft.headingFontWeight ? Number(typographyDraft.headingFontWeight) : null,
@@ -186,19 +207,23 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
       body_font_weight: typographyDraft.bodyFontWeight ? Number(typographyDraft.bodyFontWeight) : null,
       body_font_size: typographyDraft.bodyFontSize ? Number(typographyDraft.bodyFontSize) : null,
     } : {}),
-  }), [brand.primary, brand.secondary, choicesDraft, dealer, display, pendingLocations, placement, typographyDraft, widthsDraft])
+  }), [brand.primary, brand.secondary, choicesDraft, dealer, display, placement, previewLocations, typographyDraft, widthsDraft])
   const appearance = appearanceDraft === undefined ? dealer.door_builder_appearance ?? null : appearanceDraft
-  const dirty = placement !== savedPlacement
-    || display !== normalizeLogoDisplay(dealer.logo_display)
-    || pendingLocations != null
-    || logoChoicesChanged(savedChoices, publishedChoices, display === 'dual')
-    || logoWidthsChanged(savedWidths, publishedWidths, display === 'dual')
-    || (typographyDraft != null && JSON.stringify(typographyDraft) !== JSON.stringify(dealerTypographyValues(dealer)))
-    || (canEditAppearance && appearanceDraft !== undefined && !appearanceEquals(appearanceDraft, dealer.door_builder_appearance ?? null))
-    || (brandDraft != null && (brandDraft.primary !== (dealer.primary_color ?? '') || brandDraft.secondary !== (dealer.secondary_color ?? '')))
-    || linkChanged(primaryLinkDraft, dealer.logo_website_url)
-    || linkChanged(secondaryLinkDraft, dealer.logo_secondary_website_url)
-  const showingSaved = previewSource === 'saved' && dirty
+  // The saved record (the live website) differs from what the two-option Studio shows when it is a Both / No Logo record.
+  const canCompareSaved = dirty || saved.fallback != null
+  const naturalPrimary = useLogoNaturalSize(dealer.logo_url)
+  const naturalSecondary = useLogoNaturalSize(dealer.logo_secondary_url)
+  const shownLocations = previewSource === 'saved' && canCompareSaved ? simplePlacement(dealer, logoFiles).locations : locations
+  const shownPlacement = placementOf(shownLocations)
+  const previewDims = logoDimensions(
+    shownPlacement,
+    shownLocations[shownPlacement],
+    previewSource === 'saved' && canCompareSaved ? savedWidths : widths,
+    { primary: naturalPrimary, secondary: naturalSecondary },
+    logoFiles,
+    mobile ? 390 : undefined,
+  )
+  const showingSaved = previewSource === 'saved' && canCompareSaved
   const canvasDealer = showingSaved ? dealer : previewDealer
   const canvasAppearance = showingSaved ? dealer.door_builder_appearance ?? null : appearance
 
@@ -282,13 +307,12 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     setChoicesDraft(null)
     setWidthsDraft(null)
     setLocationsDraft(null)
-    setRememberedLocations({})
     setTypographyDraft(null)
     setAppearanceDraft(undefined)
     setBrandDraft(null)
     setPrimaryLinkDraft(null)
     setSecondaryLinkDraft(null)
-    setMessage(widthsSupported ? `Draft discarded. Logo placement is back to ${LOGO_PLACEMENT_LABEL[placementOf(savedLocations)]}.` : 'Draft discarded.')
+    setMessage(widthsSupported ? `Draft discarded. Logo placement is back to ${LOGO_PLACEMENT_LABEL[saved.placement]}.` : 'Draft discarded.')
     setError('')
     setSaveAlert('')
   }
@@ -829,31 +853,34 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     setWidthsDraft((current) => ({ ...(current ?? savedWidths), [key]: value }))
   }
 
-  /** Choosing the Header or the Hero logo changes only that location's draft. The other location is untouched. */
-  function setLocation(area: LogoArea, choice: LogoLocationChoice) {
-    setLocationsDraft((current) => ({ ...(current ?? savedLocations), [area]: choice }))
-  }
-
   /**
-   * "Where should your logo appear?". Switches the Header and Hero on or off together. A location that is switched
-   * off remembers its logo (draft only) so switching it back restores it; colors and widths are never touched.
+   * Logo Placement: Header or Hero. The logo moves to the chosen spot and leaves the other, so only one is ever on.
+   * Colors and widths are separate columns per spot, so moving the logo never rewrites them.
    */
   function setPlacement(next: LogoPlacementChoice) {
-    if (next === logoPlacement) return
-    const remembered = rememberLocations(rememberedLocations, locations)
-    setRememberedLocations(remembered)
-    setLocationsDraft(locationsForPlacement(next, locations, remembered, logoFiles))
-    setFocusArea(placementAreas(next)[0] ?? null)
+    setFocusArea(next)
+    if (!widthsSupported) {
+      if (next !== placement) setPlacementDraft(next)
+      return
+    }
+    if (next === logoPlacement && saved.fallback == null) return
+    const current = locations[logoPlacement]
+    const logo = current !== 'none' && logoChoiceAvailable(current, logoFiles) ? current : defaultLogoChoice(logoFiles)
+    setLocationsDraft(locationsForPlacement(next, logo))
   }
 
-  /** Changing the homepage spot writes only the placement draft. Header and Hero choices are never touched. */
-  function changeSpot(next: DealerLogoPlacement) {
-    if (next === placement) return
-    setPlacementDraft(next)
+  /** Logo selection: Logo 1, Logo 2, or both side by side, in the chosen spot. */
+  function setLogoChoice(choice: Exclude<LogoLocationChoice, 'none'>) {
+    if (!widthsSupported) {
+      setDisplayDraft(choice === 'both' ? 'dual' : 'single')
+      return
+    }
+    if (choice === logoChoice && saved.fallback == null) return
+    setLocationsDraft(locationsForPlacement(logoPlacement, choice))
   }
 
   const sectionMeta = {
-    logos: ['Logos', widthsSupported ? 'Start with where your logo should appear. Placement, color and size wait for Save Changes. Logo files save right away.' : 'Logo files save right away. Spot, color and size choices wait for Save Changes.'],
+    logos: ['Logos', 'Changes wait for Save Changes. Logo files save right away.'],
     colors: ['Colors', 'Header, footer, button, and text. Reset returns a color to its default. Other saved colors stay as they are.'],
     typography: ['Typography', 'Headings and body type update the preview immediately.'],
   } as const
@@ -900,25 +927,15 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             dealer={dealer}
             draftDealer={previewDealer}
             choices={choices}
-            savedChoices={savedChoices}
             widths={widths}
-            savedWidths={savedWidths}
             widthsSupported={widthsSupported}
-            locations={locations}
-            savedLocations={savedLocations}
-            onLocation={setLocation}
             placement={logoPlacement}
-            savedPlacement={placementOf(savedLocations)}
+            logoChoice={logoChoice}
+            fallback={widthsSupported ? saved.fallback : null}
             onPlacement={setPlacement}
-            onFocusArea={setFocusArea}
-            spot={placement}
-            savedSpot={savedPlacement}
-            display={display}
-            savedDisplay={normalizeLogoDisplay(dealer.logo_display)}
+            onLogoChoice={setLogoChoice}
             primaryLink={primaryLink}
             secondaryLink={secondaryLink}
-            primaryLinkDirty={linkChanged(primaryLinkDraft, dealer.logo_website_url)}
-            secondaryLinkDirty={linkChanged(secondaryLinkDraft, dealer.logo_secondary_website_url)}
             uploading={uploading}
             removalNotice={removalNotice}
             actions={{
@@ -933,8 +950,6 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             }}
             onChoice={setChoice}
             onWidth={setWidth}
-            onSpot={changeSpot}
-            onDisplay={setDisplayDraft}
             onPrimaryLink={setPrimaryLinkDraft}
             onSecondaryLink={setSecondaryLinkDraft}
           />
@@ -989,23 +1004,22 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         <section className="branding-studio__preview" aria-label="Live preview">
           <div className="branding-studio__preview-card" data-logo-placement={panel === 'logos' && widthsSupported && !showingSaved ? logoPlacement : undefined}>
             <div className="branding-studio__preview-bar">
-              <strong>{showingSaved ? 'Saved production preview' : 'Draft preview'}</strong>
-              <div className="branding-studio__source" role="group" aria-label="Preview source">
-                <button type="button" aria-pressed={!showingSaved} onClick={() => setPreviewSource('draft')}>Draft</button>
-                <button type="button" className="is-saved" aria-pressed={showingSaved} disabled={!dirty} onClick={() => setPreviewSource('saved')}>Saved</button>
-              </div>
+              <strong>Website Preview</strong>
               <div className="branding-studio__toggles" role="group" aria-label="Preview width">
                 <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
                 <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</button>
               </div>
+              <div className="branding-studio__source" role="group" aria-label="Preview source">
+                <button type="button" aria-pressed={!showingSaved} onClick={() => setPreviewSource('draft')}>Draft</button>
+                <button type="button" className="is-saved" aria-pressed={showingSaved} disabled={!canCompareSaved} onClick={() => setPreviewSource('saved')}>Saved</button>
+              </div>
             </div>
-            <LogoLocationStrip
-              dealer={showingSaved ? dealer : { ...previewDealer, logo_display: display }}
-              choices={showingSaved ? savedChoices : choices}
-              widths={showingSaved ? savedWidths : widths}
-              spot={showingSaved ? savedPlacement : placement}
-            />
             <DoorBuilderAppearancePreview dealer={canvasDealer} appearance={canvasAppearance} surface="homepage" mobile={mobile} hideToolbar matchLiveDocument />
+            {panel === 'logos' && widthsSupported && previewDims.length ? (
+              <p className="branding-studio__dims" aria-live="polite" data-testid="logo-dimensions">
+                {showingSaved ? 'Saved' : LOGO_PLACEMENT_LABEL[logoPlacement]} logo{previewDims.length > 1 ? 's' : ''}: {previewDims.map((row) => `${previewDims.length > 1 ? `${row.label} ` : ''}${row.width} × ${row.height} px`).join(' + ')}{mobile ? ' on a phone' : ' on desktop'}
+              </p>
+            ) : null}
           </div>
         </section>
         <aside className="branding-studio__editor" aria-label="Branding settings" ref={editorBodyRef}>

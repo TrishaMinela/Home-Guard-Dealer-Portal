@@ -107,6 +107,7 @@ async function open(query: string, { role = 'admin', width = 1440, failLayout = 
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
   const page = await context.newPage()
+  page.setDefaultTimeout(5000)
   page.on('dialog', (dialog) => void dialog.accept())
   await page.goto(`http://127.0.0.1:${port}/?role=${role}&${query}&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   if (width < 1024) await page.getByRole('button', { name: 'Edit Settings' }).click()
@@ -145,8 +146,8 @@ test('a PSW-like large hero logo can be made smaller without a new file, and the
   assert.equal(after.attr, '300')
   assert.equal(after.width, 300)
   assert.ok(Math.abs(after.width / after.height - after.ratio) < 0.04, 'shape is kept')
-  assert.equal(await page.locator(headerNumber).inputValue(), '', 'header width untouched')
-  assert.match(await page.locator('.studio-where').textContent() ?? '', /300 px/)
+  assert.equal(await page.locator(headerNumber).count(), 0, 'only the selected spot shows a width control')
+  assert.match(await page.getByTestId('logo-dimensions').textContent() ?? '', /300/)
   assert.equal(await save(page).isDisabled(), false)
 
   // The slider shows and sets the same value.
@@ -171,26 +172,29 @@ test('a PSW-like large hero logo can be made smaller without a new file, and the
   await context.close()
 })
 
-test('header and hero widths are independent, and moving the logo keeps both', async () => {
+test('header and hero widths are independent, and switching the spot keeps both', async () => {
   const { page, context, writes } = await open('fixture=psw-like-saved')
   assert.equal(await page.locator(heroNumber).inputValue(), '300')
+  assert.equal(await page.locator(headerNumber).count(), 0, 'only the selected spot shows a width control')
+  await choosePlacement(page, 'header')
+  assert.equal(await page.locator(heroNumber).count(), 0)
   assert.equal(await page.locator(headerNumber).inputValue(), '200')
   await page.locator(headerNumber).fill('150')
-  assert.equal((await heroLogo(page)).width, 300, 'hero unchanged by the header width')
-  // Hero None: the homepage header now shows the logo at the header width; the hero width is kept for later.
-  await choosePlacement(page, 'header')
   const header = await page.locator('.branding-studio__preview .db-appearance-preview > header img').evaluate((element) => (element as HTMLImageElement).offsetWidth)
   assert.equal(header, 150)
-  assert.equal(await page.locator(heroNumber).count(), 0)
-  await choosePlacement(page, 'both')
-  assert.equal(await page.locator(heroNumber).inputValue(), '300')
-  assert.equal(await page.locator(headerNumber).inputValue(), '150')
+  await choosePlacement(page, 'hero')
+  assert.equal(await page.locator(heroNumber).inputValue(), '300', 'the hero width is kept while the header is selected')
   assert.equal((await heroLogo(page)).width, 300)
+  await choosePlacement(page, 'header')
+  assert.equal(await page.locator(headerNumber).inputValue(), '150', 'the header width draft is kept too')
+  assert.equal(writes.length, 0)
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
   const rpcs = writes.filter((write) => write.url.includes('/rpc/'))
   assert.deepEqual(rpcs.map((write) => write.url.split('/rpc/')[1]), ['update_my_dealer_logo_layout'])
-  assert.deepEqual(rpcs[0].body?.p_changes, { logo_header_width: 150, logo_hero_width: 300, logo_secondary_header_width: null, logo_secondary_hero_width: null }, 'moving back and forth saves no logo choice or placement')
+  const changes = rpcs[0].body?.p_changes as Record<string, unknown>
+  assert.equal(changes.logo_header_width, 150)
+  assert.equal(changes.logo_hero_width, 300, 'the unselected spot keeps its saved width')
   await context.close()
 })
 
@@ -202,10 +206,7 @@ test('Discard restores the saved widths, and Use automatic size goes back to the
   assert.equal(await page.locator(heroNumber).inputValue(), '300')
   assert.equal((await heroLogo(page)).width, 300)
   assert.equal(await save(page).isDisabled(), true)
-  await page.getByRole('button', { name: 'Use automatic size' }).first().click()
-  // The header width was the first saved one listed; the hero keeps 300 until its own button is used.
-  const heroField = page.locator('fieldset.studio-variants', { has: page.locator(heroNumber) })
-  await heroField.getByRole('button', { name: 'Use automatic size' }).click()
+  await page.getByRole('button', { name: 'Use automatic size' }).click()
   assert.equal(await page.locator(heroNumber).inputValue(), '')
   assert.equal((await heroLogo(page)).attr, null)
   assert.equal((await heroLogo(page)).width, 527)
@@ -214,7 +215,6 @@ test('Discard restores the saved widths, and Use automatic size goes back to the
   const rpc = writes.find((write) => write.url.includes('update_my_dealer_logo_layout'))
   const changes = rpc?.body?.p_changes as Record<string, unknown> | undefined
   assert.equal(changes?.logo_hero_width, null)
-  assert.equal(changes?.logo_header_width, null)
   await context.close()
 })
 
@@ -230,12 +230,10 @@ test('the mobile preview shrinks a saved width the same way the live site does',
 
 test('before the database update the width controls stay off and nothing else changes', async () => {
   const { page, context, writes } = await open('fixture=psw-like&widths=off')
-  assert.equal(await page.locator(heroNumber).isDisabled(), true)
-  assert.equal(await page.locator('#studio-primary-hero-width-range').isDisabled(), true)
-  await page.getByText('Logo width turns on after the website update is installed.').first().waitFor()
+  assert.equal(await page.locator('.studio-width, #studio-primary-hero-width-number, #studio-primary-hero-width-range').count(), 0, 'no size control until the width columns exist')
   assert.equal((await heroLogo(page)).width, 527)
   // Other choices still save; no width is written.
-  await page.locator('fieldset.studio-variants', { has: page.locator(heroNumber) }).locator('label.studio-variant', { has: page.locator('input[value="original"]') }).click()
+  await page.locator('fieldset.studio-variants').first().locator('label.studio-variant', { has: page.locator('input[value="original"]') }).click()
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
   assert.equal(writes.some((write) => write.url.includes('update_my_dealer_logo_widths') || write.url.includes('update_my_dealer_logo_layout')), false)
@@ -245,7 +243,8 @@ test('before the database update the width controls stay off and nothing else ch
 
 test('a low-contrast choice and a width save together; nothing blocks Save', async () => {
   const { page, context, writes } = await open('fixture=dual')
-  const header = page.locator('fieldset.studio-variants', { has: page.locator(headerNumber) })
+  await choosePlacement(page, 'header')
+  const header = page.locator('fieldset.studio-variants').first()
   await header.locator('label.studio-variant', { has: page.locator('input[value="black"]') }).click()
   await page.locator(headerNumber).fill('180')
   await header.getByText('may be hard to see').waitFor()
@@ -263,10 +262,10 @@ test('a low-contrast choice and a width save together; nothing blocks Save', asy
 
 test('if the logo save fails, no logo setting is saved and the draft stays for another try', async () => {
   const { page, context, writes } = await open('fixture=dual', { failLayout: true })
-  const header = page.locator('fieldset.studio-variants', { has: page.locator(headerNumber) })
+  await choosePlacement(page, 'header')
+  const header = page.locator('fieldset.studio-variants').first()
   await header.locator('label.studio-variant', { has: page.locator('input[value="black"]') }).click()
   await page.locator(headerNumber).fill('180')
-  await choosePlacement(page, 'header')
   await save(page).click()
   await page.getByText(/Logo settings failed/).first().waitFor()
   const rpcs = writes.filter((write) => write.url.includes('/rpc/'))
@@ -274,7 +273,8 @@ test('if the logo save fails, no logo setting is saved and the draft stays for a
   const changes = rpcs[0].body?.p_changes as Record<string, unknown>
   assert.equal(changes.logo_pages_variant, 'black')
   assert.equal(changes.logo_header_width, 180)
-  assert.equal(changes.logo_hero_choice, 'none')
+  assert.equal(changes.logo_header_choice, 'both')
+  assert.equal(changes.logo_hero_choice, 'none', 'Header is saved as header choice plus an empty hero')
   assert.equal(await save(page).isDisabled(), false, 'the unsaved changes are kept so Save can be tried again')
   assert.equal(await page.locator(headerNumber).inputValue(), '180')
   assert.equal(await header.locator('input[value="black"]').isChecked(), true)
@@ -303,6 +303,7 @@ test('members are shown Access Denied instead of the width controls', async () =
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
   const page = await context.newPage()
+  page.setDefaultTimeout(5000)
   await page.goto(`http://127.0.0.1:${port}/?role=member&fixture=psw-like-saved&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
   assert.equal(await page.locator('.branding-studio, #studio-location-header, #studio-location-hero, input[type="number"], input[type="file"]').count(), 0)

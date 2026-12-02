@@ -136,7 +136,7 @@ test('dual logo migration is additive and marketing banners stay on the first lo
   assert.match(migration, /logo-secondary\(-light\|-black\|-source\)\?/)
   assert.match(migration, /Rollback:/)
   assert.doesNotMatch(banners, /logo_secondary_/)
-  assert.match(studio, /name="studio-logo-display"/)
+  assert.match(studio, /name="studio-logo-choice"/)
   assert.match(studio, /Marketing banners do not use these choices/)
 })
 

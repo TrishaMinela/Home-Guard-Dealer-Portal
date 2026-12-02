@@ -152,6 +152,22 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
     logo_generated_light_url: null,
     logo_generated_black_url: null,
   },
+  // A second, different dealer (own slug) for the open-site link checks.
+  'other-dealer': {
+    company_name: 'Other Dealer (TEST ONLY)',
+    slug: 'other-dealer-test',
+  },
+  // Saved before the two-option Studio: the same logo in the Header AND the Hero ("Both"). Shown as Header until saved.
+  both: {
+    logo_header_choice: 'primary',
+    logo_hero_choice: 'primary',
+  },
+  // Saved Hero placement (the logo in the hero, none in the header).
+  'hero-only': {
+    logo_placement: 'hero',
+    logo_header_choice: 'none',
+    logo_hero_choice: 'primary',
+  },
   // No logo in the Header or the Hero.
   none: {
     company_name: 'Prairie Sample Windows (TEST ONLY)',
@@ -196,12 +212,23 @@ export function DealerPortalHarness() {
   // ?logo=wide|square|tall|small|large swaps Logo 1 for a synthetic shape. ?widths=off: width columns not installed yet.
   const shape = shapes[params.get('logo') ?? '']
   const widthsOff = params.get('widths') === 'off'
-  const [dealer, setDealer] = useState<DealerAccount>({
+  // ?persist=1 stands in for the database: a saved dealer survives a page reload (harness-only browser storage).
+  const persistKey = params.get('persist') === '1' ? `harness-dealer:${params.get('fixture') ?? 'default'}` : null
+  let persisted: Partial<DealerAccount> = {}
+  if (persistKey) {
+    try { persisted = JSON.parse(window.sessionStorage.getItem(persistKey) ?? '{}') as Partial<DealerAccount> } catch { persisted = {} }
+  }
+  const [dealer, setDealerState] = useState<DealerAccount>({
     ...sampleDealer,
     ...fixture,
     ...(shape ? { logo_url: shape, logo_generated_light_url: null, logo_generated_black_url: null } : {}),
     ...(widthsOff ? { logo_widths_supported: false, logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_header_choice: null, logo_hero_choice: null } : {}),
+    ...persisted,
   })
+  const setDealer = (next: DealerAccount) => {
+    if (persistKey) window.sessionStorage.setItem(persistKey, JSON.stringify(next))
+    setDealerState(next)
+  }
   return (
     <MemoryRouter initialEntries={[path]}>
       <PortalLayout
