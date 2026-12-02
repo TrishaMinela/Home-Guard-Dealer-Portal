@@ -83,7 +83,7 @@ test('Portal light-logo UI preserves custom override and generated fallback cont
   const studio = (await Promise.all(['../src/pages/BrandingStudioPage.tsx', '../src/components/StudioLogoManager.tsx'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')))).join('\n')
   assert.match(studio, /variantFile\(dealer\.logo_light_url, dealer\.logo_generated_light_url, dealer\.logo_generated_light_usable\)/)
   assert.match(studio, /resolveWhiteLogoUrl\(dealer\)/)
-  assert.match(studio, /Generate White/)
+  assert.match(studio, /Generate \$\{VARIANT_LABEL\[variant\]\}/)
   assert.match(studio, /Remove Custom White/)
 })
 

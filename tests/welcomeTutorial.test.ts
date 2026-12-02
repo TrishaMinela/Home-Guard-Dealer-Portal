@@ -117,7 +117,7 @@ test('every button opens a page its role may open: admin-only steps never reach 
 
 test('the tutorial names only controls that exist in the Portal', () => {
   const sources = ['src/pages/BrandingStudioPage.tsx', 'src/features/branding-studio/sections.ts'].map((file) => readFileSync(file, 'utf8')).join('\n')
-  for (const name of ['Save Changes', 'Colors', 'Draft preview']) assert.ok(sources.includes(name), name)
+  for (const name of ['Save Changes', 'Colors', 'Website Preview']) assert.ok(sources.includes(name), name)
   // Each action button's page has the heading the user lands on.
   const headings: Record<string, [string, string]> = { '/leads': ['src/pages/LeadsPage.tsx', '<h1>Leads</h1>'], '/marketing': ['src/pages/MarketingToolsPage.tsx', '<h1>Marketing Tools</h1>'], '/company': ['src/pages/DealerCompanyProfilePage.tsx', '<h1>Company Profile</h1>'], '/dashboard': ['src/pages/DashboardPage.tsx', '<h1>Welcome, '] }
   for (const [path, [file, heading]] of Object.entries(headings)) assert.ok(readFileSync(file, 'utf8').includes(heading), path)

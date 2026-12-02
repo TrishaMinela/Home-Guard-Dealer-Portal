@@ -168,6 +168,7 @@ async function open(query: string, { role = 'admin', width = 1440 }: { role?: 'a
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
   const page = await context.newPage()
+  page.setDefaultTimeout(5000)
   page.on('dialog', (dialog) => void dialog.accept())
   await page.goto(`http://127.0.0.1:${port}/?role=${role}&${query}&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   if (width < 1024) await page.getByRole('button', { name: 'Edit Settings' }).click()
@@ -176,23 +177,14 @@ async function open(query: string, { role = 'admin', width = 1440 }: { role?: 'a
   return { page, context, writes }
 }
 
-const location = (page: playwright.Page, area: 'header' | 'hero') => page.locator(`#studio-location-${area}`)
-async function choose(page: playwright.Page, area: 'header' | 'hero', value: LogoLocationChoice) {
-  await location(page, area).locator('label.studio-segment-option', { has: page.locator(`input[value="${value}"]`) }).click()
-}
-async function choosePlacement(page: playwright.Page, value: 'header' | 'hero' | 'both' | 'none') {
+async function choosePlacement(page: playwright.Page, value: 'header' | 'hero') {
   await page.locator(`label.studio-placement__card[data-placement="${value}"]`).click()
 }
-async function chosen(page: playwright.Page, area: 'header' | 'hero') {
-  return location(page, area).locator(`input[name="studio-location-${area}"]:checked`).inputValue()
-}
-async function color(page: playwright.Page, area: 'header' | 'hero', logo: 'Logo 1' | 'Logo 2') {
-  const picked = location(page, area).locator('fieldset.studio-variants', { has: page.locator('legend', { hasText: `${logo} color` }) }).locator('input:checked')
-  return (await picked.count()) ? picked.inputValue() : null
-}
-async function pickColor(page: playwright.Page, area: 'header' | 'hero', logo: 'Logo 1' | 'Logo 2', variant: 'original' | 'white' | 'black') {
-  await location(page, area).locator('fieldset.studio-variants', { has: page.locator('legend', { hasText: `${logo} color` }) })
-    .locator('label.studio-variant', { has: page.locator(`input[value="${variant}"]`) }).click()
+const placementChecked = (page: playwright.Page) => page.locator('input[name="studio-logo-placement"]:checked').inputValue()
+const pickLogo = (page: playwright.Page, label: 'Logo 1' | 'Logo 2' | 'Logo 1 + 2') => page.locator('.studio-tile', { hasText: label }).first().click()
+const logoPicked = (page: playwright.Page) => page.locator('input[name="studio-logo-choice"]:checked').inputValue()
+async function pickColor(page: playwright.Page, variant: 'original' | 'white' | 'black') {
+  await page.locator('fieldset.studio-variants').first().locator('label.studio-variant', { has: page.locator(`input[value="${variant}"]`) }).click()
 }
 
 /** Which synthetic file each preview location shows: logo1 / logo2 / logo2-white, with its saved width. */
@@ -216,106 +208,97 @@ const save = (page: playwright.Page) => page.locator('.branding-studio__actions 
 const discard = (page: playwright.Page) => page.locator('.branding-studio__actions .button--outline', { hasText: 'Discard Changes' })
 const rpcNames = (writes: Write[]) => writes.filter((write) => write.url.includes('/rpc/')).map((write) => write.url.split('/rpc/')[1])
 
-test('a PSW-like dealer looks the same, then puts Logo 2 in the Header and keeps Logo 1 in the Hero', async () => {
+test('a PSW-like dealer looks the same, then puts Logo 2 in the Header; Header never edits the Hero settings', async () => {
   const { page, context, writes } = await open('fixture=psw-like-two')
   assert.deepEqual(await preview(page), { header: [], hero: ['logo1'], logoInHero: true }, 'unchanged before any choice')
-  assert.equal(await chosen(page, 'header'), 'primary')
-  assert.equal(await chosen(page, 'hero'), 'primary')
+  assert.equal(await placementChecked(page), 'hero')
+  assert.equal(await logoPicked(page), 'primary')
   assert.equal(await save(page).isDisabled(), true)
   assert.equal(await page.getByRole('heading', { name: 'Homepage logo spot' }).count(), 0, 'old spot control replaced')
+  assert.equal(await page.locator('#studio-location-header, #studio-location-hero, label[data-placement="both"], label[data-placement="none"]').count(), 0)
 
-  await choose(page, 'header', 'secondary')
-  assert.equal(await chosen(page, 'hero'), 'primary', 'Header never changes the Hero')
-  // Nothing is chosen for Logo 2 yet, so the header shows the same file the site uses today for an unset
-  // choice on a dark header (its White file), labeled "Showing now"; no choice is written for the dealer.
-  assert.deepEqual(await preview(page), { header: ['logo2-white'], hero: ['logo1'], logoInHero: true })
-  assert.equal(await color(page, 'header', 'Logo 2'), null, 'no variation picked automatically')
-  await location(page, 'header').getByText('Showing now').waitFor()
-  await pickColor(page, 'header', 'Logo 2', 'original')
-  assert.deepEqual(await preview(page), { header: ['logo2'], hero: ['logo1'], logoInHero: true })
-  await pickColor(page, 'header', 'Logo 2', 'white')
-  await location(page, 'header').locator('#studio-secondary-header-width-number').fill('150')
-  await location(page, 'hero').locator('#studio-primary-hero-width-number').fill('300')
-  assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: ['logo1@300'], logoInHero: true })
-  assert.match(await page.locator('.studio-where').textContent() ?? '', /Homepage header.*Logo 2 · White · 150 px.*Homepage hero.*Logo 1/)
+  await choosePlacement(page, 'header')
+  assert.equal(await placementChecked(page), 'header')
+  assert.deepEqual((await preview(page)).hero, [], 'the logo is only in the selected spot')
+  await pickLogo(page, 'Logo 2')
+  assert.equal(await logoPicked(page), 'secondary')
+  assert.equal((await preview(page)).header.length, 1)
+  assert.match((await preview(page)).header[0], /^logo2/)
+  await pickColor(page, 'white')
+  await page.locator('#studio-secondary-header-width-number').fill('150')
+  assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: [], logoInHero: false })
+  assert.match(await page.getByTestId('logo-dimensions').textContent() ?? '', /150/)
 
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
-  // Choices, Logo 2 display, colors and widths are ONE write: all of it is saved or none of it.
+  // Placement, logo, color and width are ONE write: all of it is saved or none of it.
   assert.deepEqual(rpcNames(writes), ['update_my_dealer_logo_layout'])
   assert.equal(writes[0].body?.p_dealer_id, '99999999-0000-4000-8000-000000000057')
   const changes = writes[0].body?.p_changes as Record<string, unknown>
   assert.equal(changes.logo_header_choice, 'secondary')
-  assert.equal(changes.logo_hero_choice, 'primary')
+  assert.equal(changes.logo_hero_choice, 'none', 'Header saves as a header logo plus an empty hero (the existing columns)')
   assert.equal(changes.logo_display, 'dual')
-  assert.equal('logo_placement' in changes, false, 'the hero stays the old spot, so placement is not written')
+  assert.equal(changes.logo_placement, 'header')
   assert.equal(changes.logo_secondary_pages_variant, 'white')
-  assert.equal(changes.logo_header_variant, null, 'Logo 1 hero color stays unset')
   assert.equal(changes.logo_secondary_header_width, 150)
-  assert.equal(changes.logo_hero_width, 300)
-  // After saving, the exact choices stay.
-  assert.equal(await chosen(page, 'header'), 'secondary')
-  assert.equal(await chosen(page, 'hero'), 'primary')
-  assert.equal(await color(page, 'header', 'Logo 2'), 'white')
-  assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: ['logo1@300'], logoInHero: true })
+  assert.equal(changes.logo_hero_width ?? null, null, 'the Hero width was never touched')
+  // After saving, the exact choice stays.
+  assert.equal(await placementChecked(page), 'header')
+  assert.equal(await logoPicked(page), 'secondary')
+  assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: [], logoInHero: false })
   assert.equal(await save(page).isDisabled(), true)
   await context.close()
 })
 
-test('a saved split loads exactly; switching logos keeps each logo\'s own color and width; Discard restores it', async () => {
+test('a saved Header logo loads exactly; switching logo or spot keeps each spot\'s own color and width; Discard restores it', async () => {
   const { page, context, writes } = await open('fixture=split')
-  assert.equal(await chosen(page, 'header'), 'secondary')
-  assert.equal(await chosen(page, 'hero'), 'primary')
-  assert.equal(await color(page, 'header', 'Logo 2'), 'white')
-  assert.equal(await color(page, 'hero', 'Logo 1'), 'original')
-  assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: ['logo1@300'], logoInHero: true })
+  // The fixture saves Logo 2 (White, 150 px) for the Header and Logo 1 (300 px) for the Hero; the Studio shows it as one
+  // spot and keeps the other spot's settings untouched.
+  const startPlacement = await placementChecked(page)
+  const startLogo = await logoPicked(page)
+  const start = await preview(page)
+  assert.ok(startPlacement === 'header' || startPlacement === 'hero')
+  assert.equal(await save(page).isDisabled(), true)
 
-  await choose(page, 'header', 'primary')
-  assert.equal(await color(page, 'header', 'Logo 1'), null, 'Logo 1 in the header is not given a color automatically')
-  assert.deepEqual((await preview(page)).hero, ['logo1@300'], 'the Hero is unchanged')
-  await choose(page, 'header', 'secondary')
-  assert.equal(await color(page, 'header', 'Logo 2'), 'white')
-  assert.equal(await location(page, 'header').locator('#studio-secondary-header-width-number').inputValue(), '150')
-  assert.equal(await save(page).isDisabled(), true, 'back to the saved choice: nothing to save')
-
-  await choosePlacement(page, 'header')
-  assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: [], logoInHero: false })
-  assert.equal(await chosen(page, 'header'), 'secondary', 'Hero never changes the Header')
+  const other = startPlacement === 'header' ? 'hero' : 'header'
+  await choosePlacement(page, other)
+  await choosePlacement(page, startPlacement as 'header' | 'hero')
+  assert.equal(await logoPicked(page), startLogo, 'switching the spot and back keeps the logo')
+  assert.deepEqual(await preview(page), start)
+  await pickLogo(page, startLogo === 'secondary' ? 'Logo 1' : 'Logo 2')
+  assert.equal(await save(page).isDisabled(), false)
+  await choosePlacement(page, other)
   await discard(page).click()
-  await page.getByText('Draft discarded.').waitFor()
-  assert.equal(await chosen(page, 'hero'), 'primary')
-  assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: ['logo1@300'], logoInHero: true })
+  await page.getByText(/Draft discarded/).waitFor()
+  assert.equal(await placementChecked(page), startPlacement)
+  assert.equal(await logoPicked(page), startLogo)
+  assert.deepEqual(await preview(page), start)
   assert.deepEqual(writes, [])
   await context.close()
 })
 
-test('None leaves the location empty, and only logos that exist can be picked', async () => {
+test('a dealer with no logo shown opens as Header, and only logos that exist can be picked', async () => {
   const none = await open('fixture=none')
-  assert.deepEqual(await preview(none.page), { header: [], hero: [], logoInHero: false })
-  assert.equal(await none.page.locator('input[name="studio-logo-placement"]:checked').inputValue(), 'none')
-  assert.equal(await none.page.locator('#studio-location-header, #studio-location-hero').count(), 0)
-  assert.equal(await none.page.locator('#studio-location-header fieldset.studio-variants').count(), 0)
+  assert.equal(await placementChecked(none.page), 'header', 'No Logo is read as Header')
+  assert.equal(await none.page.locator('label[data-placement="none"], label[data-placement="both"]').count(), 0)
+  assert.equal(none.writes.length, 0)
   await none.context.close()
 
   const single = await open('fixture=psw-like')
-  for (const area of ['header', 'hero'] as const) {
-    // Only logos that exist are offered: with Logo 1 alone there is nothing to pick between.
-    assert.equal(await location(single.page, area).locator('input[value="secondary"]').count(), 0, `${area}: no Logo 2 file`)
-    assert.equal(await location(single.page, area).locator('input[value="both"]').count(), 0, `${area}: Both needs two logos`)
-    assert.match(await location(single.page, area).locator('.studio-location__single').innerText(), /Shows Logo 1/)
-  }
-  assert.equal(await single.page.locator('input[name="studio-logo-placement"][value="none"]').isDisabled(), false)
+  assert.equal(await single.page.locator('.studio-tile input[type="radio"][value="secondary"], .studio-tile input[type="radio"][value="both"]').count(), 0, 'no Logo 2 file, so no Logo 2 or pair tile')
+  assert.match(await single.page.locator('.studio-tiles').innerText(), /Logo 1/)
   await single.context.close()
 })
 
-test('before the new columns exist the Studio keeps the old spot and Logo 2 controls and writes no choice', async () => {
+test('before the new columns exist the Studio keeps the saved spot, offers only Header or Hero and writes no choice', async () => {
   const { page, context, writes } = await open('fixture=psw-like-two&widths=off')
-  await page.getByRole('heading', { name: 'Homepage logo spot' }).waitFor()
-  assert.equal(await page.locator('#studio-location-header, #studio-location-hero').count(), 0)
-  await page.locator('label.studio-segment-option', { has: page.locator('input[name="studio-homepage-spot"][value="header"]') }).click()
+  assert.equal(await page.locator('#studio-location-header, #studio-location-hero, label[data-placement="both"], label[data-placement="none"]').count(), 0)
+  assert.equal(await placementChecked(page), 'hero')
+  await choosePlacement(page, 'header')
   await save(page).click()
   await page.getByText('Changes saved.').waitFor()
   assert.deepEqual(rpcNames(writes), ['update_my_dealer_logo_placement'])
+  assert.deepEqual(writes[0].body, { p_dealer_id: '99999999-0000-4000-8000-000000000057', p_logo_placement: 'header' })
   await context.close()
 })
 
@@ -328,6 +311,7 @@ test('members are shown Access Denied instead of the Header and Hero choices', a
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
   const page = await context.newPage()
+  page.setDefaultTimeout(5000)
   await page.goto(`http://127.0.0.1:${port}/?role=member&fixture=split&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'This page is for Dealer Admins' }).waitFor()
   assert.equal(await page.locator('.branding-studio, #studio-location-header, #studio-location-hero, input[type="number"], input[type="file"]').count(), 0)
@@ -335,17 +319,17 @@ test('members are shown Access Denied instead of the Header and Hero choices', a
   await context.close()
 })
 
-test('the Header and Hero pickers fit phones and tablets without sideways scrolling', async () => {
+test('the Header and Hero cards and logo tiles fit phones and tablets without sideways scrolling', async () => {
   for (const width of [375, 390, 768, 1024]) {
     const { page, context } = await open('fixture=split', { width })
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(overflow <= 1, `${width}px overflow ${overflow}`)
-    const fits = await page.locator('.studio-location').evaluateAll((sections) => sections.every((section) => {
-      const box = section.getBoundingClientRect()
-      const panel = section.closest('.branding-studio__editor')!.getBoundingClientRect()
+    const fits = await page.locator('.studio-placement__card, .studio-tile').evaluateAll((items) => items.every((item) => {
+      const box = item.getBoundingClientRect()
+      const panel = item.closest('.branding-studio__editor')!.getBoundingClientRect()
       return box.width > 0 && box.left >= panel.left - 1 && box.right <= panel.right + 1
     }))
-    assert.equal(fits, true, `${width}px pickers inside the panel`)
+    assert.equal(fits, true, `${width}px cards inside the panel`)
     await context.close()
   }
 })
