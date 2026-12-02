@@ -180,6 +180,9 @@ const location = (page: playwright.Page, area: 'header' | 'hero') => page.locato
 async function choose(page: playwright.Page, area: 'header' | 'hero', value: LogoLocationChoice) {
   await location(page, area).locator('label.studio-segment-option', { has: page.locator(`input[value="${value}"]`) }).click()
 }
+async function choosePlacement(page: playwright.Page, value: 'header' | 'hero' | 'both' | 'none') {
+  await page.locator(`label.studio-placement__card[data-placement="${value}"]`).click()
+}
 async function chosen(page: playwright.Page, area: 'header' | 'hero') {
   return location(page, area).locator(`input[name="studio-location-${area}"]:checked`).inputValue()
 }
@@ -275,7 +278,7 @@ test('a saved split loads exactly; switching logos keeps each logo\'s own color 
   assert.equal(await location(page, 'header').locator('#studio-secondary-header-width-number').inputValue(), '150')
   assert.equal(await save(page).isDisabled(), true, 'back to the saved choice: nothing to save')
 
-  await choose(page, 'hero', 'none')
+  await choosePlacement(page, 'header')
   assert.deepEqual(await preview(page), { header: ['logo2-white@150'], hero: [], logoInHero: false })
   assert.equal(await chosen(page, 'header'), 'secondary', 'Hero never changes the Header')
   await discard(page).click()
@@ -289,18 +292,19 @@ test('a saved split loads exactly; switching logos keeps each logo\'s own color 
 test('None leaves the location empty, and only logos that exist can be picked', async () => {
   const none = await open('fixture=none')
   assert.deepEqual(await preview(none.page), { header: [], hero: [], logoInHero: false })
-  assert.equal(await chosen(none.page, 'header'), 'none')
-  assert.equal(await chosen(none.page, 'hero'), 'none')
+  assert.equal(await none.page.locator('input[name="studio-logo-placement"]:checked').inputValue(), 'none')
+  assert.equal(await none.page.locator('#studio-location-header, #studio-location-hero').count(), 0)
   assert.equal(await none.page.locator('#studio-location-header fieldset.studio-variants').count(), 0)
   await none.context.close()
 
   const single = await open('fixture=psw-like')
   for (const area of ['header', 'hero'] as const) {
-    assert.equal(await location(single.page, area).locator('input[value="secondary"]').isDisabled(), true, `${area}: no Logo 2 file`)
+    // Only logos that exist are offered: with Logo 1 alone there is nothing to pick between.
+    assert.equal(await location(single.page, area).locator('input[value="secondary"]').count(), 0, `${area}: no Logo 2 file`)
     assert.equal(await location(single.page, area).locator('input[value="both"]').count(), 0, `${area}: Both needs two logos`)
-    assert.equal(await location(single.page, area).locator('input[value="primary"]').isDisabled(), false)
-    assert.equal(await location(single.page, area).locator('input[value="none"]').isDisabled(), false)
+    assert.match(await location(single.page, area).locator('.studio-location__single').innerText(), /Shows Logo 1/)
   }
+  assert.equal(await single.page.locator('input[name="studio-logo-placement"][value="none"]').isDisabled(), false)
   await single.context.close()
 })
 
