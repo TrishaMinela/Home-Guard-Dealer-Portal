@@ -120,7 +120,6 @@ export function MarketingBannerLibrary({
   return (
     <section className="content-card mbl" aria-labelledby={`${baseId}-title`}>
       <div className="content-card__header">
-        <p className="eyebrow">Dealer branding</p>
         <h2 id={`${baseId}-title`}>Banner Library</h2>
         <p className="mbl-intro">Choose a Home Guard design and place {dealer.company_name}’s logo on it. The logo position is a suggested starting point.</p>
       </div>
@@ -180,9 +179,12 @@ export function MarketingBannerLibrary({
                     )}
                   </div>
                   <div className="mbl-card__body">
-                    <div className="mbl-card__meta">
-                      <span className={`mbl-badge ${banner.placementVerified ? 'mbl-badge--verified' : 'mbl-badge--warning'}`}>{banner.placementLabel}</span>
-                    </div>
+                    {/* Suggested positions are already explained in the intro and notice above; only an approved position gets a badge. */}
+                    {banner.placementVerified ? (
+                      <div className="mbl-card__meta">
+                        <span className="mbl-badge mbl-badge--verified">{banner.placementLabel}</span>
+                      </div>
+                    ) : null}
                     <h3>{banner.headline}</h3>
                     <p>Banner {banner.slot} · {banner.width} × {banner.height}</p>
                     <div className="mbl-card__actions">

@@ -8,7 +8,6 @@ export function DealerSettingsPage({ email }: DealerSettingsPageProps) {
   return (
     <div className="page-content">
       <header className="page-header">
-        <p className="eyebrow">Account</p>
         <h1>Settings</h1>
         <p>Update your sign-in and find help for this portal.</p>
       </header>

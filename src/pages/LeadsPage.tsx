@@ -86,7 +86,6 @@ export function LeadsPage({ leads, isLoading, error, incomplete, dealerId, deale
   return (
     <div className="page-content">
       <header className="page-header">
-        <p className="eyebrow">Leads</p>
         <h1>Leads</h1>
         <p>View customer inquiries connected to your dealership. Each row is one contact; open it to see every submission.</p>
       </header>

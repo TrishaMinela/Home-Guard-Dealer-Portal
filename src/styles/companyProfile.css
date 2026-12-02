@@ -2,7 +2,7 @@
 .company-profile { --cp-pad: 28px; --cp-gap: 20px; }
 .company-profile .page-header { margin-bottom: 24px; }
 .company-profile > .portal-alert { margin-bottom: 16px; }
-.company-profile .dealer-settings-nav { flex-wrap: wrap; margin-bottom: var(--cp-gap); overflow-x: visible; }
+.company-profile .dealer-settings-nav { flex-wrap: wrap; margin-bottom: var(--cp-gap); overflow-x: visible; background: #fff; }
 .company-profile .company-profile__sections { display: grid; gap: var(--cp-gap); container-type: inline-size; min-width: 0; }
 .company-profile .company-profile__sections > form { min-width: 0; margin: 0; }
 .company-profile .company-profile__sections .content-card { margin-top: 0; }

@@ -75,9 +75,7 @@ export function DashboardPage({
   return (
     <div className="page-content">
       <header className="page-header">
-        <p className="eyebrow">Dashboard</p>
         <h1>Welcome, {dealerName}</h1>
-        <p>Here’s a quick look at your dealer activity.</p>
       </header>
 
       {error && (
@@ -99,10 +97,7 @@ export function DashboardPage({
 
       <section className="content-card recent-leads">
         <div className="content-card__header">
-          <div>
-            <p className="eyebrow">Activity</p>
-            <h2>Recent Submissions</h2>
-          </div>
+          <h2>Recent Submissions</h2>
         </div>
 
         {isLoading && <div className="data-state">Loading recent submissions...</div>}

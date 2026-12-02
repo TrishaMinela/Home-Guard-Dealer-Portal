@@ -75,7 +75,7 @@ test('wording covers staff sign-in, invite destination, leads, disabled dealers,
   assert.equal(portalEntryCopy('/billing').button, 'Go to Billing')
   assert.equal(portalEntryCopy('/dashboard').button, 'Go to Dealer Portal')
   assert.match(readFileSync('src/components/InviteSetupPage.tsx', 'utf8'), /portalEntryCopy\(destination\)\.button/)
-  assert.match(leads, /eyebrow">Leads/)
+  assert.doesNotMatch(leads, /eyebrow/)
   assert.doesNotMatch(leads, /Customers/)
   assert.match(dealers, /'Disabled'/)
   assert.doesNotMatch(dealers, /'Inactive'/)

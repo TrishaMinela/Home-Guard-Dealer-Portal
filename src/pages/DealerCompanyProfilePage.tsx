@@ -188,7 +188,6 @@ export function DealerCompanyProfilePage({
   return (
     <div className="page-content company-profile">
       <header className="page-header">
-        <p className="eyebrow">Dealer Portal</p>
         <h1>Company Profile</h1>
         <p>Manage your company information and dealer branding.</p>
       </header>
@@ -242,7 +241,6 @@ export function DealerCompanyProfilePage({
 
       <section className="content-card company-profile__card company-profile__studio" id="branding-studio" aria-labelledby="branding-studio-title">
         <div className="dealer-form__section-heading">
-          <p className="eyebrow">Branding</p>
           <h2 id="branding-studio-title">Website Branding Studio</h2>
           <p>{canEditAppearance
             ? 'Upload your logos, choose where they appear, and set your Door Builder colors with a large live preview. A short first-time guide inside walks you through each step.'
@@ -253,7 +251,6 @@ export function DealerCompanyProfilePage({
 
       <section className="content-card visualizer-request-card company-profile__card" id="website-address">
         <div className="dealer-form__section-heading">
-          <p className="eyebrow">Visualizer URL</p>
           <h2>Request New Visualizer URL</h2>
           <p><strong>Current URL:</strong> {getDealerVisualizerDisplayUrl(dealer.slug)}</p>
         </div>

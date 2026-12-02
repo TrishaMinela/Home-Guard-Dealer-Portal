@@ -229,7 +229,9 @@ input:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,102
 .page-header { margin-bottom: 32px; }
 .page-header--with-action { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
 .page-actions { display: flex; align-items: center; gap: 10px; }
-.page-header h1 { margin: 7px 0 8px; font-size: clamp(28px,3vw,40px); letter-spacing: -.035em; }
+.page-header h1 { margin: 0 0 8px; font-size: clamp(28px,3vw,40px); letter-spacing: -.035em; }
+.page-header .eyebrow + h1 { margin-top: 7px; }
+.page-header h1:last-child { margin-bottom: 0; }
 .metric-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px; }
 .metric-grid--admin { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .ai-usage-page { color: var(--color-ink); }
@@ -320,13 +322,21 @@ input:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,102
   background: var(--color-white); box-shadow: var(--shadow-card);
 }
 .metric-card { position: relative; min-height: 154px; padding: 24px; overflow: hidden; }
-.metric-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--color-teal); }
-.metric-card--admin::before { background: var(--color-gold); }
+.metric-card--admin::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--color-gold); }
+/* Dealer Portal cards: plain white, neutral border, one light shadow, no decorative accent line.
+   :where() keeps this at the specificity of the base rules, so Branding Studio and admin overrides still win. */
+:where(.portal-shell:not(.portal-shell--admin):not(.portal-shell--billing-client)) :is(.metric-card, .content-card) { background: #fff; box-shadow: 0 1px 2px rgba(24,33,36,.05); }
+:where(.portal-shell:not(.portal-shell--admin):not(.portal-shell--billing-client)) .metric-card.lead-metric { min-height: 0; padding: 22px 24px; }
+:where(.portal-shell:not(.portal-shell--admin):not(.portal-shell--billing-client)) .metric-card.lead-metric p { color: var(--color-ink); font-size: 13px; font-weight: 600; line-height: 1.35; }
+:where(.portal-shell:not(.portal-shell--admin):not(.portal-shell--billing-client)) .metric-card.lead-metric strong { margin-top: 14px; font-size: 36px; letter-spacing: -.02em; }
+:where(.portal-shell:not(.portal-shell--admin):not(.portal-shell--billing-client)) .metric-card.lead-metric small { margin-top: 10px; font-size: 12px; }
 .metric-card p { color: var(--color-muted); font-size: 12px; font-weight: 600; }
 .metric-card strong { display: block; margin-top: 22px; color: var(--color-black); font-size: 38px; line-height: 1; }
 .content-card { margin-top: 22px; }
 .content-card__header { padding: 24px 26px 20px; border-bottom: 1px solid var(--color-border); }
 .content-card h2 { margin-top: 5px; font-size: 18px; }
+.content-card__header h2:first-child { margin-top: 0; }
+.banner-link-card .content-card__header > p { margin-top: 6px; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
 .admin-notifications { overflow: hidden; }
 .notification-list { display: grid; }
 .notification-item {
@@ -385,7 +395,7 @@ input:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,102
   display: flex; align-items: center; justify-content: space-between; gap: 18px;
   padding: 20px 22px; border-bottom: 1px solid var(--color-border);
 }
-.notification-drawer__header h2 { margin-top: 4px; font-size: 18px; }
+.notification-drawer__header h2 { margin-top: 0; font-size: 18px; }
 .notification-drawer__close {
   width: 34px; height: 34px; border: 1px solid var(--color-border); border-radius: 50%;
   color: var(--color-ink); background: var(--color-white); font: inherit; font-size: 22px; cursor: pointer;
@@ -448,6 +458,11 @@ a.recent-lead:focus-visible { outline: 3px solid rgba(248,211,14,.85); outline-o
   text-transform: uppercase;
 }
 .recent-lead__customer { min-width: 0; }
+/* Tablet widths keep the sidebar, so the list gets narrow before the phone layout starts: drop the ZIP column. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .recent-lead { grid-template-columns: 40px minmax(0,1fr) auto auto; gap: 12px; padding: 16px 20px; }
+  .recent-lead__zip { display: none; }
+}
 .recent-lead__customer strong, .recent-lead__customer span {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -1270,6 +1285,7 @@ select:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,10
   .notification-drawer { right: 0; bottom: 68px; max-height: calc(100vh - 110px); }
   .notification-drawer__list { max-height: calc(100vh - 205px); }
   .content-card { margin-top: 16px; }
+  :where(.portal-shell:not(.portal-shell--admin):not(.portal-shell--billing-client)) .content-card__header { padding: 20px 18px 16px; }
   .recent-lead {
     grid-template-columns: 40px minmax(0,1fr) auto; gap: 12px; padding: 16px 18px;
   }
