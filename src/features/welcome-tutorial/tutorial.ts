@@ -41,7 +41,7 @@ export type TutorialMetadata = { version: number; status: TutorialStatus; step?:
 
 export type TutorialStepId =
   | 'dashboard' | 'company' | 'branding' | 'leads' | 'marketing'
-  | 'admin_dashboard' | 'admin_dealers' | 'admin_leads' | 'admin_inventory' | 'admin_ai_usage' | 'admin_billing' | 'admin_billing_access'
+  | 'admin_dashboard' | 'admin_dealers' | 'admin_leads' | 'admin_inventory' | 'admin_ai_usage' | 'admin_billing' | 'admin_billing_access' | 'admin_users'
 
 export type TutorialStep = {
   id: TutorialStepId
@@ -53,7 +53,7 @@ export type TutorialStep = {
   /** Portal route the action button opens. A step is never offered to a role that cannot open its page. */
   path:
     | '/dashboard' | '/company' | '/company/branding' | '/leads' | '/marketing'
-    | '/admin' | '/admin/dealers' | '/admin/leads' | '/admin/inventory' | '/admin/ai-usage' | '/admin/billing' | '/admin/billing/access'
+    | '/admin' | '/admin/dealers' | '/admin/leads' | '/admin/inventory' | '/admin/ai-usage' | '/admin/billing' | '/admin/billing/access' | '/admin/users'
   /** Dealer Portal steps only: true when a Dealer Member cannot open the page. */
   adminOnly: boolean
   /** The roles that get this step. */
@@ -69,7 +69,7 @@ export const WELCOME_DESCRIPTION_MEMBER = "Your Dealer Portal is where you can v
 export const WELCOME_TITLE_HGI = 'Welcome to the Home Guard Admin Portal!'
 export const WELCOME_DESCRIPTION_HGI_REPRESENTATIVE = "The Admin Portal is where you manage dealerships, review customer leads and keep the Door Builder inventory current. Here's how to get started."
 export const WELCOME_DESCRIPTION_BILLING_ADMIN = "The Admin Portal is where you manage dealerships and leads, and where you track AI usage and billing. Here's how to get started."
-export const WELCOME_DESCRIPTION_SUPER_ADMIN = "The Admin Portal is where you manage dealerships and leads, track AI usage, and control who can administer billing and Portal access. Here's how to get started."
+export const WELCOME_DESCRIPTION_SUPER_ADMIN = "The Admin Portal is where you manage dealerships and leads, track AI usage, control who can administer billing, and invite and manage your internal team. Here's how to get started."
 
 export function isHgiTutorialRole(role: string | null | undefined) {
   return role === 'hgi_representative' || role === 'billing_admin' || role === 'super_admin'
@@ -233,9 +233,20 @@ const adminBillingAccessSuper: TutorialStep = {
   roles: ['super_admin'],
 }
 
+/** Super Admin only, the same check as the User Management menu item and route (isBillingAccessManager). */
+const adminUsers: TutorialStep = {
+  id: 'admin_users',
+  title: 'User Management',
+  text: 'Invite Home Guard Industries team members and choose their role: Super Admin, Billing Admin or HGI Representative.',
+  actionLabel: 'Open User Management',
+  path: '/admin/users',
+  adminOnly: false,
+  roles: ['super_admin'],
+}
+
 const ALL_STEPS: readonly TutorialStep[] = [
   dashboard, company, branding, leads, marketing,
-  adminDashboard, adminDealers, adminLeads, adminInventory, adminAiUsage, adminBilling, adminBillingAccessBilling, adminBillingAccessSuper,
+  adminDashboard, adminDealers, adminLeads, adminInventory, adminAiUsage, adminBilling, adminBillingAccessBilling, adminBillingAccessSuper, adminUsers,
 ]
 
 export function isTutorialAdmin(role: string | null | undefined): role is 'dealer_admin' {

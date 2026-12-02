@@ -895,12 +895,12 @@ const HGI_ROLES = ['hgi_representative', 'billing_admin', 'super_admin'] as cons
 const HGI_TITLES: Record<(typeof HGI_ROLES)[number], string[]> = {
   hgi_representative: ['Dashboard', 'Dealers', 'All Leads', 'Inventory'],
   billing_admin: ['Dashboard', 'Dealers', 'All Leads', 'Inventory', 'AI Usage', 'Billing', 'Billing Access'],
-  super_admin: ['Dashboard', 'Dealers', 'All Leads', 'Inventory', 'AI Usage', 'Billing Access'],
+  super_admin: ['Dashboard', 'Dealers', 'All Leads', 'Inventory', 'AI Usage', 'Billing Access', 'User Management'],
 }
 const HGI_PATHS: Record<(typeof HGI_ROLES)[number], string[]> = {
   hgi_representative: ['/admin', '/admin/dealers', '/admin/leads', '/admin/inventory'],
   billing_admin: ['/admin', '/admin/dealers', '/admin/leads', '/admin/inventory', '/admin/ai-usage', '/admin/billing', '/admin/billing/access'],
-  super_admin: ['/admin', '/admin/dealers', '/admin/leads', '/admin/inventory', '/admin/ai-usage', '/admin/billing/access'],
+  super_admin: ['/admin', '/admin/dealers', '/admin/leads', '/admin/inventory', '/admin/ai-usage', '/admin/billing/access', '/admin/users'],
 }
 const HGI_DESCRIPTIONS = { hgi_representative: WELCOME_DESCRIPTION_HGI_REPRESENTATIVE, billing_admin: WELCOME_DESCRIPTION_BILLING_ADMIN, super_admin: WELCOME_DESCRIPTION_SUPER_ADMIN }
 

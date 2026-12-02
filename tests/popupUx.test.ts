@@ -371,6 +371,55 @@ test('confirmations: a plain one closes on the backdrop; destructive and securit
   }
 })
 
+test('Internal User Management: invite and user dialogs use the standard (X, Escape, backdrop, inner scroll); a typed email asks first', async () => {
+  for (const width of [1440, 768, 390, 375]) {
+    const { page, context } = await openPopupHarness(width)
+    const trigger = page.getByRole('button', { name: 'Open internal invite' })
+    const invite = page.getByRole('dialog', { name: 'Invite internal user' })
+    for (const how of ['backdrop', 'escape', 'x']) {
+      await trigger.click()
+      await invite.waitFor()
+      const box = await boxes(page)
+      assert.ok(box.close!.top >= 0 && box.close!.right <= box.dialog!.right + 0.5 && box.close!.right > box.dialog!.right - 70, `${width} X top right`)
+      assert.ok(box.dialog!.bottom <= box.viewport.height + 0.5 && box.dialog!.top >= -0.5, `${width} fits`)
+      assert.equal(box.dialogScrollsItself || box.pageOverflowX, false, `${width} scrolls inside only`)
+      if (shots && how === 'backdrop' && (width === 1440 || width === 390)) await page.screenshot({ path: join(shots, `after-internal-invite-${width}.png`) })
+      if (how === 'backdrop') await page.mouse.click(BACKDROP.x, BACKDROP.y)
+      else if (how === 'escape') await page.keyboard.press('Escape')
+      else await invite.getByRole('button', { name: 'Close' }).click()
+      await invite.waitFor({ state: 'detached' })
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Open internal invite', `${width} ${how} focus`)
+    }
+    // A typed email is not thrown away by a stray click.
+    await trigger.click()
+    await invite.getByRole('textbox', { name: /Email address/ }).fill('new.person@sample.example')
+    await page.mouse.click(BACKDROP.x, BACKDROP.y)
+    const ask = page.getByRole('alertdialog', { name: 'Discard your changes?' })
+    await ask.waitFor()
+    await ask.getByRole('button', { name: 'Keep Editing' }).click()
+    await ask.waitFor({ state: 'detached' })
+    assert.equal(await invite.getByRole('textbox', { name: /Email address/ }).inputValue(), 'new.person@sample.example')
+    assert.equal(await invite.getByRole('combobox', { name: /Role/ }).inputValue(), 'hgi_representative', 'defaults to HGI Representative')
+    await page.keyboard.press('Escape')
+    await ask.waitFor()
+    await ask.getByRole('button', { name: 'Discard Changes' }).click()
+    await invite.waitFor({ state: 'detached' })
+
+    const detail = page.getByRole('dialog', { name: 'Sample Representative (TEST ONLY)' })
+    await page.getByRole('button', { name: 'Open internal user' }).click()
+    await detail.waitFor()
+    if (shots && (width === 1440 || width === 390)) await page.screenshot({ path: join(shots, `after-internal-user-${width}.png`) })
+    const box = await boxes(page)
+    assert.ok(box.dialog!.bottom <= box.viewport.height + 0.5 && box.close!.top >= 0, `${width} detail fits with X in view`)
+    assert.equal(box.dialogScrollsItself || box.pageOverflowX, false, `${width} detail scrolls inside only`)
+    await page.mouse.click(BACKDROP.x, BACKDROP.y)
+    await detail.waitFor({ state: 'detached' })
+    assert.doesNotMatch(await logOf(page), /invite-|role-|disable|revoke|resend/, 'nothing was sent or changed')
+    assert.equal(await page.evaluate(() => document.body.classList.contains('has-dialog') || document.documentElement.style.overflow === 'hidden'), false, 'page unlocked')
+    await context.close()
+  }
+})
+
 test('password dialog: the backdrop never closes it, a half-typed password asks before it is discarded', async () => {
   for (const width of [1440, 375]) {
     const { page, context } = await openPopupHarness(width)
