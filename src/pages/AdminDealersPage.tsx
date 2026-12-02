@@ -4,6 +4,7 @@ import { getDealerVisualizerDisplayUrl } from '../config/visualizer'
 import type { AdminDataState, AdminDealer } from '../types/admin'
 import { dateStamp, exportCsv, type CsvColumn } from '../utils/csvExport'
 import { dealerVisualizerStatus } from '../utils/dealerDirectory'
+import { dealerInitials } from '../utils/dealerBrand'
 import '../styles/dealersDirectory.css'
 
 const dealerExportColumns: CsvColumn<AdminDealer>[] = [
@@ -128,6 +129,7 @@ export function AdminDealersPage({
                 return (
                   <li className={`dealer-entry${dealer.is_active ? '' : ' dealer-entry--disabled'}`} key={dealer.id}>
                     <div className="dealer-entry__main">
+                      <span className="dealer-entry__avatar" aria-hidden="true">{dealerInitials(dealer.company_name)}</span>
                       {/* One real link per entry. Its ::after stretches over the whole entry, so the row is one target. */}
                       <Link
                         className="dealer-entry__link"

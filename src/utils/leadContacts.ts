@@ -295,3 +295,14 @@ export function leadContactMetrics(contacts: readonly LeadContact[], now = new D
     thirtyDaysAgo,
   }
 }
+
+/** Submissions per dealer in the last `days` days, most first. HGI direct leads are not a dealer and are left out. */
+export function submissionsByDealerSince(leads: readonly Lead[], days = 30, now = new Date()): Array<[string, number]> {
+  const since = now.getTime() - days * 86_400_000
+  const byDealer = new Map<string, number>()
+  for (const lead of leads) {
+    if (!lead.dealer_id || Date.parse(lead.created_at) < since) continue
+    byDealer.set(lead.dealer_id, (byDealer.get(lead.dealer_id) ?? 0) + 1)
+  }
+  return [...byDealer.entries()].sort((left, right) => right[1] - left[1])
+}
