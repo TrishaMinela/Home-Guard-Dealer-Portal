@@ -36,7 +36,8 @@ test('lead notifications and dashboard rows open that lead, and a missing lead i
   const dashboard = readFileSync('src/pages/DashboardPage.tsx', 'utf8')
   assert.match(portal, /path: `\/leads\/\$\{lead\.id\}`/)
   assert.match(admin, /path: `\/admin\/leads\/\$\{lead\.id\}`/)
-  assert.match(dashboard, /to=\{`\/leads\/\$\{lead\.id\}`\}/)
+  // Recent Contacts rows open the contact at its latest submission.
+  assert.match(dashboard, /to=\{`\/leads\/\$\{contact\.latest\.id\}`\}/)
   assert.match(leads, /This lead could not be found, or you do not have access to it\./)
   assert.match(adminLeads, /This lead could not be found, or you do not have access to it\./)
   assert.match(dashboard, /error \? 'Unavailable'/)

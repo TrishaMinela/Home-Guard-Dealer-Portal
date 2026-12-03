@@ -150,9 +150,9 @@ test('dashboard metric cards are plain neutral cards with no accent line, and th
   }
 })
 
-test('dashboard keeps the recent submissions and its heading without the "Activity" label', async () => {
+test('dashboard keeps the recent contacts and its heading without the "Activity" label', async () => {
   const { page, context } = await open('/', 'admin', 1440)
-  await page.getByRole('heading', { name: 'Recent Submissions', level: 2 }).waitFor()
+  await page.getByRole('heading', { name: 'Recent Contacts', level: 2 }).waitFor()
   assert.equal(await page.locator('.recent-lead').count(), 5)
   assert.equal(await page.getByText('Activity', { exact: true }).count(), 0)
   await context.close()

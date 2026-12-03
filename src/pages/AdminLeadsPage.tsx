@@ -190,16 +190,16 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error, leadsIncomple
               className="button button--outline"
               type="button"
               disabled={exportDisabled}
-              title="One row per submission"
+              title="One row per Door Builder submission, including repeat submissions from the same contact"
               onClick={() => exportCsv(`home-guard-leads-${dateStamp()}.csv`, matchingSubmissions(filteredContacts), exportColumns)}
             >
-              Export Leads
+              Export Submissions
             </button>
             <button
               className="button button--outline"
               type="button"
               disabled={exportDisabled}
-              title="One row per contact"
+              title="One row per contact, however many submissions they sent"
               onClick={() => exportCsv(`home-guard-lead-contacts-${dateStamp()}.csv`, filteredContacts, contactExportColumns)}
             >
               Export Contacts

@@ -217,7 +217,7 @@ test('7. a Dealer Member can view, search, filter and export leads, open contact
   await page.getByLabel('Status').selectOption({ index: 1 })
   await page.getByLabel('Status').selectOption('All')
   await page.goto(`${origin}/leads`, { waitUntil: 'networkidle' })
-  for (const button of ['Export Leads', 'Export Contacts']) {
+  for (const button of ['Export Submissions', 'Export Contacts']) {
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: button, exact: true }).click()
     const file = readFileSync((await (await download).path())!, 'utf8')

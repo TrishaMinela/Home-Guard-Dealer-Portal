@@ -13,6 +13,7 @@
 .lead-contacts-table th, .lead-contacts-table td { padding: 14px 12px; }
 .lead-contacts-table td[data-label="Name"] strong, .lead-contacts-table td[data-label="Phone"],
 .lead-contacts-table td[data-label="Action"] { white-space: nowrap; }
+.lead-contacts__submissions strong, .lead-contacts-table .lead-view-button { white-space: nowrap; }
 .lead-contacts-table td[data-label="Latest"] { min-width: 110px; }
 .lead-contacts-table td[data-label="Dealer"] { min-width: 120px; }
 .lead-contacts-table td[data-label="Email"] { overflow-wrap: anywhere; min-width: 150px; }
@@ -119,4 +120,10 @@
 }
 @media (max-width: 760px) {
   .metric-grid.lead-metric-grid--admin { grid-template-columns: 1fr; }
+}
+
+/* HGI dashboard Recent contacts: on phones the Dealer column is hidden, so the dealer shows under the name. */
+.recent-contact__dealer { display: none; }
+@media (max-width: 760px) {
+  .ui-person__text .recent-contact__dealer { display: block; }
 }
