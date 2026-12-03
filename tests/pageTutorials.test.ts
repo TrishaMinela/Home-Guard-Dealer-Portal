@@ -68,7 +68,6 @@ const ROUTES: Array<{ path: string; key: PageKey; roles: readonly TutorialRole[]
   { path: '/company', key: 'dealer_company', roles: ['dealer_admin'] },
   { path: '/company/branding', key: 'dealer_branding', roles: ['dealer_admin'] },
   { path: '/company/team', key: 'dealer_team', roles: ['dealer_admin'] },
-  { path: '/settings', key: 'dealer_settings', roles: ['dealer_admin'] },
   { path: '/admin/dealers', key: 'admin_dealers', roles: HGI },
   { path: '/admin/dealers/new', key: 'admin_dealer_add', roles: HGI },
   { path: `/admin/dealers/${DEALER_ID_PATH}`, key: 'admin_dealer_overview', roles: HGI },
@@ -89,7 +88,6 @@ const ROUTES: Array<{ path: string; key: PageKey; roles: readonly TutorialRole[]
   { path: '/admin/inventory/door-styles', key: 'admin_door_styles', roles: HGI },
   { path: '/admin/inventory/finishes', key: 'admin_inventory_category', roles: HGI },
   { path: '/admin/users', key: 'admin_users', roles: ['super_admin'] },
-  { path: '/admin/settings', key: 'admin_settings', roles: HGI },
 ]
 
 // ---------- Content: pure checks over the registry ----------
@@ -102,6 +100,8 @@ test('every page URL resolves to its page, and the Dashboards (welcome tour) and
   assert.equal(pageKeyFor('/admin/inventory/door-styles/style-1'), 'admin_door_style')
   assert.equal(pageKeyFor('/dashboard'), null)
   assert.equal(pageKeyFor('/admin'), null)
+  assert.equal(pageKeyFor('/settings'), null)
+  assert.equal(pageKeyFor('/admin/settings'), null)
   assert.equal(pageKeyFor('/nope'), null)
   const registered = new Set(ROUTES.map((route) => route.key))
   for (const key of Object.keys(PAGE_TUTORIALS) as PageKey[]) {
@@ -545,10 +545,49 @@ for (const [label, width, height] of [['desktop', 1440, 900], ['phone', 390, 844
   })
 }
 
+test('Settings has no page tutorial and no ⓘ button for any role, and the title has no empty gap', async () => {
+  assert.equal(pageKeyFor('/settings'), null)
+  assert.equal(pageKeyFor('/admin/settings'), null)
+  for (const role of ROLES) {
+    assert.equal(pageTutorialFor(role, '/settings'), null, role)
+    assert.equal(pageTutorialFor(role, '/admin/settings'), null, role)
+  }
+  for (const [role, path] of [['dealer_admin', '/settings'], ['super_admin', '/admin/settings'], ['billing_admin', '/admin/settings'], ['hgi_representative', '/admin/settings']] as const) {
+    for (const width of [1440, 390]) {
+      const { page, context } = await openApp(role, width)
+      await visit(page, path)
+      await page.locator('main h1').first().waitFor({ timeout: 15000 })
+      assert.equal(await pageButton(page).count(), 0, `${role} ${path} @${width}`)
+      const gap = await page.evaluate(() => {
+        const row = document.querySelector('main .ui-page-header__title-row')
+        const heading = document.querySelector('main h1')
+        if (!row || !heading) return { ok: false, reason: 'missing' }
+        const kids = [...row.children]
+        const rowBox = row.getBoundingClientRect()
+        const headBox = heading.getBoundingClientRect()
+        return {
+          // The title row is full width; with no button, the heading sits at the start and is the only child (no reserved slot or leftover gap).
+          ok: kids.length === 1 && kids[0] === heading && Math.abs(rowBox.left - headBox.left) < 2,
+          kids: kids.length,
+          rowLeft: rowBox.left,
+          headingLeft: headBox.left,
+        }
+      })
+      assert.equal(gap.ok, true, `${role} ${path} @${width} gap ${JSON.stringify(gap)}`)
+      await context.close()
+    }
+  }
+  const member = await openApp('member', 1440)
+  await visit(member.page, '/settings')
+  await member.page.waitForTimeout(600)
+  assert.equal(await pageButton(member.page).count(), 0, 'Dealer Members are denied Settings and get no button')
+  await member.context.close()
+})
+
 test('the page Tutorial button stays visible beside the title at phone and desktop widths', async () => {
   for (const width of [1440, 768, 390, 375]) {
     const { page, context } = await openApp('dealer_admin', width)
-    for (const path of ['/leads', '/marketing', '/company', '/settings']) {
+    for (const path of ['/leads', '/marketing', '/company']) {
       await visit(page, path)
       await pageButton(page).waitFor({ timeout: 15000 })
       const box = await pageButton(page).boundingBox()
