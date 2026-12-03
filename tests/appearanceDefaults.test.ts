@@ -690,8 +690,10 @@ test('the preview fills the studio and scrolls to Restart Build', async () => {
         const shell = document.querySelector('.branding-studio__preview .db-preview-shell')?.getBoundingClientRect()
         const footer = document.querySelector('.db-appearance-preview footer')?.getBoundingClientRect()
         const studio = document.querySelector('.branding-studio')?.getBoundingClientRect()
+        // The preview keeps a deliberate clearance (the notification bell) below its page; only blank space beyond that counts.
+        const clearance = parseFloat(getComputedStyle(document.querySelector('.branding-studio__preview .db-preview-shell')!, '::after').height) || 0
         return {
-          underFooter: shell && footer ? Math.round(shell.bottom - footer.bottom) : 999,
+          underFooter: shell && footer ? Math.round(shell.bottom - footer.bottom - clearance) : 999,
           underStudio: studio ? Math.round(window.innerHeight - studio.bottom) : 999,
         }
       })
