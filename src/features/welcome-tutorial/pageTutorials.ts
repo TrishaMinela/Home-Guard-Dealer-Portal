@@ -38,14 +38,14 @@ export type PageTutorialContext = {
 }
 
 export type PageKey =
-  | 'dealer_leads' | 'dealer_marketing' | 'dealer_company' | 'dealer_team' | 'dealer_branding' | 'dealer_settings'
+  | 'dealer_leads' | 'dealer_marketing' | 'dealer_company' | 'dealer_team' | 'dealer_branding'
   | 'admin_dealers' | 'admin_dealer_add'
   | 'admin_dealer_overview' | 'admin_dealer_company' | 'admin_dealer_branding' | 'admin_dealer_leads'
   | 'admin_dealer_marketing' | 'admin_dealer_crm' | 'admin_dealer_visualizer' | 'admin_dealer_access'
   | 'admin_leads' | 'admin_marketing_banners'
   | 'admin_ai_usage' | 'admin_billing' | 'admin_billing_access'
   | 'admin_inventory' | 'admin_inventory_category' | 'admin_inventory_review' | 'admin_door_styles' | 'admin_door_style'
-  | 'admin_users' | 'admin_settings'
+  | 'admin_users'
 
 const leadsIntro = 'Every customer who contacts your dealership through the Door Builder shows up here.'
 
@@ -102,15 +102,6 @@ export const PAGE_TUTORIALS: Record<PageKey, PageTutorial> = {
       { title: 'Save Changes', text: 'Your edits stay a draft until you choose Save Changes. Discard Changes goes back to what is saved.', roles: DEALER_ADMIN },
     ],
   },
-  dealer_settings: {
-    page: 'Settings',
-    intro: { default: 'Your sign-in and help for this Portal.' },
-    steps: [
-      { title: 'Password', text: 'Change the password you use to sign in. You stay signed in on this device.', roles: DEALER_ADMIN },
-      { title: 'Help', text: 'Reopen the Portal tutorial any time from the Tutorial button on the Dashboard, or open the one for the page you are on.', roles: DEALER_ADMIN },
-    ],
-  },
-
   // ---------- Home Guard Admin Portal ----------
   admin_dealers: {
     page: 'Dealers',
@@ -290,15 +281,6 @@ export const PAGE_TUTORIALS: Record<PageKey, PageTutorial> = {
       { title: 'Manage', text: 'Open a person to change their role, disable, reactivate or remove access. Each asks you to confirm, and you cannot change your own access.', roles: ['super_admin'] },
     ],
   },
-  admin_settings: {
-    page: 'Settings',
-    intro: { default: 'Home Guard’s own company information and branding.' },
-    steps: [
-      { title: 'Company Information', text: 'The company details shown across the Portal.', roles: HGI_ALL },
-      { title: 'Home Guard Logos and Brand Colors', text: 'Upload the primary and light logos and set the brand colors.', roles: HGI_ALL },
-      { title: 'Save Changes', text: 'Changes stay unsaved until you choose Save Changes.', roles: HGI_ALL },
-    ],
-  },
 }
 
 const DEALER_SECTIONS: Record<string, PageKey> = {
@@ -328,7 +310,6 @@ export function pageKeyFor(pathname: string, search = '', hash = ''): PageKey | 
   if ((TEAM_TAB_PATHS as readonly string[]).includes(path)) return 'dealer_team'
   if (path === '/company') return /^(team|team-management|users)$/.test(tab) || /^(team|team-management)$/.test(anchor) ? 'dealer_team' : 'dealer_company'
   if (path === '/company/branding') return 'dealer_branding'
-  if (path === '/settings') return 'dealer_settings'
   if (path === '/admin/dealers') return 'admin_dealers'
   if (path === '/admin/dealers/new') return 'admin_dealer_add'
   const dealer = /^\/admin\/dealers\/[^/]+(?:\/(.*))?$/.exec(path)
@@ -344,7 +325,6 @@ export function pageKeyFor(pathname: string, search = '', hash = ''): PageKey | 
   if (/^\/admin\/inventory\/door-styles\/[^/]+$/.test(path)) return 'admin_door_style'
   if (/^\/admin\/inventory\/[^/]+$/.test(path)) return 'admin_inventory_category'
   if (path === '/admin/users') return 'admin_users'
-  if (path === '/admin/settings') return 'admin_settings'
   return null
 }
 
