@@ -15,7 +15,7 @@ The rollback files are not in `supabase/migrations`. They are only for recovery.
 | `NOT_APPLIED_20261201180000_add_dealer_logo_widths.sql` | None | Not applied | **Not applied. Needs Trisha's approval.** Apply this one file by name on HGI Portal Dev only. Do not run a database push. | `NOT_APPLIED_20261201180000_add_dealer_logo_widths_rollback.sql` |
 | `NOT_APPLIED_20261202160000_internal_user_management.sql` | None | Not applied | **Not applied. Needs Trisha's approval.** Apply this one file by name on HGI Portal Dev only. Do not run a database push. | `NOT_APPLIED_20261202160000_internal_user_management_rollback.sql` |
 | `NOT_APPLIED_20261202210000_door_builder_accent_color.sql` | None | Not applied | **Not applied. Needs Trisha's approval.** Apply this one file by name on HGI Portal Dev only. Do not run a database push. | `NOT_APPLIED_20261202210000_door_builder_accent_color_rollback.sql` |
-| `NOT_APPLIED_20261203210000_dealer_team_management.sql` | None | Not applied | **Not applied. Needs Trisha's approval.** Apply this one file by name on HGI Portal Dev only. Do not run a database push. | `NOT_APPLIED_20261203210000_dealer_team_management_rollback.sql` |
+| `NOT_APPLIED_20261203210000_dealer_team_management.sql` | `20261203210554` | December 3, 2026, 4:05:54 PM | Applied on HGI Portal Dev. Do not reapply. | `NOT_APPLIED_20261203210000_dealer_team_management_rollback.sql` |
 
 The tighter-grants file that was applied has sha256 `f39d669437fe16686712bf20ced4a0e80b9adfbace8b8b4d89b0d085d8663718`. Its rollback has sha256 `cff88fc3ed0836c1991e7350b9b7c042f227ba10a5d65d9a9fb70468f9d151c8`.
 

@@ -7,12 +7,13 @@ const forward = readFileSync('supabase/proposed/NOT_APPLIED_20261203210000_deale
 const rollback = readFileSync('supabase/proposed/NOT_APPLIED_20261203210000_dealer_team_management_rollback.sql', 'utf8')
 const readme = readFileSync('supabase/proposed/README.md', 'utf8')
 
-test('the database change is a clearly marked, unapplied proposal with a rollback, outside supabase/migrations', () => {
+test('the database change is marked applied, kept under its live version, with a rollback outside supabase/migrations', () => {
   assert.match(forward, /^-- NOT APPLIED – needs Trisha's approval\./)
   assert.match(forward, /Never run `supabase db push`/)
   assert.match(rollback, /ROLLBACK for NOT_APPLIED_20261203210000_dealer_team_management\.sql/)
-  assert.match(readme, /NOT_APPLIED_20261203210000_dealer_team_management\.sql[^\n]+Not applied\./)
-  assert.deepEqual(readdirSync('supabase/migrations').filter((name) => /team/.test(name)), [])
+  assert.match(readme, /NOT_APPLIED_20261203210000_dealer_team_management\.sql` \| `20261203210554` \|[^\n]+Applied on HGI Portal Dev\. Do not reapply\./)
+  assert.deepEqual(readdirSync('supabase/migrations').filter((name) => /team/.test(name)), ['20261203210554_dealer_team_management.sql'])
+  assert.equal(readFileSync('supabase/migrations/20261203210554_dealer_team_management.sql', 'utf8'), forward)
 })
 
 test('the change is additive: one server-only function and a wider audit check; no policy, grant on tables, or row changes', () => {
