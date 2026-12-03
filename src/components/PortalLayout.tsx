@@ -7,6 +7,7 @@ import { MarketingToolsPage } from '../pages/MarketingToolsPage'
 import { DealerCompanyProfilePage } from '../pages/DealerCompanyProfilePage'
 import { BrandingStudioPage } from '../pages/BrandingStudioPage'
 import { DealerSettingsPage } from '../pages/DealerSettingsPage'
+import { DealerTeamPage } from '../pages/DealerTeamPage'
 import type { DealerAccount } from '../types/account'
 import { NavIcon } from './NavIcon'
 import { WelcomeTutorialProvider, type TutorialPersistence } from './WelcomeTutorial'
@@ -188,6 +189,8 @@ export function PortalLayout({
               />
             ) : <DealerAccessDenied />}
           />
+          {/* Team Management: Dealer Admins only. The server and database enforce the same rule and pick the dealership themselves. */}
+          <Route path="/company/team" element={isAdmin ? <DealerTeamPage dealerName={dealer.company_name} /> : <DealerAccessDenied />} />
           <Route path="/settings" element={isAdmin ? <DealerSettingsPage email={email} /> : <DealerAccessDenied />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

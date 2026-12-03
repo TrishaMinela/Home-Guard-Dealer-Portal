@@ -82,6 +82,12 @@ export function DealerCompanyProfilePage({
     window.addEventListener('hashchange', redirect)
     return () => window.removeEventListener('hashchange', redirect)
   }, [canEditAppearance, navigate])
+  // Arriving from the Team Management tab (/company#website-address): open at that section.
+  useEffect(() => {
+    const id = window.location.hash.replace(/^#/, '')
+    if (id !== 'company-details' && id !== 'website-address') return
+    document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }, [])
   const [requestedSlug, setRequestedSlug] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -200,6 +206,7 @@ export function DealerCompanyProfilePage({
         <a href="#company-details">Company Details</a>
         <Link to="/company/branding">Website Branding Studio</Link>
         <a href="#website-address">Website Address</a>
+        {canEditProfile && <Link to="/company/team">Team Management</Link>}
       </nav>
 
       {!canEditProfile && <div className="portal-alert studio-lock-hint" role="status">Only Dealer Admins can change this. Company details and the Visualizer URL can be changed by a dealer admin. You can still review this dealership.</div>}

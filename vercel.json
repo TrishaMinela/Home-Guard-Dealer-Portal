@@ -24,6 +24,10 @@
       "destination": "/api/billing-access-management?resource=internal-users"
     },
     {
+      "source": "/api/dealer-team",
+      "destination": "/api/dealer-user-access?resource=team"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
