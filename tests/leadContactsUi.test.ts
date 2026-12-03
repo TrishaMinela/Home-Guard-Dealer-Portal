@@ -95,7 +95,12 @@ type MockOptions = { leads?: Lead[]; receipts?: Receipt[]; maxRows?: number }
 // Lead and receipt reads go through the PostgREST stand-in, which applies the request's
 // filters, order, limit and keyset cursor, and cuts every response at `maxRows` (the
 // Data API's silent per-request cap), so a loader that stopped at one request would fail.
-async function installSupabase(page: Page, role: 'dealer_admin' | 'hgi', options: MockOptions = {}) {
+// 'member' is a Dealer Member; 'super_admin' is an HGI admin who is also a billing access
+// manager (plain 'hgi' is an HGI Representative).
+type MockRole = 'dealer_admin' | 'member' | 'hgi' | 'super_admin'
+
+async function installSupabase(page: Page, role: MockRole, options: MockOptions = {}) {
+  const isHgi = role === 'hgi' || role === 'super_admin'
   const writes: string[] = []
   const leadRequests: URLSearchParams[] = []
   const receiptWrites: Array<Record<string, unknown>> = []
@@ -130,21 +135,26 @@ async function installSupabase(page: Page, role: 'dealer_admin' | 'hgi', options
     if (url.pathname.startsWith('/auth/v1/')) return fulfill(route, 200, {})
     const wantsObject = (request.headers().accept || '').includes('application/vnd.pgrst.object+json')
     if (url.pathname.startsWith('/rest/v1/home_guard_admins')) {
-      const rows = role === 'hgi' ? [{ id: 'admin-1' }] : []
+      const rows = isHgi ? [{ id: 'admin-1' }] : []
       return fulfill(route, 200, wantsObject ? rows[0] ?? null : rows)
     }
+    if (url.pathname.startsWith('/rest/v1/billing_internal_admins')) {
+      const rows = role === 'super_admin' ? [{ id: 'billing-admin-1' }] : []
+      return fulfill(route, 200, wantsObject ? rows[0] ?? null : rows)
+    }
+    if (url.pathname === '/rest/v1/rpc/is_billing_access_manager') return fulfill(route, 200, role === 'super_admin')
     if (url.pathname === '/rest/v1/rpc/my_dealer_portal_status') return fulfill(route, 200, 'active')
-    if (url.pathname.startsWith('/rest/v1/rpc/')) return fulfill(route, 200, role === 'hgi' ? false : [])
-    if (url.pathname.startsWith('/rest/v1/dealer_users')) return fulfill(route, 200, role === 'hgi' ? [] : [{ dealer_id: dealerA, role }])
+    if (url.pathname.startsWith('/rest/v1/rpc/')) return fulfill(route, 200, isHgi ? false : [])
+    if (url.pathname.startsWith('/rest/v1/dealer_users')) return fulfill(route, 200, isHgi ? [] : [{ dealer_id: dealerA, role }])
     if (url.pathname.startsWith('/rest/v1/dealers')) {
       const requested = url.searchParams.get('id')?.replace(/^eq\./, '')
-      const rows = requested ? dealers.filter((dealer) => dealer.id === requested) : role === 'hgi' ? dealers : dealers.filter((dealer) => dealer.id === dealerA)
+      const rows = requested ? dealers.filter((dealer) => dealer.id === requested) : isHgi ? dealers : dealers.filter((dealer) => dealer.id === dealerA)
       return fulfill(route, 200, wantsObject ? rows[0] ?? null : rows)
     }
     if (url.pathname.startsWith('/rest/v1/leads')) {
       if (request.method() !== 'GET') return fulfill(route, 403, { message: 'leads are read-only here' })
       leadRequests.push(url.searchParams)
-      const visible = role === 'hgi' ? allLeads : allLeads.filter((lead) => lead.dealer_id === dealerA)
+      const visible = isHgi ? allLeads : allLeads.filter((lead) => lead.dealer_id === dealerA)
       return fulfill(route, 200, applyPostgrestQuery(visible, url.searchParams, maxRows))
     }
     if (url.pathname.startsWith('/rest/v1/notification_reads')) {
@@ -154,7 +164,7 @@ async function installSupabase(page: Page, role: 'dealer_admin' | 'hgi', options
         receipts.push({ id: `ffffffff-ffff-4fff-8fff-${String(receipts.length).padStart(12, '0')}`, user_id: userId, notification_type: String(body.notification_type), source_id: String(body.source_id), source_version: String(body.source_version ?? '') })
         return fulfill(route, 201, [])
       }
-      return fulfill(route, 200, role === 'hgi' ? applyPostgrestQuery(receipts, url.searchParams, maxRows) : [])
+      return fulfill(route, 200, isHgi ? applyPostgrestQuery(receipts, url.searchParams, maxRows) : [])
     }
     if (url.pathname.startsWith('/rest/v1/')) return fulfill(route, 200, wantsObject ? null : [])
     return fulfill(route, 404, { message: 'not mocked' })
@@ -203,11 +213,11 @@ test('dealer Leads shows one row per contact at this dealership, with full histo
   assert.equal(await rows(page).count(), 25)
   const alexRow = rows(page).filter({ hasText: 'Alex Sample' })
   assert.equal(await alexRow.count(), 1)
-  assert.equal((await alexRow.locator('td[data-label="Submissions"]').innerText()).trim(), '3')
+  assert.equal((await alexRow.locator('td[data-label="Submissions"]').innerText()).trim(), '3 submissions')
   assert.equal(await page.getByText('Frankie Prairie').count(), 0)
   assert.equal(await page.getByText('Gale Direct').count(), 0)
   assert.equal(await rows(page).filter({ hasText: 'Eli Unknown' }).count(), 2)
-  assert.equal((await rows(page).filter({ hasText: 'Casey NoEmail' }).locator('td[data-label="Submissions"]').innerText()).trim(), '2')
+  assert.equal((await rows(page).filter({ hasText: 'Casey NoEmail' }).locator('td[data-label="Submissions"]').innerText()).trim(), '2 submissions')
 
   await alexRow.getByRole('button', { name: /View lead history/ }).click()
   await page.waitForURL(`${origin}/leads/${alexLatestId}`)
@@ -247,13 +257,13 @@ test('dealer Leads shows one row per contact at this dealership, with full histo
   // Status filters single submissions; the row says how many matched.
   await page.getByLabel('Status').selectOption('Contacted')
   await page.getByText('Showing 1–2 of 2 contacts (2 matching submissions)').waitFor()
-  assert.match(await rows(page).filter({ hasText: 'Alex Sample' }).locator('td[data-label="Submissions"]').innerText(), /3\s*1 matching/)
-  const filteredCsv = await csvRows(page, 'Export Leads')
+  assert.match(await rows(page).filter({ hasText: 'Alex Sample' }).locator('td[data-label="Submissions"]').innerText(), /3 submissions\s*1 matching/)
+  const filteredCsv = await csvRows(page, 'Export Submissions')
   assert.equal(filteredCsv.length, 1 + 2)
   await page.getByLabel('Status').selectOption('All')
 
   // Exports: one row per submission (old format + contact columns) and one row per contact.
-  const submissionsCsv = await csvRows(page, 'Export Leads')
+  const submissionsCsv = await csvRows(page, 'Export Submissions')
   assert.equal(submissionsCsv.length, 1 + 33)
   assert.match(submissionsCsv[0], /^"First Name","Last Name","Email",.*"Visualizer URL","Submission ID","Contact ID","Contact Submissions"$/)
   assert.equal(submissionsCsv.filter((line) => line.includes('frankie@prairie.example')).length, 0)
@@ -305,7 +315,7 @@ test('HGI admin Leads groups per dealership and labels each submission with its 
 
   await page.getByLabel('Dealer', { exact: true }).selectOption(dealerB)
   await page.getByText('Showing 1–2 of 2 contacts (3 matching submissions)').waitFor()
-  const adminCsv = await csvRows(page, 'Export Leads')
+  const adminCsv = await csvRows(page, 'Export Submissions')
   assert.equal(adminCsv.length, 1 + 3)
   assert.match(adminCsv[0], /^"Lead Owner","First Name"/)
   assert.ok(adminCsv.slice(1).every((line) => line.startsWith('"Prairie Sample Windows (TEST)"')))
@@ -324,11 +334,11 @@ test('HGI admin Leads groups per dealership and labels each submission with its 
   await page.close()
 })
 
-test('dealer dashboard counts contacts and submissions, and Recent Submissions open that submission', async () => {
+test('dealer dashboard counts contacts and submissions, and Recent Contacts lists each person once', async () => {
   const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 } })
   const supabase = await installSupabase(page, 'dealer_admin')
   await signIn(page, /\/dashboard/)
-  await page.getByRole('heading', { name: 'Recent Submissions' }).waitFor()
+  await page.getByRole('heading', { name: 'Recent Contacts' }).waitFor()
   assert.deepEqual(await metricValues(page), {
     'Total Contacts': '30',
     'New Contacts This Month': '6',
@@ -339,14 +349,28 @@ test('dealer dashboard counts contacts and submissions, and Recent Submissions o
   await page.getByText('First submission in the last 30 days · 11 submissions in 30 days').waitFor()
   await page.getByText('Every Door Builder submission · 30 with status New').waitFor()
   assert.equal(await page.getByText(/Not every submission could be loaded/).count(), 0)
+  // One row per contact: Casey's two submissions (typed "Casey NoEmail" and "casey noemail")
+  // used to be two rows here; now Casey is one row with "2 submissions", newest activity first.
   const recent = page.locator('.recent-lead')
   assert.equal(await recent.count(), 5)
-  assert.match(await recent.nth(0).innerText(), /Alex Sample[\s\S]*3 submissions from this contact/)
+  const recentText = (await recent.locator('.ui-person__text strong').allInnerTexts()).map((text) => text.trim().toLowerCase())
+  assert.deepEqual(recentText, ['alex sample', 'casey noemail', 'blair single', 'drew other', 'eli unknown'])
+  assert.match(await recent.nth(0).innerText(), /Alex Sample[\s\S]*3 submissions/)
+  assert.match(await recent.nth(1).innerText(), /2 submissions/)
+  assert.match(await recent.nth(2).innerText(), /1 submission$/m)
+  const caseyLatest = syntheticLeads.find((lead) => lead.first_name === 'casey' && lead.created_at.startsWith('2026-11-25'))!
+  assert.equal(await recent.nth(1).getAttribute('href'), `/leads/${caseyLatest.id}`)
+  // The row shows the contact's latest ZIP, status and date.
+  const caseyRow = page.locator('.ui-table--recent tbody tr').nth(1)
+  assert.match(await caseyRow.innerText(), /46201[\s\S]*Contacted[\s\S]*Nov 25, 2026/)
+  // Leads by status counts each contact once, by its latest submission (sums to Total Contacts).
+  const statusPanel = page.locator('.ui-panel', { has: page.getByRole('heading', { name: 'Leads by status' }) })
+  await statusPanel.getByText('30 contacts, by latest submission').waitFor()
+  assert.deepEqual(await statusPanel.locator('.ui-bars__value').allInnerTexts(), ['28', '1', '1'])
 
-  // The older of Casey's two submissions: the link opens Casey with THAT submission expanded.
+  // An older submission's link (a bookmark or notification) still opens Casey with THAT submission expanded.
   const caseyFirst = syntheticLeads.find((lead) => lead.first_name === 'Casey' && lead.created_at.startsWith('2026-11-15'))!
-  await page.locator(`a.recent-lead[href="/leads/${caseyFirst.id}"]`).click()
-  await page.waitForURL(`${origin}/leads/${caseyFirst.id}`)
+  await page.goto(`${origin}/leads/${caseyFirst.id}`, { waitUntil: 'networkidle' })
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('heading', { name: 'casey noemail' }).waitFor()
   assert.equal(await dialog.locator(`#lead-submission-${caseyFirst.id} .lead-submission__toggle`).getAttribute('aria-expanded'), 'true')
@@ -369,15 +393,32 @@ test('admin dashboard counts contacts per dealership and submissions, and lead n
   await signIn(page, /\/admin/)
   await page.getByRole('heading', { name: 'Home Guard Admin Dashboard' }).waitFor()
   await page.getByText('Every Door Builder submission · 34 with status New').waitFor()
+  const adminMetrics = leadContactMetrics(groupLeadsByContact(syntheticLeads), reportingNow)
   assert.deepEqual(await metricValues(page), {
     'Total Dealers': '2',
     'Active Dealers': '2',
     'Pending URL Requests': '0',
     'Total Contacts': '33',
+    'New Contacts This Month': String(adminMetrics.newContactsThisMonth),
     'New Contacts Last 30 Days': '11',
     'Total Submissions': '38',
   })
-  await page.getByText('First submission in the last 30 days · 9 this month').waitFor()
+  assert.equal(adminMetrics.newContactsThisMonth, 9)
+  await page.getByText(`${adminMetrics.submissionsThisMonth} submissions this month`, { exact: true }).waitFor()
+  await page.getByText(`${adminMetrics.submissionsLast30Days} submissions in 30 days`, { exact: true }).waitFor()
+
+  // Recent contacts: one row per person per dealership. Alex at Prairie (2 submissions) and
+  // Gale (HGI direct, 2 submissions) each used to fill two rows of "Recent submissions".
+  const recentRows = page.locator('tr.recent-contact')
+  assert.equal(await recentRows.count(), 8)
+  const recentNames = (await recentRows.locator('.ui-person__text strong').allInnerTexts()).map((name) => name.toLowerCase())
+  assert.deepEqual(recentNames, ['alex sample', 'alex sample', 'casey noemail', 'gale direct', 'frankie prairie', 'blair single', 'drew other', 'eli unknown'])
+  assert.deepEqual(await recentRows.evaluateAll((rows) => rows.slice(0, 2).map((row) => row.children[1].textContent)), ['Northwind Doors (TEST)', 'Prairie Sample Windows (TEST)'])
+  assert.match(await recentRows.nth(1).innerText(), /2 submissions[\s\S]*Sold/)
+  assert.match(await recentRows.nth(3).innerText(), /Gale Direct[\s\S]*2 submissions[\s\S]*HGI direct/)
+  const statusPanel = page.locator('.ui-panel', { has: page.getByRole('heading', { name: 'Leads by status' }) })
+  await statusPanel.getByText('33 contacts, by latest submission').waitFor()
+  assert.deepEqual(await statusPanel.locator('.ui-bars__value').allInnerTexts(), ['30', '1', '1', '1'])
   const notification = page.locator('.notification-item', { hasText: 'Alex Sample' }).first()
   await notification.waitFor()
   await notification.click()
@@ -409,7 +450,7 @@ test('dealer: more than 1,000 submissions all load, with matching dashboard, tab
   const page = await browser!.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
   const supabase = await installSupabase(page, 'dealer_admin', { leads })
   await signIn(page, /\/dashboard/)
-  await page.getByRole('heading', { name: 'Recent Submissions' }).waitFor()
+  await page.getByRole('heading', { name: 'Recent Contacts' }).waitFor()
   await page.locator('.metric-card strong', { hasText: String(metrics.totalSubmissions) }).waitFor({ timeout: 90000 })
   assert.deepEqual(await metricValues(page), {
     'Total Contacts': String(metrics.totalContacts),
@@ -434,7 +475,7 @@ test('dealer: more than 1,000 submissions all load, with matching dashboard, tab
 
   await page.goto(`${origin}/leads`, { waitUntil: 'networkidle' })
   await page.getByText(`Showing 1–25 of ${format(metrics.totalContacts)} contacts (${format(metrics.totalSubmissions)} submissions)`).waitFor()
-  const submissionsCsv = await csvRows(page, 'Export Leads')
+  const submissionsCsv = await csvRows(page, 'Export Submissions')
   assert.equal(submissionsCsv.length, 1 + metrics.totalSubmissions)
   const contactsCsv = await csvRows(page, 'Export Contacts')
   assert.equal(contactsCsv.length, 1 + metrics.totalContacts)
@@ -464,7 +505,7 @@ test('admin: more than 1,000 submissions across dealerships all load, with match
   assert.ok(supabase.leadRequests.length >= 4)
   await page.goto(`${origin}/admin/leads`, { waitUntil: 'networkidle' })
   await page.getByText(`Showing 1–25 of ${format(metrics.totalContacts)} contacts (${format(leads.length)} submissions)`).waitFor()
-  assert.equal((await csvRows(page, 'Export Leads')).length, 1 + leads.length)
+  assert.equal((await csvRows(page, 'Export Submissions')).length, 1 + leads.length)
   assert.equal((await csvRows(page, 'Export Contacts')).length, 1 + metrics.totalContacts)
   await page.getByLabel('Dealer', { exact: true }).selectOption(dealerB)
   const dealerBContacts = groupLeadsByContact(leads.filter((lead) => lead.dealer_id === dealerB)).length
@@ -519,6 +560,53 @@ test('admin notifications: unread first, read kept as history, older paged, and 
   assert.equal(await list.locator('.notification-read-tag').count(), readIds.size + 1)
   assert.equal(await list.locator('.notification-item').count(), newLeads.length)
   await page.close()
+})
+
+// Every role, desktop and phone: contact lists show each person once per dealership, the
+// counts agree, nothing scrolls sideways, and nothing is written.
+test('all four roles see each contact once, with matching counts, on desktop and mobile', async () => {
+  const cases = [
+    { role: 'super_admin', landing: /\/admin/, base: '/admin', contacts: 33, submissions: 38, recentRows: 'tr.recent-contact', recent: 8 },
+    { role: 'hgi', landing: /\/admin/, base: '/admin', contacts: 33, submissions: 38, recentRows: 'tr.recent-contact', recent: 8 },
+    { role: 'dealer_admin', landing: /\/dashboard/, base: '', contacts: 30, submissions: 33, recentRows: '.recent-lead', recent: 5 },
+    { role: 'member', landing: /\/dashboard/, base: '', contacts: 30, submissions: 33, recentRows: '.recent-lead', recent: 5 },
+  ] as const
+  for (const item of cases) {
+    for (const width of [1440, 390]) {
+      const page = await browser!.newPage({ viewport: { width, height: 900 } })
+      const supabase = await installSupabase(page, item.role)
+      await signIn(page, item.landing)
+      await page.locator('.metric-card strong', { hasText: String(item.submissions) }).waitFor()
+      const values = await metricValues(page)
+      assert.equal(values['Total Contacts'], String(item.contacts), `${item.role} ${width}`)
+      assert.equal(values['Total Submissions'], String(item.submissions), `${item.role} ${width}`)
+      assert.ok(values['New Contacts This Month'] && values['New Contacts Last 30 Days'], `${item.role} has both new-contact KPIs`)
+      const recent = page.locator(item.recentRows)
+      assert.equal(await recent.count(), item.recent)
+      const keys = await recent.evaluateAll((elements) => elements.map((element) => {
+        const row = element.closest('tr') ?? element
+        return `${row.querySelector('.ui-person__text strong')?.textContent?.toLowerCase()}|${row.children[1]?.textContent ?? ''}`
+      }))
+      assert.equal(new Set(keys).size, keys.length, `${item.role} ${width}: nobody twice in Recent Contacts`)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${item.role} ${width}: no sideways scroll on the dashboard`)
+
+      await page.goto(`${origin}${item.base}/leads`, { waitUntil: 'networkidle' })
+      await page.getByText(`Showing 1–25 of ${item.contacts} contacts (${item.submissions} submissions)`).waitFor()
+      const alexRows = rows(page).filter({ hasText: 'Alex Sample' })
+      assert.equal(await alexRows.count(), item.base ? 2 : 1, 'Alex once per dealership')
+      assert.match(await alexRows.first().locator('td[data-label="Submissions"]').innerText(), /^\s*\d submissions?/)
+      assert.equal(await page.getByRole('button', { name: 'Export Submissions', exact: true }).count(), 1)
+      assert.equal(await page.getByRole('button', { name: 'Export Contacts', exact: true }).count(), 1)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${item.role} ${width}: no sideways scroll on Leads`)
+      if (!item.base) {
+        // Dealer roles never receive another dealership's submissions.
+        assert.ok(supabase.leadRequests.every((params) => params.get('dealer_id') === `eq.${dealerA}`))
+        assert.equal(await page.getByText('Frankie Prairie').count(), 0)
+      }
+      assert.ok(supabase.writes.every((write) => write === 'POST /rest/v1/notification_reads'), 'no lead writes')
+      await page.close()
+    }
+  }
 })
 
 const viewports = [

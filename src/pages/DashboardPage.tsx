@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, KpiStrip, LoadingState, Panel, StatusBadge, for
 import type { LeadDataState } from '../types/lead'
 import { dealerInitials } from '../utils/dealerBrand'
 import { sameDealer } from '../utils/dealerResourceAccess'
-import { groupLeadsByContact, leadContactMetrics, newestFirst } from '../utils/leadContacts'
+import { contactDisplayName, contactsByLatestStatus, groupLeadsByContact, leadContactMetrics, recentContacts } from '../utils/leadContacts'
 import '../styles/leadContacts.css'
 
 type DashboardPageProps = LeadDataState & {
@@ -39,7 +39,6 @@ export function DashboardPage({
   const dealerLeads = useMemo(() => leads.filter((lead) => sameDealer(lead.dealer_id, dealerId)), [dealerId, leads])
   const contacts = useMemo(() => groupLeadsByContact(dealerLeads), [dealerLeads])
   const counts = leadContactMetrics(contacts)
-  const submissionsPerLead = new Map(contacts.flatMap((contact) => contact.submissions.map((lead) => [lead.id, contact.submissions.length] as const)))
   const show = (count: number) => (isLoading ? '—' : error ? 'Unavailable' : count)
   const ready = !isLoading && !error
 
@@ -50,15 +49,10 @@ export function DashboardPage({
     { label: 'Total Submissions', value: show(counts.totalSubmissions), detail: ready ? `Every Door Builder submission · ${new Intl.NumberFormat().format(counts.submissionsMarkedNew)} with status New` : undefined },
   ]
 
-  const recentLeads = [...dealerLeads].sort(newestFirst).slice(0, 5)
-  const statusCounts = useMemo(() => {
-    const byStatus = new Map<string, number>()
-    for (const lead of dealerLeads) {
-      const key = lead.status.trim().toLowerCase() || 'unknown'
-      byStatus.set(key, (byStatus.get(key) ?? 0) + 1)
-    }
-    return [...byStatus.entries()].sort((left, right) => right[1] - left[1])
-  }, [dealerLeads])
+  // One row per person: a contact with several submissions is listed once, at its latest.
+  const recent = useMemo(() => recentContacts(contacts, 5), [contacts])
+  // Each contact counts once, under its latest submission's status.
+  const statusCounts = useMemo(() => contactsByLatestStatus(contacts), [contacts])
   const statusMax = statusCounts[0]?.[1] ?? 0
 
   return (
@@ -86,13 +80,13 @@ export function DashboardPage({
 
       <div className="ui-dashboard__grid">
         <div className="ui-dashboard__main">
-          <Panel className="recent-leads" title="Recent Submissions" titleId="recent-submissions-title" actions={<Link className="ui-link" to="/leads" aria-label="See all submissions">See all</Link>} flush>
-            {isLoading && <LoadingState>Loading recent submissions...</LoadingState>}
+          <Panel className="recent-leads" title="Recent Contacts" titleId="recent-contacts-title" actions={<Link className="ui-link" to="/leads" aria-label="See all contacts">See all</Link>} flush>
+            {isLoading && <LoadingState>Loading recent contacts...</LoadingState>}
             {!isLoading && error && <ErrorState>Lead counts could not be loaded. This is not the same as having no leads.</ErrorState>}
-            {ready && recentLeads.length === 0 && (
+            {ready && recent.length === 0 && (
               <EmptyState icon={dealerInitials(dealerName)} title="No leads yet.">Door Builder submissions from your customers will appear here.</EmptyState>
             )}
-            {ready && recentLeads.length > 0 && (
+            {ready && recent.length > 0 && (
               <div className="ui-table-wrap">
                 <table className="ui-table ui-table--recent">
                   <thead>
@@ -100,29 +94,31 @@ export function DashboardPage({
                       <th scope="col">Contact</th>
                       <th scope="col" className="ui-table__hide-sm">ZIP</th>
                       <th scope="col">Status</th>
-                      <th scope="col">Submitted</th>
+                      <th scope="col">Latest</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {recentLeads.map((lead) => (
-                      <tr key={lead.id}>
-                        <td>
-                          <Link className="ui-person ui-person--link recent-lead" to={`/leads/${lead.id}`} aria-label={`View lead for ${lead.first_name} ${lead.last_name}, submitted ${formatDate(lead.created_at)}`}>
-                            <span className="ui-avatar" aria-hidden="true">{lead.first_name.charAt(0)}{lead.last_name.charAt(0)}</span>
-                            <span className="ui-person__text">
-                              <strong>{lead.first_name} {lead.last_name}</strong>
-                              <span>{lead.email}</span>
-                              {(submissionsPerLead.get(lead.id) ?? 1) > 1 && (
-                                <span className="recent-lead__contact-count">{plural(submissionsPerLead.get(lead.id) ?? 1, 'submission', 'submissions')} from this contact</span>
-                              )}
-                            </span>
-                          </Link>
-                        </td>
-                        <td className="ui-table__muted ui-table__hide-sm">{lead.zip || 'No ZIP'}</td>
-                        <td><StatusBadge tone={leadStatusTone(lead.status)}>{formatStatusLabel(lead.status)}</StatusBadge></td>
-                        <td className="ui-table__muted"><time dateTime={lead.created_at}>{formatDate(lead.created_at)}</time></td>
-                      </tr>
-                    ))}
+                    {recent.map((contact) => {
+                      const name = contactDisplayName(contact)
+                      const total = contact.submissions.length
+                      return (
+                        <tr key={contact.key}>
+                          <td>
+                            <Link className="ui-person ui-person--link recent-lead" to={`/leads/${contact.latest.id}`} aria-label={`View contact ${name}, ${plural(total, 'submission', 'submissions')}, latest ${formatDate(contact.latestSubmittedAt)}`}>
+                              <span className="ui-avatar" aria-hidden="true">{contact.firstName.charAt(0)}{contact.lastName.charAt(0)}</span>
+                              <span className="ui-person__text">
+                                <strong>{name}</strong>
+                                {contact.email && <span>{contact.email}</span>}
+                                <span className="recent-lead__contact-count">{plural(total, 'submission', 'submissions')}</span>
+                              </span>
+                            </Link>
+                          </td>
+                          <td className="ui-table__muted ui-table__hide-sm">{contact.zip || 'No ZIP'}</td>
+                          <td><StatusBadge tone={leadStatusTone(contact.latest.status)}>{formatStatusLabel(contact.latest.status)}</StatusBadge></td>
+                          <td className="ui-table__muted"><time dateTime={contact.latestSubmittedAt}>{formatDate(contact.latestSubmittedAt)}</time></td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -130,9 +126,9 @@ export function DashboardPage({
           </Panel>
         </div>
         <aside className="ui-dashboard__side" aria-label="Lead status">
-          <Panel title="Leads by status" titleId="lead-status-title" meta={ready ? plural(dealerLeads.length, 'submission', 'submissions') : undefined} flush>
+          <Panel title="Leads by status" titleId="lead-status-title" meta={ready ? `${plural(counts.totalContacts, 'contact', 'contacts')}, by latest submission` : undefined} flush>
             {isLoading && <LoadingState>Loading…</LoadingState>}
-            {ready && statusCounts.length === 0 && <EmptyState title="No submissions yet" />}
+            {ready && statusCounts.length === 0 && <EmptyState title="No contacts yet" />}
             {ready && statusCounts.length > 0 && (
               <ul className="ui-bars">
                 {statusCounts.map(([status, count]) => (

@@ -5,7 +5,7 @@ import { ActivityFeed, EmptyState, ErrorState, KpiStrip, LoadingState, PageHeade
 import type { PersistedAdminNotification } from '../hooks/useAdminNotifications'
 import type { AdminDataState } from '../types/admin'
 import type { AiAdminIssue } from '../types/aiAdminIssue'
-import { groupLeadsByContact, leadContactMetrics, newestFirst, submissionsByDealerSince } from '../utils/leadContacts'
+import { contactDisplayName, contactsByLatestStatus, groupLeadsByContact, leadContactMetrics, recentContacts, submissionsByDealerSince } from '../utils/leadContacts'
 import { NOTIFICATION_PAGE_SIZE, orderNotifications, unreadNotificationCount } from '../utils/notificationList'
 import { TutorialHelpButton } from '../components/WelcomeTutorial'
 import '../styles/leadContacts.css'
@@ -19,7 +19,7 @@ type AdminDashboardPageProps = AdminDataState & {
   onNotificationOpen: (notification: PersistedAdminNotification) => void
 }
 
-const RECENT_SUBMISSIONS = 8
+const RECENT_CONTACTS = 8
 const DEALER_ALERTS = 4
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const shortDateTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -66,10 +66,15 @@ export function AdminDashboardPage({
       tone: !isLoading && !error && pendingRequests.length > 0 ? 'attention' : 'default',
     },
     { label: 'Total Contacts', value: value(counts.totalContacts), detail: ready ? 'Unique people per dealership, including HGI direct' : undefined },
-    { label: 'New Contacts Last 30 Days', value: value(counts.newContactsLast30Days), detail: ready ? `First submission in the last 30 days · ${number(counts.newContactsThisMonth)} this month` : undefined },
+    { label: 'New Contacts This Month', value: value(counts.newContactsThisMonth), detail: ready ? `${number(counts.submissionsThisMonth)} submissions this month` : undefined },
+    { label: 'New Contacts Last 30 Days', value: value(counts.newContactsLast30Days), detail: ready ? `${number(counts.submissionsLast30Days)} submissions in 30 days` : undefined },
     { label: 'Total Submissions', value: value(counts.totalSubmissions), detail: ready ? `Every Door Builder submission · ${number(counts.submissionsMarkedNew)} with status New` : undefined },
   ]
-  const recentSubmissions = useMemo(() => [...leads].sort(newestFirst).slice(0, RECENT_SUBMISSIONS), [leads])
+  // One row per contact (one person at one dealership), at its latest submission.
+  const recent = useMemo(() => recentContacts(contacts, RECENT_CONTACTS), [contacts])
+  // Each contact counts once, under its latest submission's status.
+  const statusCounts = useMemo(() => contactsByLatestStatus(contacts), [contacts])
+  const statusMax = statusCounts[0]?.[1] ?? 0
   const [visibleNotifications, setVisibleNotifications] = useState(NOTIFICATION_PAGE_SIZE)
   const orderedNotifications = orderNotifications(notifications)
   const shownNotifications = orderedNotifications.slice(0, visibleNotifications)
@@ -138,46 +143,57 @@ export function AdminDashboardPage({
       <div className="ui-dashboard__grid">
         <div className="ui-dashboard__main">
           <Panel
-            title="Recent submissions"
-            titleId="recent-submissions-title"
-            meta={!isLoading && !error ? `${number(counts.totalSubmissions)} total` : undefined}
-            actions={<Link className="ui-link" to="/admin/leads" aria-label="See all submissions">See all</Link>}
+            title="Recent contacts"
+            titleId="recent-contacts-title"
+            meta={!isLoading && !error ? `${number(counts.totalContacts)} contacts · ${number(counts.totalSubmissions)} submissions` : undefined}
+            actions={<Link className="ui-link" to="/admin/leads" aria-label="See all contacts">See all</Link>}
             flush
           >
-            {isLoading && <LoadingState>Loading submissions…</LoadingState>}
-            {!isLoading && error && <ErrorState>Submissions could not be loaded. This is not the same as having none.</ErrorState>}
-            {!isLoading && !error && recentSubmissions.length === 0 && <EmptyState title="No submissions yet">New Door Builder submissions will appear here.</EmptyState>}
-            {!isLoading && !error && recentSubmissions.length > 0 && (
+            {isLoading && <LoadingState>Loading contacts…</LoadingState>}
+            {!isLoading && error && <ErrorState>Contacts could not be loaded. This is not the same as having none.</ErrorState>}
+            {!isLoading && !error && recent.length === 0 && <EmptyState title="No contacts yet">New Door Builder submissions will appear here.</EmptyState>}
+            {!isLoading && !error && recent.length > 0 && (
               <div className="ui-table-wrap">
                 <table className="ui-table ui-table--recent">
                   <thead>
                     <tr>
                       <th scope="col">Contact</th>
                       <th scope="col" className="ui-table__hide-xs">Dealer</th>
-                      <th scope="col" className="ui-table__hide-sm">Timeline</th>
+                      <th scope="col" className="ui-table__hide-sm">ZIP</th>
                       <th scope="col">Status</th>
-                      <th scope="col" className="ui-table__hide-sm">Submitted</th>
+                      <th scope="col" className="ui-table__hide-sm">Latest submission</th>
                       <th scope="col"><span className="ui-visually-hidden">Action</span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {recentSubmissions.map((lead) => (
-                      <tr key={lead.id} className="ui-table__row--link" onClick={() => navigate(`/admin/leads/${lead.id}`)}>
-                        <td>
-                          <div className="ui-person">
-                            <span className="ui-avatar" aria-hidden="true">{lead.first_name.charAt(0)}{lead.last_name.charAt(0)}</span>
-                            <span className="ui-person__text"><strong>{lead.first_name} {lead.last_name}</strong><span>{lead.email}</span></span>
-                          </div>
-                        </td>
-                        <td className="ui-table__muted ui-table__hide-xs">{lead.dealer_id ? dealerNames.get(lead.dealer_id) ?? 'Dealer' : 'HGI direct'}</td>
-                        <td className="ui-table__muted ui-table__hide-sm">{lead.project_timeline || '—'}</td>
-                        <td><StatusBadge tone={leadStatusTone(lead.status)}>{formatStatusLabel(lead.status)}</StatusBadge></td>
-                        <td className="ui-table__muted ui-table__hide-sm"><time dateTime={lead.created_at}>{shortDateTime.format(new Date(lead.created_at))}</time></td>
-                        <td className="ui-table__action">
-                          <Link className="ui-link" to={`/admin/leads/${lead.id}`} onClick={(event) => event.stopPropagation()}>View Lead</Link>
-                        </td>
-                      </tr>
-                    ))}
+                    {recent.map((contact) => {
+                      const total = contact.submissions.length
+                      const leadPath = `/admin/leads/${contact.latest.id}`
+                      const dealerLabel = contact.dealerId ? dealerNames.get(contact.dealerId) ?? 'Dealer' : 'HGI direct'
+                      return (
+                        <tr key={contact.key} className="ui-table__row--link recent-contact" onClick={() => navigate(leadPath)}>
+                          <td>
+                            <div className="ui-person">
+                              <span className="ui-avatar" aria-hidden="true">{contact.firstName.charAt(0)}{contact.lastName.charAt(0)}</span>
+                              <span className="ui-person__text">
+                                <strong>{contactDisplayName(contact)}</strong>
+                                {contact.email && <span>{contact.email}</span>}
+                                {/* The Dealer column is hidden on phones; the same person at two dealerships stays told apart. */}
+                                <span className="recent-contact__dealer">{dealerLabel}</span>
+                                <span className="recent-lead__contact-count">{number(total)} {total === 1 ? 'submission' : 'submissions'}</span>
+                              </span>
+                            </div>
+                          </td>
+                          <td className="ui-table__muted ui-table__hide-xs">{dealerLabel}</td>
+                          <td className="ui-table__muted ui-table__hide-sm">{contact.zip || '—'}</td>
+                          <td><StatusBadge tone={leadStatusTone(contact.latest.status)}>{formatStatusLabel(contact.latest.status)}</StatusBadge></td>
+                          <td className="ui-table__muted ui-table__hide-sm"><time dateTime={contact.latestSubmittedAt}>{shortDateTime.format(new Date(contact.latestSubmittedAt))}</time></td>
+                          <td className="ui-table__action">
+                            <Link className="ui-link" to={leadPath} onClick={(event) => event.stopPropagation()}>View Lead</Link>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -255,6 +271,22 @@ export function AdminDashboardPage({
                 {dealersWithoutLogo.length > DEALER_ALERTS && (
                   <li className="ui-list__more"><Link className="ui-link" to="/admin/dealers">{dealersWithoutLogo.length - DEALER_ALERTS} more without a logo</Link></li>
                 )}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel title="Leads by status" titleId="lead-status-title" meta={!isLoading && !error ? `${number(counts.totalContacts)} contacts, by latest submission` : undefined} flush>
+            {isLoading && <LoadingState>Loading…</LoadingState>}
+            {!isLoading && !error && statusCounts.length === 0 && <EmptyState title="No contacts yet" />}
+            {!isLoading && !error && statusCounts.length > 0 && (
+              <ul className="ui-bars">
+                {statusCounts.map(([status, count]) => (
+                  <li key={status}>
+                    <span className="ui-bars__label"><StatusBadge tone={leadStatusTone(status)}>{formatStatusLabel(status)}</StatusBadge></span>
+                    <span className="ui-bars__track" aria-hidden="true"><span style={{ width: `${Math.max(6, (count / statusMax) * 100)}%` }} /></span>
+                    <span className="ui-bars__value">{number(count)}</span>
+                  </li>
+                ))}
               </ul>
             )}
           </Panel>

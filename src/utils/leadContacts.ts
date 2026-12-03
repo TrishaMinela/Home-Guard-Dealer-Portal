@@ -230,6 +230,23 @@ export function paginate<T>(items: readonly T[], page: number, pageSize = LEAD_C
   }
 }
 
+// "Recent Contacts": the people with the newest activity, one row per person (never one
+// row per submission), ordered by each contact's latest submission.
+export function recentContacts(contacts: readonly LeadContact[], count: number): LeadContact[] {
+  return sortLeadContacts(contacts, 'latest').slice(0, count)
+}
+
+// "Leads by status" for contacts: each contact counts once, under the status of its latest
+// submission, so the counts add up to the number of contacts. Most first.
+export function contactsByLatestStatus(contacts: readonly LeadContact[]): Array<[string, number]> {
+  const byStatus = new Map<string, number>()
+  for (const contact of contacts) {
+    const key = normalizeLeadStatus(contact.latest.status) || 'unknown'
+    byStatus.set(key, (byStatus.get(key) ?? 0) + 1)
+  }
+  return [...byStatus.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+}
+
 export function findContactForLead(contacts: readonly LeadContact[], leadId: string | undefined): LeadContact | null {
   if (!leadId) return null
   return contacts.find((contact) => contact.submissions.some((lead) => lead.id === leadId)) ?? null

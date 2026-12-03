@@ -72,7 +72,7 @@ export function LeadContactTable({ views, page, onPageChange, filtersActive, sho
                   <td data-label="Phone">{contact.phone || '—'}</td>
                   <td data-label="Submissions">
                     <span className="lead-contacts__submissions">
-                      <strong>{total}</strong>
+                      <strong>{plural(total, 'submission', 'submissions')}</strong>
                       {filtersActive && matching.length < total && <span>{matching.length} matching</span>}
                     </span>
                   </td>

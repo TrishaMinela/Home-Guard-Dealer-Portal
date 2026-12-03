@@ -140,16 +140,16 @@ export function LeadsPage({ leads, isLoading, error, incomplete, dealerId, deale
               className="button button--outline"
               type="button"
               disabled={exportDisabled}
-              title="One row per submission"
+              title="One row per Door Builder submission, including repeat submissions from the same contact"
               onClick={() => exportCsv(`${dealerSlug}-leads-${dateStamp()}.csv`, matchingSubmissions(filteredContacts), dealerExportColumns)}
             >
-              Export Leads
+              Export Submissions
             </button>
             <button
               className="button button--outline"
               type="button"
               disabled={exportDisabled}
-              title="One row per contact"
+              title="One row per contact, however many submissions they sent"
               onClick={() => exportCsv(`${dealerSlug}-lead-contacts-${dateStamp()}.csv`, filteredContacts, dealerContactExportColumns)}
             >
               Export Contacts

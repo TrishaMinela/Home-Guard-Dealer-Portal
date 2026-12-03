@@ -84,7 +84,7 @@ export function LeadContactHistory({
           <div>
             <p className="eyebrow">Contact history</p>
             <h2 id="lead-detail-title">{contactDisplayName(contact)}</h2>
-            <p>{[contact.email, contact.phone].filter(Boolean).join(' · ')}</p>
+            <p>{[contact.email, contact.phone, [[contact.city, contact.state].filter(Boolean).join(', '), contact.zip].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>
           </div>
           <button className="lead-detail__close" type="button" aria-label="Close lead details" onClick={onClose}>×</button>
         </header>
