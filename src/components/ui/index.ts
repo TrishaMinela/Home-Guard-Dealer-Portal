@@ -1,4 +1,4 @@
-export { PageHeader } from './PageHeader'
+export { PageHeader, PageTitleRow } from './PageHeader'
 export { Panel } from './Panel'
 export { KpiStrip, type KpiItem } from './KpiStrip'
 export { StatusBadge } from './StatusBadge'

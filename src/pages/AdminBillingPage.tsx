@@ -3,6 +3,7 @@ import { useClientBilling } from '../hooks/useClientBilling'
 import { InternalBillingPanel } from '../components/InternalBillingPanel'
 import { supabase } from '../lib/supabase'
 import type { BillingInvoiceStatus } from '../types/billing'
+import { PageTitleRow } from '../components/ui'
 
 function money(cents: number | null | undefined) {
   if (cents === null || cents === undefined) return '—'
@@ -44,7 +45,7 @@ export function AdminBillingPage({ accounts = [], showInternalDetails = false }:
       <header className="page-header page-header--with-action">
         <div>
           <span className="eyebrow">Home Guard Industries</span>
-          <h1>AI Usage &amp; Billing</h1>
+          <PageTitleRow><h1>AI Usage &amp; Billing</h1></PageTitleRow>
           <p>Review AI Usage Charges and invoice history. All reporting periods use UTC boundaries.</p>
         </div>
         <div className="billing-header-actions">

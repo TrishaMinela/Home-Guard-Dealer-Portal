@@ -14,6 +14,7 @@ import {
 } from '../utils/unsavedProfileNavigation'
 import { getDealerVisualizerDisplayUrl } from '../config/visualizer'
 import { isLegacyBrandingTarget, studioSectionFromValue } from '../features/branding-studio/sections'
+import { PageTitleRow } from '../components/ui'
 
 type DealerCompanyProfilePageProps = {
   dealer: DealerAccount
@@ -194,7 +195,7 @@ export function DealerCompanyProfilePage({
   return (
     <div className="page-content company-profile">
       <header className="page-header">
-        <h1>Company Profile</h1>
+        <PageTitleRow><h1>Company Profile</h1></PageTitleRow>
         <p>Manage your company information and dealer branding.</p>
       </header>
 

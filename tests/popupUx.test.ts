@@ -576,10 +576,11 @@ test('audit guard: every modal in the Portal goes through the shared behavior, a
   const nativeDialogs = files.filter((path) => path.endsWith('.tsx') && /<dialog\b/.test(readFileSync(path, 'utf8'))).sort()
   assert.deepEqual(nativeDialogs, [
     join('src', 'components', 'LeadContactHistory.tsx'),
+    join('src', 'components', 'PageTutorial.tsx'),
     join('src', 'components', 'WelcomeTutorial.tsx'),
     join('src', 'components', 'modal', 'ModalFrame.tsx'),
-  ], 'a <dialog> element exists only in the shared frame and the two special layouts that use the shared hook')
-  for (const path of [join('src', 'components', 'LeadContactHistory.tsx'), join('src', 'components', 'WelcomeTutorial.tsx')]) assert.match(readFileSync(path, 'utf8'), /useDialogBehavior/, path)
+  ], 'a <dialog> element exists only in the shared frame and the special layouts (contact history, welcome tutorial, page tutorial) that use the shared hook')
+  for (const path of [join('src', 'components', 'LeadContactHistory.tsx'), join('src', 'components', 'PageTutorial.tsx'), join('src', 'components', 'WelcomeTutorial.tsx')]) assert.match(readFileSync(path, 'utf8'), /useDialogBehavior/, path)
   // The only native confirm() calls left guard in-page navigation away from unsaved forms (they must answer synchronously).
   const confirms = files.filter((path) => /window\.confirm\(/.test(readFileSync(path, 'utf8'))).sort()
   assert.deepEqual(confirms, [join('src', 'pages', 'BrandingStudioPage.tsx'), join('src', 'pages', 'DealerCompanyProfilePage.tsx')])

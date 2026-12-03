@@ -696,7 +696,8 @@ dialog h2 { font-family: var(--hg-font); letter-spacing: -.01em; }
 /* ================= Pass 3: remaining pages (PR 2) ================= */
 
 /* Page headers that predate PageHeader: title + description left, the one action right. */
-.portal-shell .page-header > h1 + p, .portal-shell .page-header--with-action > div > h1 + p {
+.portal-shell .page-header > h1 + p, .portal-shell .page-header--with-action > div > h1 + p,
+.portal-shell .page-header > .ui-page-header__title-row + p, .portal-shell .page-header--with-action > div > .ui-page-header__title-row + p {
   max-width: 760px; margin: 4px 0 0; color: var(--hg-muted); font-size: 13px; line-height: 1.5;
 }
 .portal-shell .page-header.page-header:not(.ui-page-header):has(> .button) {

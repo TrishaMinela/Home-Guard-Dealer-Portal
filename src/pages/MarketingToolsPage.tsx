@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { getDealerVisualizerUrl } from '../config/visualizer'
 import { MarketingBannerLibrary } from '../components/marketing-banners/MarketingBannerLibrary'
 import type { DealerAccount } from '../types/account'
+import { PageTitleRow } from '../components/ui'
 
 type MarketingToolsPageProps = {
   dealer: DealerAccount
@@ -44,7 +45,7 @@ export function MarketingToolsPage({
   return (
     <div className={embedded ? 'dealer-admin-marketing__content' : 'page-content'}>
       {embedded ? null : <header className="page-header">
-        <h1>Marketing Tools</h1>
+        <PageTitleRow><h1>Marketing Tools</h1></PageTitleRow>
         <p>Create website-ready graphics using your approved dealer branding.</p>
       </header>}
 

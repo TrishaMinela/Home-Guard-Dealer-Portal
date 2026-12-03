@@ -18,6 +18,7 @@ import {
   type LeadContact,
   type LeadContactSort,
 } from '../utils/leadContacts'
+import { PageTitleRow } from '../components/ui'
 
 const statusOptions = [
   'All',
@@ -86,7 +87,7 @@ export function LeadsPage({ leads, isLoading, error, incomplete, dealerId, deale
   return (
     <div className="page-content">
       <header className="page-header">
-        <h1>Leads</h1>
+        <PageTitleRow><h1>Leads</h1></PageTitleRow>
         <p>View customer inquiries connected to your dealership. Each row is one contact; open it to see every submission.</p>
       </header>
 

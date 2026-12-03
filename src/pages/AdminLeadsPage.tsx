@@ -19,6 +19,7 @@ import {
   type LeadContact,
   type LeadContactSort,
 } from '../utils/leadContacts'
+import { PageTitleRow } from '../components/ui'
 
 const statusOptions = [
   'All',
@@ -121,7 +122,7 @@ export function AdminLeadsPage({ dealers, leads, isLoading, error, leadsIncomple
     <div className="page-content">
       <header className="page-header admin-page-header">
         <p className="eyebrow">Home Guard</p>
-        <h1>All Leads</h1>
+        <PageTitleRow><h1>All Leads</h1></PageTitleRow>
         <p>View customer inquiries submitted directly to HGI or through a dealer. Each row is one contact at one dealership; open it to see every submission.</p>
       </header>
 

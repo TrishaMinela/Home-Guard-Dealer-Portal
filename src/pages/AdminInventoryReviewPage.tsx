@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { changeLabels, useCatalogReview, type CatalogChange } from '../hooks/useCatalogReview'
 import { supabase } from '../lib/supabase'
 import './InventoryReview.css'
+import { PageTitleRow } from '../components/ui'
 
 const date = (value: string | null) => value ? new Date(value).toLocaleString() : 'Not recorded'
 function display(value: CatalogChange['before'], type: string) {
@@ -48,7 +49,7 @@ export function AdminInventoryReviewPage() {
   }
 
   return <div className="page-content inventory-review-page">
-    <header className="page-header admin-page-header"><p className="eyebrow">Inventory</p><h1>Review changes</h1><p>Review saved door changes before deliberately publishing the catalog.</p><Link to="/admin/inventory">Back to Inventory</Link></header>
+    <header className="page-header admin-page-header"><p className="eyebrow">Inventory</p><PageTitleRow><h1>Review changes</h1></PageTitleRow><p>Review saved door changes before deliberately publishing the catalog.</p><Link to="/admin/inventory">Back to Inventory</Link></header>
     {message && <p className="portal-alert portal-alert--success" role="status">{message}</p>}
     {(error || publishError) && <section className="content-card inventory-error" role="alert"><p>{error || publishError}</p><button className="button button--outline" onClick={() => void refresh()}>Refresh review</button></section>}
     {loading && <p role="status">Checking the current draft…</p>}
