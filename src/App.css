@@ -610,7 +610,7 @@ dialog.lead-detail:not([open]) { display: none; }
 .dealer-detail-page .dealer-page-header h1 { margin: 4px 0 8px; line-height: 1.08; }
 .dealer-detail-page .dealer-page-header .page-actions { padding-top: 28px; }
 .dealer-detail-page .dealer-page-header .page-actions .button { white-space: nowrap; }
-.dealer-detail-page .dealer-user-access td:first-child span { display: block; }
+.dealer-detail-page .dealer-user-access td:first-child .dd-user > span:not(.dd-user__icon) { display: block; }
 .dealer-detail-page .dealer-page-header__meta { margin-top: 12px; }
 .dealer-detail-page__sections { display: grid; gap: 16px; }
 .dealer-detail-page__sections > :is(.content-card, .dealer-admin-marketing, .dealer-management-card, section) { margin-top: 0; }
