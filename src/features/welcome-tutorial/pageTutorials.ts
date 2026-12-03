@@ -77,16 +77,18 @@ export const PAGE_TUTORIALS: Record<PageKey, PageTutorial> = {
       { title: 'Company Details', text: 'Name, contact, website and address. Make changes, then choose Save Company Details.', roles: DEALER_ADMIN },
       { title: 'Website Branding Studio', text: 'Open the studio to manage logos, where they appear, and your Door Builder colors with a live preview.', roles: DEALER_ADMIN },
       { title: 'Website Address', text: 'See your current Visualizer URL and request a new one. Home Guard approves requests.', roles: DEALER_ADMIN },
-      { title: 'Team Management', text: 'See who at your dealership can use the Portal, add teammates, and choose or change their role.', roles: DEALER_ADMIN, needsTeamTab: true },
+      { title: 'Team Management', text: 'Invite teammates as a Dealer Admin or Dealer Member, and resend, change or remove their access, in the Team Management tab.', roles: DEALER_ADMIN, needsTeamTab: true },
     ],
   },
   dealer_team: {
     page: 'Team Management',
     intro: { default: 'Control who at your dealership can use the Portal.' },
     steps: [
-      { title: 'Your team', text: 'Everyone with access to your dealership’s Portal is listed here with their role.', roles: DEALER_ADMIN },
-      { title: 'Dealer Admin or Dealer Member', text: 'Dealer Admins manage company details, branding and the team. Dealer Members work with Leads and Marketing Tools.', roles: DEALER_ADMIN },
-      { title: 'Add, change or remove', text: 'Add a teammate, change a role, or remove access when someone leaves. Changes apply to this dealership only.', roles: DEALER_ADMIN },
+      { title: 'Your team', text: 'Everyone with access to your dealership’s Portal, with their role (Dealer Admin or Dealer Member), status, when they were invited and when they were last active.', roles: DEALER_ADMIN },
+      { title: 'Invite User', text: 'Enter an email address, choose Dealer Admin or Dealer Member (Dealer Member is the default), then Send Invitation.', roles: DEALER_ADMIN },
+      { title: 'Resend or Cancel Invite', text: 'An invitation that has not been accepted can be sent again with Resend, or withdrawn with Cancel Invite.', roles: DEALER_ADMIN },
+      { title: 'Make Admin, Make Member or Remove', text: 'Change someone’s role, or Remove their access. You confirm first. Their sign-in account is kept, and you can invite them again later.', roles: DEALER_ADMIN },
+      { title: 'The last Dealer Admin', text: 'Your dealership always needs one active Dealer Admin. The last one can’t be removed or made a Dealer Member; make someone else an Admin first.', roles: DEALER_ADMIN },
     ],
   },
   dealer_branding: {

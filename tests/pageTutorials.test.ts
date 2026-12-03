@@ -67,6 +67,7 @@ const ROUTES: Array<{ path: string; key: PageKey; roles: readonly TutorialRole[]
   { path: '/marketing', key: 'dealer_marketing', roles: ['dealer_admin', 'member'] },
   { path: '/company', key: 'dealer_company', roles: ['dealer_admin'] },
   { path: '/company/branding', key: 'dealer_branding', roles: ['dealer_admin'] },
+  { path: '/company/team', key: 'dealer_team', roles: ['dealer_admin'] },
   { path: '/settings', key: 'dealer_settings', roles: ['dealer_admin'] },
   { path: '/admin/dealers', key: 'admin_dealers', roles: HGI },
   { path: '/admin/dealers/new', key: 'admin_dealer_add', roles: HGI },
@@ -104,7 +105,7 @@ test('every page URL resolves to its page, and the Dashboards (welcome tour) and
   assert.equal(pageKeyFor('/nope'), null)
   const registered = new Set(ROUTES.map((route) => route.key))
   for (const key of Object.keys(PAGE_TUTORIALS) as PageKey[]) {
-    if (!registered.has(key)) assert.ok(['dealer_team', 'admin_door_style'].includes(key), `${key} has no route in the matrix`)
+    if (!registered.has(key)) assert.ok(['admin_door_style'].includes(key), `${key} has no route in the matrix`)
   }
 })
 
@@ -134,7 +135,7 @@ test('walkthroughs are concise: at most five steps and short text', () => {
 // Words that name a feature a role must never be told about.
 const FORBIDDEN: Record<TutorialRole, RegExp> = {
   member: /company details|branding studio|team management|save changes|password|settings|dealer admins manage|invite|billing|home guard admin/i,
-  dealer_admin: /billing|invite user|home guard admin|crm|all leads|super admin|hgi representative/i,
+  dealer_admin: /billing|home guard admin|crm|all leads|super admin|hgi representative/i,
   hgi_representative: /billing|invite user|crm|set a password|portal administrator|users and permissions|dealer user|team management|super admin/i,
   billing_admin: /invite user|crm|set a password|portal administrator|team management|super admin|manage users/i,
   super_admin: /team management|dealer member|dealer admin/i,
@@ -200,6 +201,22 @@ test('Company Profile covers Company Details, Website Branding Studio and Websit
     assert.equal(pageTutorialFor('member', path, search, hash), null)
   }
   assert.equal(pageTutorialFor('dealer_admin', '/company', '', '', { hasTeamTab: true, teamTabActive: true })!.key, 'dealer_team')
+})
+
+test('the Team Management walkthrough names the controls the real tab has, and the last-admin rule it enforces', () => {
+  const page = readFileSync('src/pages/DealerTeamPage.tsx', 'utf8')
+  const modal = readFileSync('src/features/dealer-team/InviteTeamMemberModal.tsx', 'utf8')
+  const steps = pageTutorialFor('dealer_admin', '/company/team')!.steps
+  const text = steps.map((step) => `${step.title} ${step.text}`).join(' ')
+  for (const label of ['Resend', 'Cancel Invite', 'Remove']) assert.ok(page.includes(`>${label}</button>`) || page.includes(`'${label}'`), label)
+  for (const label of ['Make Admin', 'Make Member']) assert.ok(page.includes(`'${label}'`), label)
+  assert.ok(page.includes('>Invite User</button>') || page.includes('Invite User'))
+  assert.ok(modal.includes('Send Invitation'))
+  for (const phrase of ['Invite User', 'Dealer Admin', 'Dealer Member', 'Send Invitation', 'Resend', 'Cancel Invite', 'Make Admin', 'Make Member', 'Remove', 'last Dealer Admin']) {
+    assert.ok(text.toLowerCase().includes(phrase.toLowerCase()), phrase)
+  }
+  assert.match(text, /can’t be removed or made a Dealer Member/)
+  assert.deepEqual(steps.map((step) => step.title), ['Your team', 'Invite User', 'Resend or Cancel Invite', 'Make Admin, Make Member or Remove', 'The last Dealer Admin'])
 })
 
 test('the code that decides this stays out of other teams’ files: no page imports the tutorial registry, and nothing here reads Team Management code', () => {
@@ -358,7 +375,8 @@ for (const role of ROLES) {
         return button.parentElement === heading.parentElement
       })
       assert.equal(sameRow, true, `${role} ${route.path}: button beside the title`)
-      const expected = pageTutorialFor(role, route.path, '', '', { hasTeamTab: false })!
+      // Company Profile now has its real Team Management tab, so a Dealer Admin's walkthrough includes that step.
+      const expected = pageTutorialFor(role, route.path, '', '', { hasTeamTab: route.key === 'dealer_company' })!
       await pageButton(page).click()
       await popup(page).waitFor()
       assert.equal(await popup(page).getByRole('heading', { level: 2 }).innerText(), expected.page, `${role} ${route.path} title`)
@@ -444,25 +462,28 @@ test('an open page tutorial does not follow the user to the next page', async ()
   await context.close()
 })
 
-test('Team Management content shows once that tab exists, and not before', async () => {
+test('the real Team Management tab: Company Profile lists its step, and /company/team has its own walkthrough with the button', async () => {
   const { page, context } = await openApp('dealer_admin', 1440)
   await visit(page, '/company')
-  await pageButton(page).click()
-  await popup(page).waitFor()
-  assert.deepEqual(await stepTitlesOf(page), ['Company Details', 'Website Branding Studio', 'Website Address'])
-  await page.keyboard.press('Escape')
-  // Another team's tab appears in the page navigation: no import, only a tab named Team Management.
-  await page.evaluate(() => {
-    const nav = document.querySelector('.dealer-settings-nav')!
-    const tab = document.createElement('a')
-    tab.setAttribute('href', '#team-management')
-    tab.textContent = 'Team Management'
-    nav.appendChild(tab)
-  })
+  await pageButton(page).waitFor({ timeout: 15000 })
   await pageButton(page).click()
   await popup(page).waitFor()
   assert.deepEqual(await stepTitlesOf(page), ['Company Details', 'Website Branding Studio', 'Website Address', 'Team Management'])
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Team Management' }).first().click()
+  await page.waitForURL('**/company/team')
+  await pageButton(page).waitFor({ timeout: 15000 })
+  assert.equal(await pageButton(page).count(), 1)
+  await pageButton(page).click()
+  await popup(page).waitFor()
+  assert.equal(await popup(page).getByRole('heading', { level: 2 }).innerText(), 'Team Management')
+  assert.deepEqual(await stepTitlesOf(page), ['Your team', 'Invite User', 'Resend or Cancel Invite', 'Make Admin, Make Member or Remove', 'The last Dealer Admin'])
   await context.close()
+  const member = await openApp('member', 1440)
+  await visit(member.page, '/company/team')
+  await member.page.waitForTimeout(600)
+  assert.equal(await pageButton(member.page).count(), 0, 'Dealer Members are denied the page and get no walkthrough')
+  await member.context.close()
 })
 
 // ---------- Popup behavior: desktop and phone ----------
