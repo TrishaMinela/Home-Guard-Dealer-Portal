@@ -207,7 +207,10 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
       const available = frame.clientWidth
       const shell = frame.closest<HTMLElement>('.db-preview-shell')
       const inStudio = Boolean(frame.closest('.branding-studio__preview'))
-      const visible = inStudio ? frame.clientHeight : (shell?.clientHeight ?? frame.clientHeight)
+      // The visible area comes from the scroller (shell), never from the frame: the frame grows with the stretched page,
+      // so reading it would ratchet the page taller on every width or Desktop/Mobile change and push the footer far down.
+      const reserved = shell && inStudio ? parseFloat(getComputedStyle(shell, '::after').height) || 0 : 0
+      const visible = inStudio ? (shell?.clientHeight ?? 0) - reserved : (shell?.clientHeight ?? frame.clientHeight)
       const nextScale = available > 0 ? available / designWidth : 1
       const page = stage.querySelector<HTMLElement>('.db-appearance-preview')
       if (page && nextScale > 0 && visible > 0) page.style.minHeight = `${Math.ceil(visible / nextScale)}px`
