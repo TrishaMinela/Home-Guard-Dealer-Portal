@@ -1,0 +1,51 @@
+/* Company Profile > Team Management (Dealer Admins). Close-style tokens from ui.css.
+   Table rules are scoped under .team-page so they win over the shared .ui-table rules, which load later. */
+.team-page .dealer-settings-nav { margin-bottom: 16px; }
+.team-page__body { display: grid; gap: 12px; min-width: 0; }
+
+.team-banner { margin: 0; padding: 10px 14px; border: 1px solid var(--hg-border); border-radius: var(--hg-radius); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.team-banner--success { border-color: #bfe3cf; color: var(--hg-success); background: var(--hg-success-bg); }
+.team-banner--warning { border-color: #f1df9c; color: var(--hg-warning); background: var(--hg-warning-bg); }
+.team-banner--error { border-color: #f3c3be; color: var(--hg-danger); background: var(--hg-danger-bg); }
+.team-banner--info { border-color: var(--hg-teal-100); color: var(--hg-teal-800); background: var(--hg-teal-50); }
+
+.team-empty { display: grid; justify-items: start; gap: 10px; margin: 0; padding: 22px 16px; color: var(--hg-muted); font-size: 13px; line-height: 1.55; }
+.team-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.team-person strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; white-space: normal; overflow-wrap: anywhere; }
+.team-person span { white-space: normal; overflow-wrap: anywhere; }
+.team-you { padding: 1px 7px; border-radius: 999px; color: var(--hg-teal-800); background: var(--hg-teal-50); font-size: 11px; font-weight: 600; }
+.team-page .team-table td { white-space: nowrap; }
+.team-page .team-table td:first-child { min-width: 220px; white-space: normal; }
+.team-page .team-table__actions { display: flex; justify-content: flex-end; gap: 6px; }
+.team-footnote { margin: 0; color: var(--hg-subtle); font-size: 12px; }
+
+/* Invite dialog */
+.portal-modal.team-dialog { --modal-width: 500px; }
+.team-form { display: grid; gap: 16px; }
+.team-form__field { display: grid; gap: 6px; }
+.team-form__field label, .team-form__roles legend { color: var(--hg-ink, #1b2528); font-size: 13px; font-weight: 600; }
+.team-form__field label span { color: var(--hg-danger); }
+.team-form__roles { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.team-form__roles legend { margin-bottom: 6px; padding: 0; }
+.team-role-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px; border: 1px solid var(--hg-border); border-radius: var(--hg-radius); cursor: pointer; }
+.team-role-option.is-selected { border-color: var(--hg-teal); background: var(--hg-teal-50); }
+.team-role-option input { margin-top: 3px; accent-color: var(--hg-teal); }
+.team-role-option span { display: grid; gap: 2px; min-width: 0; }
+.team-role-option strong { font-size: 13px; font-weight: 600; }
+.team-role-option small { color: var(--hg-muted); font-size: 12px; line-height: 1.45; }
+
+/* Narrow screens: each person is a compact card instead of a wide row. */
+@media (max-width: 1100px) {
+  .team-page .team-table, .team-page .team-table tbody, .team-page .team-table tr, .team-page .team-table td { display: block; width: 100%; }
+  .team-page .team-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .team-page .team-table tr { padding: 12px 16px; border-bottom: 1px solid var(--hg-border); }
+  .team-page .team-table tbody tr:last-child { border-bottom: 0; }
+  .team-page .team-table td, .team-page .team-table td:first-child, .team-page .team-table td:last-child { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; height: auto; padding: 4px 0; border: 0; white-space: normal; min-width: 0; text-align: left; }
+  .team-page .team-table td::before { content: attr(data-label); color: var(--hg-muted); font-size: 12px; }
+  .team-page .team-table td[data-label="Name"] { grid-template-columns: minmax(0, 1fr); padding-bottom: 6px; }
+  .team-page .team-table td[data-label="Name"]::before, .team-page .team-table td.team-table__actions-cell::before { content: none; }
+  .team-page .team-table td > .ui-badge { justify-self: start; }
+  .team-page .team-table td.team-table__actions-cell { display: block; padding-top: 8px; }
+  .team-page .team-table .team-table__actions { justify-content: stretch; flex-wrap: wrap; }
+  .team-page .team-table .team-table__actions .button { flex: 1 1 0; min-height: 40px; }
+}

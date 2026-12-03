@@ -3,6 +3,7 @@ import { createClient, type User } from '@supabase/supabase-js'
 import { authorizeBillingAccessOperator } from './_lib/authorizeBillingAccessManager.js'
 import { classifyInvitationFailure } from './_lib/invitationDelivery.js'
 import { dealerInviteRole, type DealerInviteRole } from '../src/utils/dealerRole.js'
+import { handleDealerTeam } from './_lib/dealerTeamManagement.js'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
 type Body = { action?: 'grant' | 'revoke' | 'resend' | 'set-password'; dealerId?: string; email?: string; password?: string; role?: string }
@@ -65,6 +66,9 @@ function safeUser(user: User, membership: { created_at: string; role: string }) 
 }
 
 export default async function handler(request: IncomingMessage, response: JsonResponse) {
+  // Company Profile > Team Management for Dealer Admins (/api/dealer-team rewrite). Routed through this
+  // existing function so the project does not need another one. Its own authorization; see dealerTeamManagement.ts.
+  if (new URL(request.url ?? '/', 'https://portal.local').searchParams.get('resource') === 'team') return handleDealerTeam(request, response)
   if (request.method !== 'GET' && request.method !== 'POST') return send(response, 405, { error: 'Method not allowed.' })
   const authorization = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
   const access = await authorizeBillingAccessOperator(authorization)
