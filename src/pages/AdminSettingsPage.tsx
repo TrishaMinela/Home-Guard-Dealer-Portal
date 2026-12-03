@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import type { HomeGuardSettings, HomeGuardSettingsForm } from '../types/settings'
+import { PageTitleRow } from '../components/ui'
 
 const settingsColumns = 'id, company_name, logo_url, logo_light_url, email, phone, website, address, city, state, zip, primary_color, secondary_color, created_at, updated_at'
 
@@ -117,7 +118,7 @@ export function AdminSettingsPage() {
     <div className="page-content">
       <header className="page-header admin-page-header">
         <p className="eyebrow">Home Guard Industries</p>
-        <h1>Home Guard Settings</h1>
+        <PageTitleRow><h1>Home Guard Settings</h1></PageTitleRow>
         <p>Manage the global company profile and branding used across Home Guard products.</p>
       </header>
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { TutorialHelpButton } from '../components/WelcomeTutorial'
+import { PageTutorialButton } from '../components/PageTutorial'
 import { DoorBuilderAppearancePreview } from '../components/DoorBuilderAppearancePreview'
 import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSettings'
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
@@ -1029,7 +1029,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         <div className="branding-studio__identity">
           <div className="branding-studio__title-row">
             <h1>{mode === 'dealer' ? 'Website Branding Studio' : 'Branding Studio'}</h1>
-            {mode === 'dealer' ? <TutorialHelpButton /> : null}
+            {mode === 'dealer' ? <PageTutorialButton /> : null}
           </div>
           <p>Manage logos, placement, and the homepage colors.</p>
         </div>

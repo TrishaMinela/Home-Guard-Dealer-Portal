@@ -20,6 +20,7 @@ import { BackToOverview } from '../components/BackToOverview'
 import { EditDealerPage } from './EditDealerPage'
 import { AdminBrandingStudioRoute } from './BrandingStudioPage'
 import type { DealerAccount } from '../types/account'
+import { PageTitleRow } from '../components/ui'
 
 type DealerDetailPageProps = {
   dealers: AdminDealer[]
@@ -261,7 +262,7 @@ export function DealerDetailPage({
         </nav>
         <div className="dd-heading__row">
           <div className="dd-heading__copy">
-            <h1>{dealer.company_name}</h1>
+            <PageTitleRow><h1>{dealer.company_name}</h1></PageTitleRow>
             {website ? (
               <a className="dd-website" href={website} target="_blank" rel="noreferrer">
                 <DealerOutlineIcon name="external" />

@@ -155,10 +155,10 @@ test('the 5-step banner is gone; the studio keeps every control and offers the �
   await page.getByText('Replace logo', { exact: true }).first().waitFor()
   await page.getByRole('button', { name: 'Colors', exact: true }).first().click()
   await page.getByLabel('Header color').waitFor()
-  // An existing account never sees the tutorial by itself; ⓘ opens it.
+  // An existing account never sees the tutorial by itself; the studio's ⓘ opens its own page tutorial.
   assert.equal(await page.getByRole('dialog').count(), 0)
-  await page.getByRole('button', { name: 'Open the Dealer Portal tutorial' }).click()
-  await page.getByRole('dialog', { name: 'Welcome to Your Dealer Portal!' }).waitFor()
+  await page.getByRole('button', { name: 'Open the tutorial for this page' }).click()
+  await page.getByRole('dialog', { name: 'Website Branding Studio' }).waitFor()
   await context.close()
 })
 

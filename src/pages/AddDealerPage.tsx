@@ -4,6 +4,7 @@ import { DealerForm } from '../components/DealerForm'
 import { supabase } from '../lib/supabase'
 import type { DealerFormValues } from '../types/admin'
 import { isReservedDealerSlug } from '../utils/dealerSlug'
+import { PageTitleRow } from '../components/ui'
 
 type AddDealerPageProps = {
   onCreated: (companyName: string) => void
@@ -82,7 +83,7 @@ export function AddDealerPage({ onCreated }: AddDealerPageProps) {
     <div className="page-content">
       <header className="page-header admin-page-header">
         <p className="eyebrow">Home Guard</p>
-        <h1>Add Dealer</h1>
+        <PageTitleRow><h1>Add Dealer</h1></PageTitleRow>
         <p>Create a company record for the Home Guard dealer network.</p>
       </header>
 

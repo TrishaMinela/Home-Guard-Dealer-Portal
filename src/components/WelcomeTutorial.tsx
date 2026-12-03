@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   resumeIndex,
@@ -20,6 +20,7 @@ import {
   type TutorialStatus,
 } from '../features/welcome-tutorial/tutorial'
 import { useDialogBehavior } from './modal/useDialogBehavior'
+import { TutorialContext } from './tutorialContext'
 import '../styles/welcomeTutorial.css'
 
 export type TutorialPersistence = {
@@ -30,10 +31,6 @@ export type TutorialPersistence = {
   /** Saves the user's choice or place to their account. May fail; the same-device backup still applies. */
   save: (state: TutorialSave) => Promise<void>
 }
-
-type TutorialContextValue = { open: () => void; role: TutorialRole }
-
-const TutorialContext = createContext<TutorialContextValue | null>(null)
 
 type DeviceState = { status: TutorialStatus; step: TutorialStepId | null }
 

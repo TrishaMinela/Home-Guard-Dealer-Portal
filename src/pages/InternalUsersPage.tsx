@@ -12,6 +12,7 @@ import {
   type InternalUsersResult,
 } from '../features/internal-users/internalUsersApi'
 import '../styles/internalUsers.css'
+import { PageTitleRow } from '../components/ui'
 
 const emptySummary: InternalUserSummary = { total: 0, active: 0, pending: 0, disabled: 0 }
 
@@ -138,7 +139,7 @@ export function InternalUsersPage({ load = () => requestInternalUsers(), send = 
   return <section className="page-content internal-users-page">
     <header className="page-header page-header--with-action">
       <div>
-        <h1>Internal User Management</h1>
+        <PageTitleRow><h1>Internal User Management</h1></PageTitleRow>
         <p>Invite and manage Home Guard Industries team members and their access to the Dealer Portal.</p>
       </div>
       <button className="button button--primary" type="button" disabled={isLoading || Boolean(loadError) || !canChange} onClick={openInvite}>Invite User</button>

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import type { AiEntranceDetectionUsage, AiGenerationUsage, AiProviderActivityDaily, AiProviderCostDaily, AiUsagePeriod, AiVisualizationWorkflow } from '../types/aiUsage'
 import type { AiAdminIssue } from '../types/aiAdminIssue'
+import { PageTitleRow } from '../components/ui'
 
 const aiIssueFields = 'id, workflow_request_id, issue_type, severity, title, admin_summary, recommended_action, failure_stage, failure_category, environment, provider_request_id, occurred_at, first_seen_at, last_seen_at, occurrence_count, status, resolved_at, resolved_by'
 
@@ -555,7 +556,7 @@ export function AdminAiUsagePage({ showInternalDetails = false }: { showInternal
       <header className="page-header page-header--with-action ai-usage-header">
         <div className="ai-usage-header__copy">
           <p className="eyebrow">Home Guard</p>
-          <h1>AI Visualizer Usage</h1>
+          <PageTitleRow><h1>AI Visualizer Usage</h1></PageTitleRow>
           <p>{showInternalDetails ? 'Monitor AI visualization volume, usage, cost, and generation performance.' : 'Review and resolve privacy-safe AI Visualizer operational issues.'}</p>
         </div>
         {showInternalDetails && <div className="ai-usage-filters">

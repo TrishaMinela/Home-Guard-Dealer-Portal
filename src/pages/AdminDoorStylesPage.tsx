@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDoorStylesAdmin } from '../hooks/useDoorStylesAdmin'
+import { PageTitleRow } from '../components/ui'
 
 type AvailabilityFilter = 'all' | 'visible' | 'inactive'
 
@@ -38,7 +39,7 @@ export function AdminDoorStylesPage() {
   return (
     <div className="page-content door-styles-page">
       <header className="page-header page-header--with-action admin-page-header">
-        <div><p className="eyebrow">Inventory</p><h1>Door Styles</h1><p>Review imported door styles, compatibility relationships, and current asset coverage.</p></div>
+        <div><p className="eyebrow">Inventory</p><PageTitleRow><h1>Door Styles</h1></PageTitleRow><p>Review imported door styles, compatibility relationships, and current asset coverage.</p></div>
         <Link className="button button--outline" to="/admin/inventory">Back to Inventory</Link>
       </header>
       {revision && <div className="door-catalog-summary" aria-label="Door catalog summary"><span className={`catalog-status__badge catalog-status__badge--${revision.status}`}>{revision.status}</span><strong>{styles.length} door styles</strong><span>{variantCount} material / grain variants</span></div>}

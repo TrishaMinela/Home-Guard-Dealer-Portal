@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { PageTitleRow } from '../components/ui'
 
 const categoryLabels: Record<string, string> = {
   'materials-series': 'Door Materials / Series',
@@ -28,7 +29,7 @@ export function AdminInventoryCategoryPage() {
     <div className="page-content">
       <header className="page-header admin-page-header">
         <p className="eyebrow">Inventory</p>
-        <h1>{label}</h1>
+        <PageTitleRow><h1>{label}</h1></PageTitleRow>
         <p>Category management will be added in a later Inventory Admin phase.</p>
       </header>
       <section className="content-card empty-state inventory-empty">

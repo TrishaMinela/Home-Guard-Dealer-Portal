@@ -1,4 +1,5 @@
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
+import { PageTitleRow } from '../components/ui'
 
 type DealerSettingsPageProps = {
   email: string
@@ -8,7 +9,7 @@ export function DealerSettingsPage({ email }: DealerSettingsPageProps) {
   return (
     <div className="page-content">
       <header className="page-header">
-        <h1>Settings</h1>
+        <PageTitleRow><h1>Settings</h1></PageTitleRow>
         <p>Update your sign-in and find help for this portal.</p>
       </header>
       <section className="content-card" aria-labelledby="password-settings-heading">

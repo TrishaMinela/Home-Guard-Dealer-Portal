@@ -6,6 +6,7 @@ import { dateStamp, exportCsv, type CsvColumn } from '../utils/csvExport'
 import { dealerVisualizerStatus } from '../utils/dealerDirectory'
 import { dealerInitials } from '../utils/dealerBrand'
 import '../styles/dealersDirectory.css'
+import { PageTitleRow } from '../components/ui'
 
 const dealerExportColumns: CsvColumn<AdminDealer>[] = [
   { header: 'Company Name', value: (dealer) => dealer.company_name },
@@ -66,7 +67,7 @@ export function AdminDealersPage({
     <div className="page-content dealer-directory-page">
       <header className="page-header admin-page-header page-header--with-action">
         <div>
-          <h1>Dealers</h1>
+          <PageTitleRow><h1>Dealers</h1></PageTitleRow>
           <p>Manage dealerships with their own branded Door Builder and Visualizer. Select a dealer to view its setup, branding, leads, and integrations.</p>
         </div>
         <Link

@@ -95,3 +95,7 @@
   .welcome-tutorial__actions .button { min-height: 48px; }
   .welcome-tutorial__skip { padding-inline: 8px; }
 }
+
+/* Page tutorials (the ⓘ Tutorial button on every page): the same popup as the welcome tutorial, one text card per step. */
+.page-tutorial .page-tutorial__step { grid-template-columns: minmax(0, 1fr); }
+.page-tutorial .welcome-tutorial__nav { margin-left: auto; }

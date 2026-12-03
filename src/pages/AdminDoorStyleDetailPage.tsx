@@ -4,6 +4,7 @@ import { useDoorStyleEditor, type DoorStyleEditorData, type EditableDoorVariant 
 import { supabase } from '../lib/supabase'
 import { buildDoorThumbnailObjectPath, DOOR_ASSET_BUCKET, formatBytes, prepareDoorThumbnail, type PreparedDoorThumbnail } from '../lib/doorThumbnailUpload'
 import { DoorRenderMaskManager } from '../components/DoorRenderMaskManager'
+import { PageTitleRow } from '../components/ui'
 
 type FormState = { name: string; status: DoorStyleEditorData['status']; customerSelectable: boolean; displayOrder: string; variants: EditableDoorVariant[] }
 type SaveSummary = { enabled: string[]; disabled: string[]; created: string[]; reviewRequired: string[] }
@@ -109,7 +110,7 @@ export function AdminDoorStyleDetailPage() {
   if (isLoading) return <div className="page-content"><div className="data-state">Loading Door Style...</div></div>
   if (error || !data || !form) return <div className="page-content"><section className="content-card inventory-error" role="alert"><strong>Door Style unavailable.</strong><p>{error || 'The Door Style could not be loaded.'}</p><Link className="button button--outline" to="/admin/inventory/door-styles">Back to Door Styles</Link></section></div>
   return <div className="page-content door-style-editor-page">
-    <header className="door-style-editor__header"><div><p className="eyebrow">Inventory · Door Styles</p><h1>Edit {data.name}</h1><p>Update this style in the Supabase catalog. Customer-facing inventory remains unchanged.</p></div><span className={`catalog-status__badge catalog-status__badge--${data.revisionStatus}`}>{data.revisionStatus}</span></header>
+    <header className="door-style-editor__header"><div><p className="eyebrow">Inventory · Door Styles</p><PageTitleRow><h1>Edit {data.name}</h1></PageTitleRow><p>Update this style in the Supabase catalog. Customer-facing inventory remains unchanged.</p></div><span className={`catalog-status__badge catalog-status__badge--${data.revisionStatus}`}>{data.revisionStatus}</span></header>
     {message && <div className="portal-alert portal-alert--success" role="status"><strong>{message}</strong>{saveSummary && <ul>{saveSummary.enabled.map((item) => <li key={`enabled:${item}`}>{item} enabled</li>)}{saveSummary.disabled.map((item) => <li key={`disabled:${item}`}>{item} disabled</li>)}{saveSummary.created.map((item) => <li key={`created:${item}`}>{item} DRAFT relationship created</li>)}{saveSummary.reviewRequired.map((item) => <li key={`review:${item}`}>{item} requires compatibility and asset review before publication</li>)}</ul>}</div>}{saveError && <div className="portal-alert portal-alert--error" role="alert">{saveError}</div>}
     <form className="door-style-editor" onSubmit={handleSubmit}>
       <section className="content-card door-style-editor__section"><div className="door-style-editor__section-heading"><div><h2>Basic information</h2><p>Name, visibility, and catalog ordering.</p></div></div><div className="door-style-editor__fields">

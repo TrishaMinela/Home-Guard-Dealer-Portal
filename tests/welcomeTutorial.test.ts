@@ -391,17 +391,18 @@ test('existing accounts never see it by itself; HGI staff editing a dealer get n
     const { page, context } = await openHarness({ role, path })
     await page.waitForTimeout(400)
     assert.equal(await dialogOf(page).count(), 0, `${role} ${path}`)
-    await page.getByRole('button', { name: 'Open the Dealer Portal tutorial' }).waitFor()
+    // The Branding Studio has its own page tutorial button (see tests/pageTutorials.test.ts); the Dashboards keep the welcome tour.
+    await page.getByRole('button', { name: path === '/company/branding' ? 'Open the tutorial for this page' : 'Open the Dealer Portal tutorial' }).waitFor()
     await context.close()
   }
   const studio = readFileSync('src/pages/BrandingStudioPage.tsx', 'utf8')
-  assert.match(studio, /\{mode === 'dealer' \? <TutorialHelpButton \/> : null\}/)
+  assert.match(studio, /\{mode === 'dealer' \? <PageTutorialButton \/> : null\}/)
 })
 
-test('the Branding Studio ⓘ sits by the heading, opens the tutorial, and leaves Save and Discard as they were', async () => {
+test('the Branding Studio ⓘ sits by the heading, opens its page tutorial, and leaves Save and Discard as they were', async () => {
   for (const width of [1440, 1024, 768, 390, 375]) {
     const { page, context } = await openHarness({ path: '/company/branding', width })
-    const help = page.locator('.branding-studio__title-row').getByRole('button', { name: 'Open the Dealer Portal tutorial' })
+    const help = page.locator('.branding-studio__title-row').getByRole('button', { name: 'Open the tutorial for this page' })
     await help.waitFor()
     const box = await help.boundingBox()
     assert.ok(box && box.y >= 0 && box.y + box.height <= 400 && box.x + box.width <= width, `ⓘ visible near the top at ${width}`)
@@ -410,13 +411,13 @@ test('the Branding Studio ⓘ sits by the heading, opens the tutorial, and leave
     if (width === 1440 || width === 375) await shot(page, `studio-help-${width < 768 ? 'mobile' : 'desktop'}-${width}`)
     await help.focus()
     await page.keyboard.press('Enter')
-    await dialogOf(page).getByText('Step 1 of 5').waitFor()
-    await dialogOf(page).getByRole('button', { name: 'Next', exact: true }).click()
-    await dialogOf(page).getByRole('button', { name: 'Next', exact: true }).click()
-    await dialogOf(page).getByRole('heading', { name: 'Website Branding Studio', level: 3 }).waitFor()
-    if (width === 1440 || width === 768 || width === 375) await shot(page, `admin-branding-step-${width < 768 ? 'mobile' : width < 1024 ? 'tablet' : 'desktop'}-${width}`)
+    const popup = page.getByRole('dialog', { name: 'Website Branding Studio' })
+    await popup.waitFor()
+    assert.equal(await dialogOf(page).count(), 0, 'not the welcome tour')
+    await popup.getByRole('button', { name: 'Next', exact: true }).click()
+    await popup.getByRole('heading', { level: 3 }).waitFor()
     await page.keyboard.press('Escape')
-    await dialogOf(page).waitFor({ state: 'detached' })
+    await popup.waitFor({ state: 'detached' })
     assert.equal(await page.getByRole('button', { name: 'Save Changes' }).first().isDisabled(), true)
     await context.close()
   }

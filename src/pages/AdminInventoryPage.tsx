@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useInventoryDashboard } from '../hooks/useInventoryDashboard'
+import { PageTitleRow } from '../components/ui'
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -18,7 +19,7 @@ export function AdminInventoryPage() {
     <div className="page-content inventory-page">
       <header className="page-header admin-page-header">
         <p className="eyebrow">Home Guard</p>
-        <h1>Inventory</h1>
+        <PageTitleRow><h1>Inventory</h1></PageTitleRow>
         <p>Review the current Door Builder catalog and open each inventory category.</p>
         <Link className="button button--primary" to="/admin/inventory/review">Review Changes</Link>
       </header>
