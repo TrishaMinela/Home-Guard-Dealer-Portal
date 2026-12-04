@@ -15,6 +15,8 @@ type MarketingBannerLibraryProps = {
   logoManagementHref?: string
   logoManagementLabel?: string
   adminHref?: string
+  /** Dealer Details > Marketing: a one-line intro. The dealer-facing page keeps the longer intro. */
+  compact?: boolean
   initialCategory?: BannerCategory
   initialCustomizeSlot?: number | null
   loadBanners?: () => Promise<BannerLibraryData>
@@ -33,6 +35,7 @@ export function MarketingBannerLibrary({
   logoManagementHref = '/company#dealer-logos',
   logoManagementLabel = 'Add a logo in Company Profile',
   adminHref,
+  compact = false,
   initialCategory = 'landscape',
   initialCustomizeSlot = null,
   loadBanners = loadMarketingBanners,
@@ -151,7 +154,9 @@ export function MarketingBannerLibrary({
     <section className="content-card mbl" aria-labelledby={`${baseId}-title`} onClickCapture={rememberDialogTrigger}>
       <div className="content-card__header">
         <h2 id={`${baseId}-title`}>Banner Library</h2>
-        <p className="mbl-intro">Choose a Home Guard design and place {dealer.company_name}’s logo on it. The logo position is a suggested starting point.</p>
+        <p className="mbl-intro">{compact
+          ? `Customize a design with ${dealer.company_name}’s logo, then download it.`
+          : <>Choose a Home Guard design and place {dealer.company_name}’s logo on it. The logo position is a suggested starting point.</>}</p>
       </div>
       <div className="mbl-body">
         {message ? <div className="portal-alert portal-alert--success" role="status">{message}</div> : null}

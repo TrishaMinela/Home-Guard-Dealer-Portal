@@ -200,7 +200,11 @@ const userPreview: ComponentProps<typeof DealerUserAccess>['previewUsers'] = [
   },
 ]
 
-const marketingPreview: ComponentProps<typeof AdminDealerMarketingTools>['previewDealer'] = dealer
+/** Marketing Tools preview data for the dealer in ?dealer= (the first synthetic dealer by default), so its banners and embed code use that dealer's slug. */
+function marketingPreview(): ComponentProps<typeof AdminDealerMarketingTools>['previewDealer'] {
+  const id = new URLSearchParams(window.location.search).get('dealer')
+  return harnessDealers.find((item) => item.id === id) ?? dealer
+}
 
 function previewStartsOnLeads() {
   const params = new URLSearchParams(window.location.search)
@@ -235,7 +239,7 @@ export function DealerDetailPreviewHarness() {
       canManageDealerCredentials={!limitedAccess}
       webhookPreview={webhookPreview(outcome)}
       crmPreview={crmPreview}
-      marketingPreview={marketingPreview}
+      marketingPreview={marketingPreview()}
       userPreview={userPreview}
     />
   )

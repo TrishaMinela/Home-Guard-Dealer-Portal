@@ -3,6 +3,8 @@ import { MarketingToolsPage } from '../pages/MarketingToolsPage'
 import { supabase } from '../lib/supabase'
 import type { DealerAccount } from '../types/account'
 import { DealerSectionHeader } from './DealerSectionHeader'
+import { DealerVisualizerLink } from './DealerVisualizerLink'
+import type { DealerVisualizerSource } from '../utils/dealerDirectory'
 import { explainPreviewConfiguration, previewConfigurationNotice } from '../utils/previewConfiguration'
 
 async function loadDealerMarketingContext(dealerId: string): Promise<DealerAccount> {
@@ -18,7 +20,16 @@ async function loadDealerMarketingContext(dealerId: string): Promise<DealerAccou
   return result.dealer
 }
 
-export function AdminDealerMarketingTools({ dealerId, previewDealer }: { dealerId: string; previewDealer?: DealerAccount }) {
+/**
+ * Dealers > (dealer) > Marketing. One page, top to bottom: Door Builder Link, Banner Library, Embed Code.
+ * The Door Builder Link is the same shared link component (and the same slug and URL logic) as the card above the dealer
+ * tabs, which Dealer Details hides on this tab so the address appears only once.
+ */
+export function AdminDealerMarketingTools({ dealerId, linkDealer, previewDealer }: {
+  dealerId: string
+  linkDealer: DealerVisualizerSource & { slug: string }
+  previewDealer?: DealerAccount
+}) {
   const fixture = import.meta.env.DEV ? previewDealer : undefined
   const [dealer, setDealer] = useState<DealerAccount | null>(fixture ?? null)
   const [error, setError] = useState('')
@@ -40,8 +51,10 @@ export function AdminDealerMarketingTools({ dealerId, previewDealer }: { dealerI
         icon="megaphone"
         eyebrow="Marketing"
         title="Marketing Tools"
-        description="Banners, the Door Builder link, and embed code for this dealer’s website."
+        description="The Door Builder link, banners and embed code for this dealer’s website."
+        compact
       />
+      <DealerVisualizerLink key={dealerId} dealer={linkDealer} title="Door Builder Link" className="dd-door-link--marketing" />
       {error ? <div className={`portal-alert${explainPreviewConfiguration(error) === previewConfigurationNotice ? ' portal-alert--compact' : ''}`} role={explainPreviewConfiguration(error) === previewConfigurationNotice ? 'status' : 'alert'}>{explainPreviewConfiguration(error)}</div> : null}
       {!error && !dealer ? <div className="data-state">Loading Marketing Tools…</div> : null}
       {dealer ? (
@@ -53,7 +66,6 @@ export function AdminDealerMarketingTools({ dealerId, previewDealer }: { dealerI
           bannerAdminHref={`/admin/marketing-banners?dealer=${encodeURIComponent(dealerId)}`}
         />
       ) : null}
-      <p className="dd-note">Banner artwork uses the saved logo and does not recolor the template. Copying a link or embed code does not publish a new asset.</p>
     </section>
   )
 }

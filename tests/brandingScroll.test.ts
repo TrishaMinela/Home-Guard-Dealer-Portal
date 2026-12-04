@@ -11,8 +11,8 @@ const detail = readFileSync(new URL('../src/pages/DealerDetailPage.tsx', import.
 const studioSource = readFileSync(new URL('../src/pages/BrandingStudioPage.tsx', import.meta.url), 'utf8')
 const detailCss = readFileSync(new URL('../src/styles/dealerDetail.css', import.meta.url), 'utf8')
 
-test('source: the Public Door Builder card is skipped on the Branding tab only, and the Branding tab no longer locks the page height', () => {
-  assert.match(detail, /sectionPath !== 'branding' && <DealerVisualizerLink/)
+test('source: the Public Door Builder card is skipped on the Branding tab (and on Marketing, which has its own Door Builder Link), and the Branding tab no longer locks the page height', () => {
+  assert.match(detail, /sectionPath !== 'branding' && !\(sectionPath === 'marketing' && canManageDealerCredentials\) && <DealerVisualizerLink/)
   assert.equal((detail.match(/<DealerVisualizerLink/g) ?? []).length, 1, 'one shared card, not deleted or duplicated')
   assert.match(studioSource, /Open Live Website/)
   const branding = detailCss.slice(detailCss.indexOf('Branding tab:'), detailCss.indexOf('.dd-crumb {'))
@@ -129,7 +129,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
   })
 }
 
-test('Public Door Builder card: gone on Branding, still on the other tabs; website link and Open Live Website stay', async () => {
+test('Public Door Builder card: gone on Branding, still on the other tabs except Marketing; website link and Open Live Website stay', async () => {
   const { page, context } = await open('branding', 1280, 900)
   await page.locator('.branding-studio').waitFor()
   assert.equal(await page.getByRole('region', { name: 'Public Door Builder' }).count(), 0)
@@ -142,7 +142,8 @@ test('Public Door Builder card: gone on Branding, still on the other tabs; websi
   const studioTop = await page.locator('.branding-studio').evaluate((el) => el.getBoundingClientRect().top)
   await context.close()
 
-  for (const section of ['', 'company', 'leads', 'marketing', 'crm', 'visualizer', 'access']) {
+  // Marketing shows the same link once, inside Marketing Tools, as "Door Builder Link" (see simplifyMarketingTools.test.ts).
+  for (const section of ['', 'company', 'leads', 'crm', 'visualizer', 'access']) {
     const other = await open(section, 1280, 900)
     const card = other.page.getByRole('region', { name: 'Public Door Builder' })
     await card.waitFor()

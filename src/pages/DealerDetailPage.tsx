@@ -335,8 +335,10 @@ export function DealerDetailPage({
         </div>
       )}
 
-      {/* The Branding Studio has its own Open Live Website button, so the public-link card is hidden on that tab only. */}
-      {sectionPath !== 'branding' && <DealerVisualizerLink key={dealer.id} dealer={dealer} />}
+      {/* The Branding Studio has its own Open Live Website button, and Marketing Tools shows this same link once as its own
+          Door Builder Link section, so the public-link card is hidden on those two tabs. A user who cannot open Marketing Tools
+          still sees the card on the Marketing tab. */}
+      {sectionPath !== 'branding' && !(sectionPath === 'marketing' && canManageDealerCredentials) && <DealerVisualizerLink key={dealer.id} dealer={dealer} />}
 
       <div className="dd-section-bar">
         <DealerDetailSectionNav
@@ -454,7 +456,7 @@ export function DealerDetailPage({
         {sectionPath === 'leads' && <DoorBuilderLeadWebhook dealerId={dealer.id} preview={webhookPreview} />}
 
         {sectionPath === 'marketing' && (canManageDealerCredentials ? (
-          <AdminDealerMarketingTools dealerId={dealer.id} previewDealer={marketingPreview} />
+          <AdminDealerMarketingTools dealerId={dealer.id} linkDealer={dealer} previewDealer={marketingPreview} />
         ) : (
           <section className="content-card dealer-management-card dealer-setup-anchor" id="marketing-and-crm" tabIndex={-1} aria-labelledby="marketing-and-crm-heading">
             <h2 id="marketing-and-crm-heading">Marketing Tools</h2>

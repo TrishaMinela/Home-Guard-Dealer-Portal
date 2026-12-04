@@ -52,7 +52,8 @@ export function MarketingToolsPage({
       {message && <div className="portal-alert portal-alert--success" role="status">{message}</div>}
       {error && <div className="portal-alert" role="alert">{error}</div>}
 
-      <div className={embedded ? 'dd-split' : undefined}>
+      {/* In Dealer Details (embedded) the Door Builder Link section sits above this content, so the link is not repeated here. */}
+      {embedded ? null : (
         <section className="content-card banner-link-card" aria-labelledby="use-on-website-title">
           <div className="content-card__header">
             <h2 id="use-on-website-title">Use this on your website</h2>
@@ -63,27 +64,24 @@ export function MarketingToolsPage({
             <button className="button button--primary" type="button" onClick={() => void handleCopy(visualizerUrl, 'Door Builder link copied.')}>Copy Door Builder Link</button>
           </div>
         </section>
-        {embedded ? (
-          <section className="content-card banner-link-card">
-            <div className="content-card__header"><h2>Visualizer Link</h2><p>This is the same Door Builder address copied above.</p></div>
-            <div className="banner-copy-row"><code>{visualizerUrl}</code><button className="button button--outline" type="button" onClick={() => void handleCopy(visualizerUrl, 'Visualizer link copied.')}>Copy Link</button></div>
-          </section>
-        ) : null}
-      </div>
+      )}
 
       <MarketingBannerLibrary
         dealer={dealer}
         logoManagementHref={logoManagementHref}
         logoManagementLabel={logoManagementLabel}
         adminHref={bannerAdminHref}
+        compact={embedded}
       />
 
-      <section className="content-card banner-link-card">
-        <div className="content-card__header"><h2>Embed Code</h2></div>
+      <section className={`content-card banner-link-card${embedded ? ' banner-embed-card--compact' : ''}`} aria-labelledby="embed-code-title">
+        <div className="content-card__header"><h2 id="embed-code-title">Embed Code</h2></div>
         <div className="banner-embed-body">
           <pre><code>{embedCode}</code></pre>
-          <p>Download a PNG or JPG, upload that file to your own website, then replace YOUR-BANNER-IMAGE-URL with the address of the uploaded file. This portal does not host that image for you.</p>
-          <button className="button button--outline" type="button" onClick={() => void handleCopy(embedCode, 'Embed code copied.')}>Copy Embed Code</button>
+          {embedded
+            ? <p>Replace YOUR-BANNER-IMAGE-URL with the address of a banner uploaded to the dealer’s website.</p>
+            : <p>Download a PNG or JPG, upload that file to your own website, then replace YOUR-BANNER-IMAGE-URL with the address of the uploaded file. This portal does not host that image for you.</p>}
+          <button className="button button--outline" type="button" onClick={() => void handleCopy(embedCode, 'Embed code copied.')}>{embedded ? 'Copy Code' : 'Copy Embed Code'}</button>
         </div>
       </section>
     </div>
