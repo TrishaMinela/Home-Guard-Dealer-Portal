@@ -389,12 +389,13 @@ test('Marketing Tools renders the banner library instead of the version 1 genera
   assert.doesNotMatch(css, /\.banner-generator|\.banner-size-grid|\.banner-template-grid|\.banner-preview-frame/)
 
   const libraryAt = tools.indexOf('<MarketingBannerLibrary')
-  const embeddedVisualizerAt = tools.indexOf('>Visualizer Link<')
-  const standaloneVisualizerAt = tools.indexOf('>Visualizer Link<', libraryAt)
   const embedAt = tools.indexOf('>Embed Code<')
-  assert.ok(libraryAt > -1 && embeddedVisualizerAt > -1 && embeddedVisualizerAt < libraryAt)
-  assert.equal(standaloneVisualizerAt, -1)
-  assert.ok(embedAt > libraryAt)
+  // Dealers > (dealer) > Marketing shows the Door Builder address once, as the Door Builder Link section above the banners.
+  assert.doesNotMatch(tools, /Visualizer Link/)
+  assert.ok(libraryAt > -1 && embedAt > libraryAt)
+  const adminLinkAt = adminTools.indexOf('<DealerVisualizerLink')
+  assert.ok(adminLinkAt > -1 && adminLinkAt < adminTools.indexOf('<MarketingToolsPage'))
+  assert.match(adminTools, /title="Door Builder Link"/)
   assert.match(tools, /getDealerVisualizerUrl\(dealer\.slug\)/)
   assert.match(tools, /Copy Embed Code/)
 

@@ -56,14 +56,13 @@ test('new dealers open their setup page and marketing explains the website steps
   assert.match(marketing, /Copy Door Builder Link/)
   assert.match(marketing, /do not recolor themselves/)
   assert.match(marketing, /does not host that image/)
+  const dealerOnly = marketing.indexOf('{embedded ? null : (')
   const intro = marketing.indexOf('Use this on your website')
-  const embeddedStart = marketing.indexOf('{embedded ? (')
   const libraryAt = marketing.indexOf('<MarketingBannerLibrary')
-  const embeddedVisualizer = marketing.indexOf('>Visualizer Link<')
-  const standaloneVisualizer = marketing.indexOf('>Visualizer Link<', libraryAt)
-  assert.ok(intro > -1 && embeddedStart > intro && embeddedVisualizer > embeddedStart && embeddedVisualizer < libraryAt)
-  // The dealer page no longer repeats the Door Builder link below the banners. Only the admin embed keeps its copy.
-  assert.equal(standaloneVisualizer, -1)
+  // The dealer page shows its link card once, above the banners. Dealer Details (embedded) shows the shared
+  // Door Builder Link section instead, so neither view repeats the address in a Visualizer Link card.
+  assert.ok(dealerOnly > -1 && intro > dealerOnly && intro < libraryAt)
+  assert.doesNotMatch(marketing, /Visualizer Link/)
   assert.match(library, /Download PNG/)
   assert.match(library, /Download JPG/)
   for (const id of ['company-details', 'branding-studio', 'website-address']) {

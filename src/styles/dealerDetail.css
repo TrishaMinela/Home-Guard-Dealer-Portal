@@ -407,6 +407,13 @@ button.dd-check:focus-visible { outline: 3px solid rgba(248, 211, 14, 0.9); outl
 .dealer-detail-page .mbl-card { box-shadow: none; }
 .dealer-detail-page .mbl-card__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dealer-detail-page .mbl-card__actions .button { min-height: 32px; padding: 6px 10px; }
+/* Marketing tab: cards stay inside their column, so Download PNG/JPG wrap instead of being cut off at the card edge. */
+.dealer-detail-page .mbl-card { grid-template-columns: minmax(0, 1fr); }
+.dealer-detail-page .mbl-card__body { min-width: 0; }
+/* Marketing tab: one Door Builder Link row, then the Banner Library, then a compact Embed Code card. */
+.dealer-detail-page .dd-door-link--marketing { margin: 0; }
+.dealer-detail-page .banner-embed-card--compact .banner-embed-body { gap: 10px; padding: 14px 16px 16px; }
+.dealer-detail-page .banner-embed-card--compact .banner-embed-body pre { margin: 0; }
 
 .dealer-detail-page .crm-provider-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
 .dealer-detail-page .crm-provider-card { border-color: var(--dd-line); border-radius: 12px; background: #fff; }

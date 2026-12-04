@@ -29,8 +29,15 @@ async function copyText(text: string) {
   }
 }
 
-/** The dealer's public, customer-facing Door Builder link. It is separate from the Portal records below it. */
-export function DealerVisualizerLink({ dealer }: { dealer: DealerVisualizerSource & { slug: string } }) {
+/**
+ * The dealer's public, customer-facing Door Builder link. It is separate from the Portal records below it.
+ * Dealer Details shows it above the tabs; the Marketing tab shows it once, inside Marketing Tools, as "Door Builder Link".
+ */
+export function DealerVisualizerLink({ dealer, title = 'Public Door Builder', className }: {
+  dealer: DealerVisualizerSource & { slug: string }
+  title?: string
+  className?: string
+}) {
   const status = dealerVisualizerStatus(dealer)
   const slug = dealer.slug.trim()
   const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null)
@@ -48,9 +55,9 @@ export function DealerVisualizerLink({ dealer }: { dealer: DealerVisualizerSourc
   }
 
   return (
-    <section className="dd-door-link" aria-labelledby="dd-door-link-title">
+    <section className={`dd-door-link${className ? ` ${className}` : ''}`} aria-labelledby="dd-door-link-title">
       <div className="dd-door-link__copy">
-        <h2 className="dd-door-link__title" id="dd-door-link-title">Public Door Builder</h2>
+        <h2 className="dd-door-link__title" id="dd-door-link-title">{title}</h2>
         <p className="dd-door-link__sub">
           {status.linkWorks ? 'Customer-facing page. Opens in a new tab.' : 'Not available to customers right now.'}
           {status.note ? <> <strong>{status.note}</strong></> : null}
