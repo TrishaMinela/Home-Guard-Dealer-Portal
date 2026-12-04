@@ -29,6 +29,8 @@ type Props = {
   mobile?: boolean
   hideToolbar?: boolean
   matchLiveDocument?: boolean
+  /** Main HGI Branding Studio: preview the root Door Builder (Find a Dealer in the header, the HGI footer, no "provided by"). */
+  mainHgi?: boolean
 }
 
 const DESKTOP_WIDTH = 1280
@@ -147,11 +149,19 @@ function PhoneIcon() {
   return <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M8 4h3l1 4-2 1a12 12 0 0 0 5 5l1-2 4 1v3c0 1-1 2-2 2A15 15 0 0 1 6 6c0-1 1-2 2-2Z" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
 }
 
+function MailIcon() {
+  return <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="m4.5 7 7.5 6 7.5-6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+}
+
+function PinIcon() {
+  return <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="12" cy="10" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+}
+
 function GlobeIcon() {
   return <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16M12 4c-2.5 2.4-2.5 13.6 0 16" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
 }
 
-export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surfaceProp, mobile: mobileProp, hideToolbar = false, matchLiveDocument = false }: Props) {
+export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surfaceProp, mobile: mobileProp, hideToolbar = false, matchLiveDocument = false, mainHgi = false }: Props) {
   const [mobileState, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches)
   const [surfaceState, setSurface] = useState<PreviewSurface>('builder')
   const mobile = mobileProp ?? mobileState
@@ -246,7 +256,7 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
         <div className="db-preview-sizer" style={{ height: scaledHeight }}>
           <div className="db-preview-scale" ref={stageRef} style={{ width: designWidth, transform: `scale(${scale})` }}>
             <div
-              className={`dealer-cobranded db-appearance-preview ${mobile ? 'is-mobile' : 'is-desktop'} ${headerIsLight ? 'dealer-secondary-light' : ''} ${surface === 'homepage' ? 'home-app' : ''} ${logoInHero ? 'dealer-logo-in-hero' : ''} ${surface === 'visualizer' ? 'visualizer-app' : ''}`}
+              className={`dealer-cobranded db-appearance-preview ${mainHgi ? 'main-hgi-branded' : ''} ${mobile ? 'is-mobile' : 'is-desktop'} ${headerIsLight ? 'dealer-secondary-light' : ''} ${surface === 'homepage' ? 'home-app' : ''} ${logoInHero ? 'dealer-logo-in-hero' : ''} ${surface === 'visualizer' ? 'visualizer-app' : ''}`}
               data-appearance-mode={appearanceModeValue}
               data-preview-page={surface}
               style={style}
@@ -258,7 +268,8 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                 </div>
                 <div className="dealer-header-actions">
                   {surface !== 'homepage' && <button className="home-return" type="button" aria-label="Home"><HomeIcon /><span>Home</span></button>}
-                  {dealer.website && <a className="dealer-website-link" href={dealer.website} onClick={stop}><span>Visit Our Website</span> <ExternalIcon /></a>}
+                  {!mainHgi && dealer.website && <a className="dealer-website-link" href={dealer.website} onClick={stop}><span>Visit Our Website</span> <ExternalIcon /></a>}
+                  {mainHgi && <div className="header-dealer-cta"><span>Want this door? <strong>Connect with a Dealer</strong></span><a href="https://homeguardindustries.com/find-a-home-guard-dealer-hub/" onClick={stop}>Find a Dealer <ExternalIcon /></a></div>}
                 </div>
               </header>
               )}
@@ -419,13 +430,15 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                   <small>Built with <span aria-hidden="true">♥</span> by <a href="https://schoolradius.co/" onClick={stop}>School Radius</a></small>
                 </div>
                 <div className="site-footer-branding">
-                  <div className="hgi-attribution">
-                    <span>Door Builder & Visualizer provided by</span>
+                  <div className={`hgi-attribution${mainHgi ? ' hgi-attribution--main' : ''}`}>
+                    {!mainHgi && <span>Door Builder & Visualizer provided by</span>}
                     <img src={footerIsLight ? '/appearance-preview/hgi-logo-black.webp' : '/appearance-preview/hgi-logo-white.png'} alt="Home Guard Industries" />
                   </div>
                 </div>
                 <div className="site-footer-contact">
                   <a href="tel:+18005251885" onClick={stop}><PhoneIcon /><span>1-800-525-1885</span></a>
+                  {mainHgi && <a href="mailto:getintouch@homeguardindustries.com" onClick={stop}><MailIcon /><span>getintouch@homeguardindustries.com</span></a>}
+                  {mainHgi && <a href="https://www.google.com/maps/search/?api=1&query=13101+Main+Street+Grabill+IN+46741" onClick={stop}><PinIcon /><span>13101 Main Street, Grabill, IN 46741</span></a>}
                   <a href="https://homeguardindustries.com" onClick={stop}><GlobeIcon /><span>homeguardindustries.com</span></a>
                 </div>
               </footer>

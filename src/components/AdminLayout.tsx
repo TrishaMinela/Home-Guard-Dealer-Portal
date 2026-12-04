@@ -368,7 +368,11 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           <Route path="/admin/users" element={isBillingAccessManager ? <InternalUsersPage /> : <Navigate to="/admin" replace />} />
           <Route
             path="/admin/settings"
-            element={<AdminSettingsPage />}
+            element={<AdminSettingsPage isSuperAdmin={isBillingAccessManager} />}
+          />
+          <Route
+            path="/admin/settings/main-hgi-branding"
+            element={isBillingAccessManager ? <AdminSettingsPage tab="main-hgi-branding" isSuperAdmin /> : <Navigate to="/admin/settings" replace />}
           />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>

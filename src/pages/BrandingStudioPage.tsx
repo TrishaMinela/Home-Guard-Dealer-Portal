@@ -6,7 +6,8 @@ import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSetti
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
 import { StudioLogoManager } from '../components/StudioLogoManager'
-import { getDealerVisualizerUrl } from '../config/visualizer'
+import { VISUALIZER_BASE_URL, getDealerVisualizerUrl } from '../config/visualizer'
+import { MAIN_HGI_DEFAULT_COLORS, mainHgiChanges, mainHgiPreviewDealer } from '../features/main-hgi-branding/mainHgiBranding'
 import { defaultLogoChoice, locationsForPlacement, logoChoiceAvailable, logoDimensions, placementOf, publishedLogoDraft, sameLocations, simplePlacement, LOGO_PLACEMENT_LABEL, type LogoPlacementChoice } from '../features/branding-studio/logoPlacement'
 import { choiceColumns, logoChoicesChanged, logoLayoutChanges, logoWidthSaveFields, logoWidthsChanged, savedLogoChoices, savedLogoWidths, variantArgs, widthColumns, type LogoArea, type LogoChoiceKey, type LogoChoices, type LogoLayoutChanges, type LogoWidths } from '../features/branding-studio/logoChoices'
 import { legacyColumnsForLocations, type LogoLocationChoice, type LogoLocationChoices } from '../utils/logoLocations'
@@ -58,11 +59,11 @@ function patchAccent(current: DoorBuilderAppearance | null | undefined, hex: str
 
 const ACCENT_NOT_READY = 'A custom Accent Color needs a one-time database update from Home Guard first. Turn Match Button Color back on to save your other changes.'
 
-function AccentColorRow({ appearance, brand, onChange }: { appearance: DoorBuilderAppearance | null; brand: { primary: string; secondary: string }; onChange: (hex: string | null) => void }) {
+function AccentColorRow({ appearance, brand, onChange, picker = false }: { appearance: DoorBuilderAppearance | null; brand: { primary: string; secondary: string }; onChange: (hex: string | null) => void; picker?: boolean }) {
   const accent = dealerAccent(appearance, brand)
   return (
     <div className="studio-accent">
-      <ColorRow id="studio-accent-color" label="Accent color" value={accent.chosen} onCommit={(hex) => onChange(hex)} onReset={() => onChange(null)} />
+      <ColorRow id="studio-accent-color" label="Accent color" value={accent.chosen} onCommit={(hex) => onChange(hex)} onReset={() => onChange(null)} picker={picker} />
       <label className="studio-accent__toggle">
         <input type="checkbox" id="studio-accent-match" checked={accent.matchesButton} onChange={(event) => onChange(event.target.checked ? null : accent.chosen)} />
         <span>Match Button Color</span>
@@ -80,7 +81,7 @@ function AccentColorRow({ appearance, brand, onChange }: { appearance: DoorBuild
   )
 }
 
-function ColorRow({ id, label, value, onCommit, onReset }: { id: string; label: string; value: string; onCommit: (hex: string) => void; onReset: () => void }) {
+function ColorRow({ id, label, value, onCommit, onReset, picker = false }: { id: string; label: string; value: string; onCommit: (hex: string) => void; onReset: () => void; picker?: boolean }) {
   const [text, setText] = useState(value)
   const [rowError, setRowError] = useState('')
   const [source, setSource] = useState(value)
@@ -93,7 +94,9 @@ function ColorRow({ id, label, value, onCommit, onReset }: { id: string; label: 
   return (
     <div className="studio-color-row">
       <label htmlFor={id}>{label}</label>
-      <span className="studio-color-row__swatch" style={{ background: swatch }} />
+      {picker
+        ? <input type="color" className="studio-color-row__swatch studio-color-row__picker" aria-label={`Choose ${label.toLowerCase()}`} value={/^#[0-9a-f]{6}$/i.test(swatch) ? swatch.toLowerCase() : '#000000'} onChange={(event) => { setText(event.target.value); setRowError(''); onCommit(event.target.value) }} />
+        : <span className="studio-color-row__swatch" style={{ background: swatch }} />}
       <input id={id} value={text} spellCheck={false} autoCapitalize="off" autoCorrect="off" onChange={(event) => {
         const next = event.target.value
         setText(next)
@@ -115,7 +118,8 @@ const logoExtensions: Record<string, string> = {
   'image/svg+xml': 'svg',
 }
 
-type Mode = 'admin' | 'dealer'
+/** admin: a dealer, edited by Home Guard. dealer: the Dealer Admin's own dealer. main: the root HGI Door Builder (Super Admin). */
+type Mode = 'admin' | 'dealer' | 'main'
 
 type Props = {
   mode: Mode
@@ -148,7 +152,9 @@ export function AdminBrandingStudioRoute({
 }
 
 export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, onDealerUpdated }: Props) {
+  // Main HGI: canEditAppearance is the Super Admin check; the database checks it again on every write.
   const canWrite = mode === 'admin' || canEditAppearance
+  const isMain = mode === 'main'
   const [params, setParams] = useSearchParams()
   const requested = studioSectionFromValue(params.get('section')) ?? studioSectionFromValue(window.location.hash) ?? 'logos'
   const section: StudioSectionId = requested === 'typography' ? 'colors' : requested
@@ -303,9 +309,19 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     setParams({ section: next })
   }
 
+  /** Main HGI only: every write is one call to update_main_hgi_branding (Super Admin only, in the database). */
+  async function writeMain(fields: Record<string, unknown>) {
+    const { error: saveError } = await supabase.rpc('update_main_hgi_branding', { p_changes: mainHgiChanges(fields) })
+    if (saveError) throw saveError
+  }
+
   async function saveBrand(current: AdminDealer, colors: { primary: string; secondary: string }) {
     const primary = colors.primary.trim() || null
     const secondary = colors.secondary.trim() || null
+    if (mode === 'main') {
+      await writeMain({ primary_color: primary, secondary_color: secondary })
+      return { ...current, primary_color: primary, secondary_color: secondary }
+    }
     if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({ primary_color: primary, secondary_color: secondary }).eq('id', current.id)
       if (updateError) throw updateError
@@ -442,7 +458,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
    * the database); Home Guard admins use one table update, which is also a single statement.
    */
   async function saveLayout(current: AdminDealer, changes: LogoLayoutChanges) {
-    if (mode === 'admin') {
+    if (mode === 'main') {
+      await writeMain(changes)
+    } else if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update(changes).eq('id', current.id)
       if (updateError) throw updateError
     } else {
@@ -453,6 +471,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   }
 
   async function saveDisplay(current: AdminDealer, value: DealerLogoDisplay) {
+    if (mode === 'main') {
+      await writeMain({ logo_display: value })
+      return { ...current, logo_display: value }
+    }
     if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({ logo_display: value }).eq('id', current.id)
       if (updateError) throw updateError
@@ -464,6 +486,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   }
 
   async function savePlacement(current: AdminDealer, value: DealerLogoPlacement) {
+    if (mode === 'main') {
+      await writeMain({ logo_placement: value })
+      return { ...current, logo_placement: value }
+    }
     if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({ logo_placement: value }).eq('id', current.id)
       if (updateError) throw updateError
@@ -478,6 +504,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   async function saveVariants(current: AdminDealer, next: LogoChoices) {
     const columns = choiceColumns(next)
     const plan = logoVariantSavePlan(current.logo_display, columns.logo_header_variant, columns.logo_pages_variant, columns.logo_secondary_header_variant, columns.logo_secondary_pages_variant)
+    if (mode === 'main') {
+      await writeMain(plan.fields)
+      return { ...current, ...plan.fields }
+    }
     if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update(plan.fields).eq('id', current.id)
       if (updateError) throw updateError
@@ -506,7 +536,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   async function saveAppearance(current: AdminDealer, value: DoorBuilderAppearance | null) {
     const merged = mergeAppearanceSave(current.door_builder_appearance, value)
     const notReady = (error: { message?: string }) => !accentMatchesButton(merged) && /appearance/i.test(error.message ?? '') ? new Error(ACCENT_NOT_READY) : error
-    if (mode === 'admin') {
+    if (mode === 'main') {
+      try { await writeMain(appearanceUpdate(merged)) } catch (saveError) { throw notReady(saveError as { message?: string }) }
+    } else if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update(appearanceUpdate(merged)).eq('id', current.id)
       if (updateError) throw notReady(updateError)
     } else {
@@ -518,6 +550,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
 
   async function saveTypography(current: AdminDealer, values: DealerTypographyValues) {
     const payload = typographyPayload(values)
+    if (mode === 'main') throw new Error('The main Door Builder keeps its own typography.')
     if (mode === 'admin') {
       const { error: saveError } = await supabase.from('dealers').update(payload).eq('id', current.id)
       if (saveError) throw saveError
@@ -551,6 +584,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   }
 
   async function saveWebsite(slot: 'primary' | 'secondary', url: string | null) {
+    if (mode === 'main') throw new Error('The main Door Builder logo goes to its homepage.')
     if (mode === 'admin') {
       const column = slot === 'primary' ? 'logo_website_url' : 'logo_secondary_website_url'
       const { error: updateError } = await supabase.from('dealers').update({ [column]: url }).eq('id', dealer.id)
@@ -608,7 +642,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     }
     const sourceUrl = `${supabase.storage.from('dealer-logos').getPublicUrl(sourcePath).data.publicUrl}?v=${Date.now()}`
     const transparentUrl = `${supabase.storage.from('dealer-logos').getPublicUrl(transparentPath).data.publicUrl}?v=${Date.now()}`
-    if (mode === 'admin') {
+    if (mode === 'main') {
+      try { await writeMain({ logo_url: transparentUrl, logo_source_url: sourceUrl }) } catch { setError('The files uploaded, but the logo record could not be saved.'); setUploading(false); return false }
+    } else if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({ logo_url: transparentUrl, logo_source_url: sourceUrl }).eq('id', dealer.id)
       if (updateError) { setError('The files uploaded, but the logo record could not be saved.'); setUploading(false); return false }
     } else {
@@ -656,7 +692,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
 
   async function restoreOriginalLogo() {
     if (!dealer.logo_source_url) return
-    if (mode === 'admin') {
+    if (mode === 'main') {
+      try { await writeMain({ logo_url: dealer.logo_source_url }) } catch { setError('We could not restore the original logo.'); return }
+    } else if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({ logo_url: dealer.logo_source_url }).eq('id', dealer.id)
       if (updateError) { setError('We could not restore the original logo.'); return }
     } else {
@@ -689,7 +727,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
 
   async function removeCustomLightLogo() {
     setError('')
-    if (mode === 'admin') {
+    if (mode === 'main') {
+      try { await writeMain({ logo_light_url: null }) } catch { setError('We could not remove the custom light logo. Please try again.'); return }
+    } else if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({ logo_light_url: null }).eq('id', dealer.id)
       if (updateError) { setError('We could not remove the custom light logo. Please try again.'); return }
     } else {
@@ -721,7 +761,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
 
   async function removePrimaryLogo() {
     setError('')
-    if (mode === 'admin') {
+    if (mode === 'main') {
+      try { await writeMain({ logo_url: null, logo_source_url: null, logo_light_url: null, logo_black_url: null }) } catch { setError('We could not remove the logo. Please try again.'); return }
+    } else if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({
         logo_url: null, logo_source_url: null, logo_light_url: null, logo_black_url: null,
       }).eq('id', dealer.id)
@@ -768,7 +810,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     }
     const publicUrl = `${supabase.storage.from('dealer-logos').getPublicUrl(objectPath).data.publicUrl}?v=${Date.now()}`
     const column = kind === 'primary' ? 'logo_url' : kind === 'black' ? 'logo_black_url' : 'logo_light_url'
-    if (mode === 'admin') {
+    if (mode === 'main') {
+      try { await writeMain({ [column]: publicUrl }) } catch { setError('The logo uploaded, but it could not be saved.'); setUploading(false); return }
+    } else if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update({ [column]: publicUrl }).eq('id', dealer.id)
       if (updateError) { setError('The logo uploaded, but it could not be saved.'); setUploading(false); return }
     } else {
@@ -794,6 +838,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   }
 
   async function saveSecondary(assets: { logo_secondary_url: string | null; logo_secondary_source_url: string | null; logo_secondary_light_url: string | null; logo_secondary_black_url: string | null }) {
+    if (mode === 'main') throw new Error('The main Door Builder uses one logo.')
     if (mode === 'admin') {
       const { error: updateError } = await supabase.from('dealers').update(assets).eq('id', dealer.id)
       if (updateError) throw updateError
@@ -971,6 +1016,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         <>
           {uploading ? <LogoFileStatus state="generating" /> : null}
           <StudioLogoManager
+            singleLogo={isMain}
             dealer={dealer}
             draftDealer={previewDealer}
             choices={choices}
@@ -1003,13 +1049,14 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         </>
       )}
       {panel === 'colors' && (
-        canEditAppearance || mode === 'admin' ? (
+        canEditAppearance || mode === 'admin' || isMain ? (
           <div className="studio-color-list">
-            <ColorRow id="studio-header-color" label="Header color" value={headerColor} onCommit={(hex) => setAppearanceColor('headerBackground', hex)} onReset={() => setAppearanceColor('headerBackground', null)} />
-            <ColorRow id="studio-footer-color" label="Footer color" value={footerColor} onCommit={(hex) => setAppearanceColor('footerBackground', hex)} onReset={() => setAppearanceColor('footerBackground', null)} />
-            <ColorRow id="studio-button-color" label="Button color" value={buttonColor} onCommit={(hex) => setBrandDraft({ primary: hex, secondary: dealer.secondary_color ?? '' })} onReset={() => setBrandDraft({ primary: '', secondary: dealer.secondary_color ?? '' })} />
-            <ColorRow id="studio-text-color" label="Text color" value={textColor} onCommit={setTextColor} onReset={() => setTextColor(null)} />
-            <AccentColorRow appearance={appearance} brand={{ primary: normalizeHexColor(buttonColor, DOOR_BUILDER_PRIMARY_FALLBACK), secondary: normalizeHexColor(colorBrand.secondary, DOOR_BUILDER_SECONDARY_FALLBACK) }} onChange={setAccentColor} />
+            {/* Main HGI: Reset goes back to today's built-in root look, and each color also has a picker. */}
+            <ColorRow id="studio-header-color" label="Header color" value={headerColor} onCommit={(hex) => setAppearanceColor('headerBackground', hex)} onReset={() => setAppearanceColor('headerBackground', isMain ? MAIN_HGI_DEFAULT_COLORS.header : null)} picker={isMain} />
+            <ColorRow id="studio-footer-color" label="Footer color" value={footerColor} onCommit={(hex) => setAppearanceColor('footerBackground', hex)} onReset={() => setAppearanceColor('footerBackground', isMain ? MAIN_HGI_DEFAULT_COLORS.footer : null)} picker={isMain} />
+            <ColorRow id="studio-button-color" label="Button color" value={buttonColor} onCommit={(hex) => setBrandDraft({ primary: hex, secondary: dealer.secondary_color ?? '' })} onReset={() => setBrandDraft({ primary: isMain ? MAIN_HGI_DEFAULT_COLORS.button : '', secondary: dealer.secondary_color ?? '' })} picker={isMain} />
+            <ColorRow id="studio-text-color" label="Text color" value={textColor} onCommit={setTextColor} onReset={() => setTextColor(null)} picker={isMain} />
+            <AccentColorRow appearance={appearance} brand={{ primary: normalizeHexColor(buttonColor, DOOR_BUILDER_PRIMARY_FALLBACK), secondary: normalizeHexColor(colorBrand.secondary, DOOR_BUILDER_SECONDARY_FALLBACK) }} onChange={setAccentColor} picker={isMain} />
           </div>
         ) : <p>Appearance settings are available to dealer admins.</p>
       )}
@@ -1028,10 +1075,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         {backTo ? <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link> : null}
         <div className="branding-studio__identity">
           <div className="branding-studio__title-row">
-            <h1>{mode === 'dealer' ? 'Website Branding Studio' : 'Branding Studio'}</h1>
+            {isMain ? <h2>Main HGI Branding Studio</h2> : <h1>{mode === 'dealer' ? 'Website Branding Studio' : 'Branding Studio'}</h1>}
             {mode === 'dealer' ? <PageTutorialButton /> : null}
           </div>
-          <p>Manage logos, placement, and the homepage colors.</p>
+          <p>{isMain ? 'Logo, placement, and colors for the main Home Guard Door Builder. Dealer links keep their own branding.' : 'Manage logos, placement, and the homepage colors.'}</p>
         </div>
         <p className={`branding-studio__status${dirty ? '' : ' is-clean'}`} role="status">{dirty ? 'Unsaved changes' : '✓ All changes saved'}</p>
         {saveAlert ? <p className="branding-studio__save-alert" role="alert">{saveAlert}</p> : null}
@@ -1039,7 +1086,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
           <button type="button" className="button button--outline" onClick={discard} disabled={!canWrite || !dirty || saving}>Discard Changes</button>
           <button type="button" className="button button--primary" onClick={() => void saveAll()} disabled={!canWrite || !dirty || saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
           <button type="button" className="branding-studio__edit" onClick={() => setEditing(true)}>Edit Settings</button>
-          <a className="branding-studio__live" href={getDealerVisualizerUrl(dealer.slug)} target="_blank" rel="noreferrer">Open Live Website</a>
+          <a className="branding-studio__live" href={isMain ? `${VISUALIZER_BASE_URL}/` : getDealerVisualizerUrl(dealer.slug)} target="_blank" rel="noreferrer">Open Live Website</a>
         </div>
       </header>
       <div className="branding-studio__pills" role="group" aria-label="Branding categories">
@@ -1064,7 +1111,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
                 <button type="button" className="is-saved" aria-pressed={showingSaved} disabled={!canCompareSaved} onClick={() => setPreviewSource('saved')}>Saved</button>
               </div>
             </div>
-            <DoorBuilderAppearancePreview dealer={canvasDealer} appearance={canvasAppearance} surface="homepage" mobile={mobile} hideToolbar matchLiveDocument />
+            <DoorBuilderAppearancePreview dealer={isMain ? mainHgiPreviewDealer(canvasDealer, canvasAppearance) : canvasDealer} appearance={canvasAppearance} surface="homepage" mobile={mobile} hideToolbar matchLiveDocument mainHgi={isMain} />
             {panel === 'logos' && widthsSupported && previewDims.length ? (
               <p className="branding-studio__dims" aria-live="polite" data-testid="logo-dimensions">
                 {showingSaved ? 'Saved' : LOGO_PLACEMENT_LABEL[logoPlacement]} logo{previewDims.length > 1 ? 's' : ''}: {previewDims.map((row) => `${previewDims.length > 1 ? `${row.label} ` : ''}${row.width} × ${row.height} px`).join(' + ')}{mobile ? ' on a phone' : ' on desktop'}
@@ -1085,7 +1132,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             {error && <p className="branding-studio__message is-error" role="alert">{error}</p>}
           </div>
           <div className="branding-studio__editor-body">
-            {!canWrite && <p className="studio-lock-hint">Only Dealer Admins can change this. You can still review this dealership.</p>}
+            {!canWrite && <p className="studio-lock-hint">{isMain ? 'Only Super Admins can change the main Door Builder branding.' : 'Only Dealer Admins can change this. You can still review this dealership.'}</p>}
             <fieldset className="studio-lock" disabled={!canWrite}>{editor}</fieldset>
           </div>
         </aside>

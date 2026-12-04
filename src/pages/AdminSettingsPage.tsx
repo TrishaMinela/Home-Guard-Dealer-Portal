@@ -1,9 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { NavLink } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import type { HomeGuardSettings, HomeGuardSettingsForm } from '../types/settings'
 import { PageTitleRow } from '../components/ui'
+import { MainHgiBrandingStudio } from '../features/main-hgi-branding/MainHgiBrandingStudio'
+import '../styles/mainHgiBranding.css'
 
-const settingsColumns = 'id, company_name, logo_url, logo_light_url, email, phone, website, address, city, state, zip, primary_color, secondary_color, created_at, updated_at'
+// Company Information only. The logos and colors on this row are the Main HGI Door Builder branding and are edited in
+// the Main HGI Branding Studio tab (Super Admins only, through update_main_hgi_branding).
+const settingsColumns = 'id, company_name, email, phone, website, address, city, state, zip, created_at, updated_at'
 
 function toForm(settings: HomeGuardSettings): HomeGuardSettingsForm {
   return {
@@ -15,8 +20,6 @@ function toForm(settings: HomeGuardSettings): HomeGuardSettingsForm {
     city: settings.city ?? '',
     state: settings.state ?? '',
     zip: settings.zip ?? '',
-    primaryColor: settings.primary_color ?? '',
-    secondaryColor: settings.secondary_color ?? '',
   }
 }
 
@@ -24,11 +27,30 @@ function optionalValue(value: string) {
   return value.trim() || null
 }
 
-function colorPickerValue(value: string) {
-  return /^#[0-9a-f]{6}$/i.test(value.trim()) ? value.trim() : '#0d666c'
+export type AdminSettingsTab = 'company' | 'main-hgi-branding'
+
+/** Super Admin > Settings. Tabs: Company Information (every Home Guard admin) and Main HGI Branding Studio (Super Admins). */
+export function AdminSettingsPage({ tab = 'company', isSuperAdmin = false }: { tab?: AdminSettingsTab; isSuperAdmin?: boolean }) {
+  const showStudio = tab === 'main-hgi-branding' && isSuperAdmin
+  return (
+    <div className={`page-content admin-settings${showStudio ? ' admin-settings--studio' : ''}`}>
+      <header className="page-header admin-page-header">
+        <p className="eyebrow">Home Guard Industries</p>
+        <PageTitleRow><h1>Home Guard Settings</h1></PageTitleRow>
+        <p>{showStudio ? 'Brand the main Home Guard Door Builder. Dealer links keep their own branding.' : 'Manage the global company profile used across Home Guard products.'}</p>
+      </header>
+      {isSuperAdmin ? (
+        <nav className="settings-tabs" aria-label="Settings sections">
+          <NavLink end to="/admin/settings" className={({ isActive }) => `settings-tabs__tab${isActive ? ' is-active' : ''}`}>Company Information</NavLink>
+          <NavLink to="/admin/settings/main-hgi-branding" className={({ isActive }) => `settings-tabs__tab${isActive ? ' is-active' : ''}`}>Main HGI Branding Studio</NavLink>
+        </nav>
+      ) : null}
+      {showStudio ? <MainHgiBrandingStudio /> : <CompanyInformationForm />}
+    </div>
+  )
 }
 
-export function AdminSettingsPage() {
+function CompanyInformationForm() {
   const [settings, setSettings] = useState<HomeGuardSettings | null>(null)
   const [form, setForm] = useState<HomeGuardSettingsForm | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -86,8 +108,6 @@ export function AdminSettingsPage() {
         city: optionalValue(form.city),
         state: optionalValue(form.state),
         zip: optionalValue(form.zip),
-        primary_color: optionalValue(form.primaryColor),
-        secondary_color: optionalValue(form.secondaryColor),
         updated_at: new Date().toISOString(),
       })
       .eq('id', settings.id)
@@ -107,21 +127,15 @@ export function AdminSettingsPage() {
   }
 
   if (isLoading) {
-    return <div className="page-content"><div className="data-state">Loading Home Guard settings...</div></div>
+    return <div className="data-state">Loading Home Guard settings...</div>
   }
 
   if (!form || !settings) {
-    return <div className="page-content"><div className="portal-alert" role="alert">{error || 'Home Guard settings are unavailable.'}</div></div>
+    return <div className="portal-alert" role="alert">{error || 'Home Guard settings are unavailable.'}</div>
   }
 
   return (
-    <div className="page-content">
-      <header className="page-header admin-page-header">
-        <p className="eyebrow">Home Guard Industries</p>
-        <PageTitleRow><h1>Home Guard Settings</h1></PageTitleRow>
-        <p>Manage the global company profile and branding used across Home Guard products.</p>
-      </header>
-
+    <>
       {message && <div className="portal-alert portal-alert--success" role="status">{message}</div>}
       {error && <div className="portal-alert" role="alert">{error}</div>}
 
@@ -140,24 +154,8 @@ export function AdminSettingsPage() {
           </div>
         </section>
 
-        <section className="content-card settings-card">
-          <div className="content-card__header"><p className="eyebrow">Branding</p><h2>Brand Colors</h2></div>
-          <div className="form-grid settings-card__body">
-            <div className="filter-field"><label htmlFor="hg-primary-color">Primary Brand Color</label><div className="color-field"><input aria-label="Choose primary brand color" type="color" value={colorPickerValue(form.primaryColor)} onChange={(event) => updateField('primaryColor', event.target.value)} /><input id="hg-primary-color" value={form.primaryColor} placeholder="#0d666c" onChange={(event) => updateField('primaryColor', event.target.value)} /></div></div>
-            <div className="filter-field"><label htmlFor="hg-secondary-color">Secondary Brand Color</label><div className="color-field"><input aria-label="Choose secondary brand color" type="color" value={colorPickerValue(form.secondaryColor)} onChange={(event) => updateField('secondaryColor', event.target.value)} /><input id="hg-secondary-color" value={form.secondaryColor} placeholder="#f8d30e" onChange={(event) => updateField('secondaryColor', event.target.value)} /></div></div>
-          </div>
-        </section>
-
-        <section className="content-card settings-card">
-          <div className="content-card__header"><p className="eyebrow">Logos</p><h2>Home Guard Logos</h2></div>
-          <div className="settings-logo-grid settings-card__body">
-            <div className="settings-logo-item"><div className="profile-logo-preview">{settings.logo_url ? <img src={settings.logo_url} alt="Home Guard primary logo" /> : <span>HG</span>}</div><div><h3>Primary Logo</h3><p>Standard Home Guard logo for use on light or white backgrounds.</p></div></div>
-            <div className="settings-logo-item"><div className="profile-logo-preview profile-logo-preview--dark">{settings.logo_light_url ? <img src={settings.logo_light_url} alt="Home Guard light logo" /> : <span>HG</span>}</div><div><h3>Light Logo</h3><p>White or light-colored Home Guard logo for use on dark backgrounds.</p></div></div>
-          </div>
-        </section>
-
         <div className="settings-form__actions"><button className="button button--primary" type="submit" disabled={isSaving}>{isSaving ? 'Saving...' : 'Save Changes'}</button></div>
       </form>
-    </div>
+    </>
   )
 }

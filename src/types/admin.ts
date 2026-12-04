@@ -1,6 +1,6 @@
-import type { Lead } from './lead'
-import type { DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
-import type { LogoLocationChoice } from '../utils/logoLocations'
+import type { Lead } from './lead.ts'
+import type { DoorBuilderAppearance } from '../utils/doorBuilderAppearance.ts'
+import type { LogoLocationChoice } from '../utils/logoLocations.ts'
 
 export type AdminDealer = {
   id: string
