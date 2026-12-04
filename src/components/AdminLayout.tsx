@@ -8,6 +8,7 @@ import { AddDealerPage } from '../pages/AddDealerPage'
 import { AdminDealersPage } from '../pages/AdminDealersPage'
 import { AdminLeadsPage } from '../pages/AdminLeadsPage'
 import { AdminSettingsPage } from '../pages/AdminSettingsPage'
+import { AdminBrandingStudioPage } from '../pages/AdminBrandingStudioPage'
 import { InternalUsersPage } from '../pages/InternalUsersPage'
 import { AdminAiUsagePage } from '../pages/AdminAiUsagePage'
 import { AdminBillingPage } from '../pages/AdminBillingPage'
@@ -304,6 +305,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           </div>
           <div className="admin-nav__section">
             <h2 className="admin-nav__label">System</h2>
+            {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/branding-studio" onClick={closeMenu}><NavIcon name="palette" /><span>Main HGI Branding Studio</span></NavLink>}
             {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/users" onClick={closeMenu}><NavIcon name="shield" /><span>User Management</span></NavLink>}
             <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/settings" onClick={closeMenu}><NavIcon name="settings" /><span>Settings</span></NavLink>
           </div>
@@ -366,14 +368,10 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           <Route path="/admin/inventory/door-styles/:styleId" element={<AdminDoorStyleDetailPage />} />
           <Route path="/admin/inventory/:category" element={<AdminInventoryCategoryPage />} />
           <Route path="/admin/users" element={isBillingAccessManager ? <InternalUsersPage /> : <Navigate to="/admin" replace />} />
-          <Route
-            path="/admin/settings"
-            element={<AdminSettingsPage isSuperAdmin={isBillingAccessManager} />}
-          />
-          <Route
-            path="/admin/settings/main-hgi-branding"
-            element={isBillingAccessManager ? <AdminSettingsPage tab="main-hgi-branding" isSuperAdmin /> : <Navigate to="/admin/settings" replace />}
-          />
+          <Route path="/admin/branding-studio" element={isBillingAccessManager ? <AdminBrandingStudioPage /> : <Navigate to="/admin" replace />} />
+          <Route path="/admin/settings" element={<AdminSettingsPage />} />
+          {/* Old Settings tab link; the Studio now has its own sidebar item. */}
+          <Route path="/admin/settings/main-hgi-branding" element={<Navigate to="/admin/branding-studio" replace />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </main>

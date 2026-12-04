@@ -83,13 +83,15 @@ test('SQL: additive, Super Admin only, no dealer table touched, and a rollback t
   assert.doesNotMatch(rollback.replace(/--.*$/gm, ''), /drop column/i, 'rollback keeps the saved values')
 })
 
-test('routes and UI: Super Admin only tab, the dealer Studio reused (mode "main"), and the live link is the root', () => {
+test('routes and UI: Super Admin only sidebar item and route, old link redirects, the dealer Studio reused (mode "main"), and the live link is the root', () => {
   const layout = read('../src/components/AdminLayout.tsx')
-  assert.match(layout, /path="\/admin\/settings\/main-hgi-branding"/)
-  assert.match(layout, /isBillingAccessManager \? <AdminSettingsPage tab="main-hgi-branding" isSuperAdmin \/> : <Navigate to="\/admin\/settings" replace \/>/)
+  assert.match(layout, /<Route path="\/admin\/branding-studio" element=\{isBillingAccessManager \? <AdminBrandingStudioPage \/> : <Navigate to="\/admin" replace \/>\} \/>/)
+  assert.match(layout, /<Route path="\/admin\/settings\/main-hgi-branding" element=\{<Navigate to="\/admin\/branding-studio" replace \/>\} \/>/)
+  assert.match(layout, /\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/branding-studio"[^\n]+<NavIcon name="palette" \/><span>Main HGI Branding Studio<\/span><\/NavLink>\}\n\s*\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/users"/, 'sidebar item sits directly above User Management')
   const settings = read('../src/pages/AdminSettingsPage.tsx')
-  assert.match(settings, /isSuperAdmin \?/)
+  assert.doesNotMatch(settings, /settings-tabs|NavLink|MainHgiBrandingStudio|isSuperAdmin/, 'Settings is Company Information only, with no tab bar')
   assert.doesNotMatch(settings, /primary_color|secondary_color|logo_url/, 'the company form no longer writes branding')
+  assert.match(read('../src/pages/AdminBrandingStudioPage.tsx'), /<MainHgiBrandingStudio \/>/)
   const studio = read('../src/features/main-hgi-branding/MainHgiBrandingStudio.tsx')
   assert.match(studio, /<BrandingStudioPage mode="main"/)
   const page = read('../src/pages/BrandingStudioPage.tsx')
