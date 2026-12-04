@@ -6,6 +6,8 @@ import { generateWhiteLogo, validatePrimaryLogoUrl, validateSecondaryLogoUrl } f
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
 type Body = { dealerId?: string; tone?: string; target?: string }
+/** Main HGI Branding Studio (Super Admin) logo folder. Not a UUID, so it can never be a dealer id. */
+export const MAIN_HGI_LOGO_FOLDER = 'main-hgi'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function send(response: JsonResponse, status: number, value: unknown) {
@@ -13,6 +15,19 @@ function send(response: JsonResponse, status: number, value: unknown) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
   response.setHeader('Cache-Control', 'private, no-store, max-age=0')
   if (response.json) response.json(value); else response.end(JSON.stringify(value))
+}
+
+async function derivedLogo(sourceUrl: URL, tone: 'white' | 'black') {
+  const sourceResponse = await fetch(sourceUrl, { signal: AbortSignal.timeout(15_000) })
+  if (!sourceResponse.ok) throw new Error(`Primary logo download failed (${sourceResponse.status}).`)
+  const generated = await generateWhiteLogo(Buffer.from(await sourceResponse.arrayBuffer()), tone)
+  let png = generated.png
+  try {
+    const trimmed = await sharp(png).trim({ threshold: 1 }).png({ compressionLevel: 9 }).toBuffer()
+    const meta = await sharp(trimmed).metadata()
+    if ((meta.width ?? 0) >= 8 && (meta.height ?? 0) >= 8) png = trimmed
+  } catch { /* Keep the untrimmed derivative. */ }
+  return { png, usable: generated.usable }
 }
 
 async function readBody(request: IncomingMessage): Promise<Body> {
@@ -38,9 +53,46 @@ export default async function handler(request: IncomingMessage, response: JsonRe
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   try {
     const body = await readBody(request)
-    if (!body.dealerId || !uuidPattern.test(body.dealerId)) return send(response, 400, { error: 'A valid dealer is required.' })
+    const isMainHgi = body.dealerId === MAIN_HGI_LOGO_FOLDER
+    if (!body.dealerId || (!isMainHgi && !uuidPattern.test(body.dealerId))) return send(response, 400, { error: 'A valid dealer is required.' })
     const { data: userData, error: userError } = await admin.auth.getUser(token)
     if (userError || !userData.user) return send(response, 401, { error: 'Authentication required.' })
+
+    // Main HGI logo (root Door Builder): Super Admins only (HGI admin + billing access manager). Reads and writes the
+    // single home_guard_settings row and main-hgi/ files only; never a dealer.
+    if (isMainHgi) {
+      const [homeGuardAdmin, superAdmin, settings] = await Promise.all([
+        admin.from('home_guard_admins').select('id').eq('user_id', userData.user.id).maybeSingle(),
+        admin.from('billing_access_managers').select('user_id').eq('user_id', userData.user.id).maybeSingle(),
+        admin.from('home_guard_settings').select('id,logo_url').limit(2),
+      ])
+      const mainLookupError = homeGuardAdmin.error ?? superAdmin.error
+      if (mainLookupError) throw mainLookupError
+      if (!homeGuardAdmin.data || !superAdmin.data) return send(response, 403, { error: 'Only a Super Admin can change the Main HGI logo.' })
+      if (settings.error) return send(response, 409, { error: 'Main HGI branding is not available yet.' })
+      if (body.target === 'secondary') return send(response, 400, { error: 'The Main HGI site uses one logo.' })
+      const row = settings.data?.length === 1 ? settings.data[0] as { id: string; logo_url?: string | null } : null
+      if (!row) return send(response, 409, { error: 'Main HGI branding is not available yet.' })
+      if (!row.logo_url) return send(response, 409, { error: 'Upload a primary logo first.' })
+      const tone = body.tone === 'black' ? 'black' : 'white'
+      const { png, usable } = await derivedLogo(validatePrimaryLogoUrl(row.logo_url, MAIN_HGI_LOGO_FOLDER, supabaseUrl), tone)
+      const objectPath = `${MAIN_HGI_LOGO_FOLDER}/${tone === 'black' ? 'logo-generated-black.png' : 'logo-generated-light.png'}`
+      const { error: uploadError } = await admin.storage.from('dealer-logos').upload(objectPath, png, { contentType: 'image/png', upsert: true })
+      if (uploadError) throw uploadError
+      const { data: publicUrl } = admin.storage.from('dealer-logos').getPublicUrl(objectPath)
+      const generatedLogoUrl = `${publicUrl.publicUrl}?v=${Date.now()}`
+      const update = tone === 'black'
+        ? { logo_generated_black_url: generatedLogoUrl, logo_generated_black_usable: usable }
+        : { logo_generated_light_url: generatedLogoUrl, logo_generated_light_usable: usable }
+      const { error: updateError } = await admin.from('home_guard_settings').update(update).eq('id', row.id)
+      if (updateError) throw updateError
+      return send(response, 200, {
+        generatedLogoUrl,
+        generatedLogoUsable: usable,
+        generatedLightLogoUrl: tone === 'white' ? generatedLogoUrl : undefined,
+        generatedLightUsable: tone === 'white' ? usable : undefined,
+      })
+    }
 
     const [homeGuard, membership, dealerResult] = await Promise.all([
       admin.from('home_guard_admins').select('id').eq('user_id', userData.user.id).maybeSingle(),
@@ -69,17 +121,9 @@ export default async function handler(request: IncomingMessage, response: JsonRe
     const primaryUrl = target === 'secondary'
       ? validateSecondaryLogoUrl(sourceUrl, body.dealerId, supabaseUrl)
       : validatePrimaryLogoUrl(sourceUrl, body.dealerId, supabaseUrl)
-    const sourceResponse = await fetch(primaryUrl, { signal: AbortSignal.timeout(15_000) })
-    if (!sourceResponse.ok) throw new Error(`Primary logo download failed (${sourceResponse.status}).`)
     const tone = body.tone === 'black' ? 'black' : 'white'
-    const source = Buffer.from(await sourceResponse.arrayBuffer())
-    const generated = await generateWhiteLogo(source, tone)
-    let png = generated.png
-    try {
-      const trimmed = await sharp(png).trim({ threshold: 1 }).png({ compressionLevel: 9 }).toBuffer()
-      const meta = await sharp(trimmed).metadata()
-      if ((meta.width ?? 0) >= 8 && (meta.height ?? 0) >= 8) png = trimmed
-    } catch { /* Keep the untrimmed derivative. */ }
+    const { png, usable } = await derivedLogo(primaryUrl, tone)
+    const generated = { usable }
     const objectPath = `${body.dealerId}/${target === 'secondary'
       ? (tone === 'black' ? 'logo-secondary-generated-black.png' : 'logo-secondary-generated-light.png')
       : (tone === 'black' ? 'logo-generated-black.png' : 'logo-generated-light.png')}`

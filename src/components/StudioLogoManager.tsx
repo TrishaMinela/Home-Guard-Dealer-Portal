@@ -69,6 +69,8 @@ type Props = {
   onWidth: (key: LogoChoiceKey, value: number | null) => void
   onPrimaryLink: (value: string) => void
   onSecondaryLink: (value: string) => void
+  /** Main HGI Door Builder: Logo 1 only. No second logo, no Logo 1 + 2, no logo link. Dealers never set this. */
+  singleLogo?: boolean
 }
 
 function fileName(url: string) {
@@ -277,7 +279,9 @@ export function StudioLogoManager(props: Props) {
     const { naturalWidth: width, naturalHeight: height } = event.currentTarget
     setNatural((current) => (current[slot]?.width === width && current[slot]?.height === height ? current : { ...current, [slot]: { width, height } }))
   }
-  const options = logoSelectionOptions(files, logoChoice)
+  const singleLogo = props.singleLogo === true
+  const slots: LogoSlot[] = singleLogo ? ['primary'] : ['primary', 'secondary']
+  const options = logoSelectionOptions(files, logoChoice).filter((option) => !singleLogo || option === 'primary')
   const selectedSlots: LogoSlot[] = logoChoice === 'both' ? ['primary', 'secondary'] : [logoChoice]
   const pair = logoChoice === 'both' && files.primary && files.secondary
   const urlFor: Record<LogoSlot, string | null> = { primary: dealer.logo_url ?? null, secondary: dealer.logo_secondary_url ?? null }
@@ -300,17 +304,18 @@ export function StudioLogoManager(props: Props) {
         </p>
       ) : null}
 
-      <LogoPlacementPicker value={placement} hasLogo={files.primary || files.secondary} onChange={props.onPlacement} />
+      <LogoPlacementPicker value={placement} hasLogo={singleLogo || files.primary || files.secondary} onChange={props.onPlacement} />
+      {singleLogo && !files.primary ? <p className="studio-note" id="studio-builtin-logo-note">The website shows the built-in Home Guard logo. Upload a logo to replace it and choose its color and size.</p> : null}
       {placement === 'hero' ? <p className="studio-note studio-note--after-cards" id="studio-hero-note">Pages other than the homepage have no hero, so they show no logo.</p> : null}
 
       <section className="studio-section" id="logo-original" aria-labelledby="studio-logo-select-title">
         <h3 id="studio-logo-select-title">Logo</h3>
         <div className="studio-tiles" role="radiogroup" aria-labelledby="studio-logo-select-title">
-          {(['primary', 'secondary'] as const).map((slot) => files[slot] || (options.includes(slot) && (files.primary || files.secondary)) ? (
+          {slots.map((slot) => files[slot] || (options.includes(slot) && (files.primary || files.secondary)) ? (
             <label key={slot} className={`studio-tile${logoChoice === slot ? ' is-selected' : ''}${files[slot] ? '' : ' is-disabled'}`}>
               <input type="radio" name="studio-logo-choice" value={slot} checked={logoChoice === slot} disabled={!files[slot] && logoChoice !== slot} onChange={() => props.onLogoChoice(slot)} />
               {tileThumb(slot)}
-              <span className="studio-tile__label">{SLOT_LABEL[slot]}{logoChoice === slot ? ' ✓' : ''}</span>
+              <span className="studio-tile__label">{singleLogo ? 'Logo' : SLOT_LABEL[slot]}{logoChoice === slot ? ' ✓' : ''}</span>
             </label>
           ) : (
             <label key={slot} className="studio-tile studio-tile--add" id={slot === 'primary' ? undefined : 'logo-secondary'}>
@@ -361,7 +366,7 @@ export function StudioLogoManager(props: Props) {
                   />
                 </>
               ) : (
-                <p className="studio-note">{slot === 'primary' ? 'Upload Logo 1 to choose its color and size.' : 'Add Logo 2 to choose its color and size.'}</p>
+                singleLogo ? null : <p className="studio-note">{slot === 'primary' ? 'Upload Logo 1 to choose its color and size.' : 'Add Logo 2 to choose its color and size.'}</p>
               )}
             </div>
           )
@@ -381,13 +386,13 @@ export function StudioLogoManager(props: Props) {
       {files.primary || files.secondary ? (
         <details className="studio-more">
           <summary>More options</summary>
-          {(['primary', 'secondary'] as const).filter((slot) => files[slot]).map((slot) => (
+          {slots.filter((slot) => files[slot]).map((slot) => (
             <div key={slot} className="studio-more__slot" data-slot={slot}>
               <strong>{SLOT_LABEL[slot]}</strong>
               <LogoFiles dealer={dealer} slot={slot} />
-              <label className="studio-more__link">Link when clicked <span>optional</span>
+              {singleLogo ? null : <label className="studio-more__link">Link when clicked <span>optional</span>
                 <input value={slot === 'primary' ? props.primaryLink : props.secondaryLink} onChange={(event) => (slot === 'primary' ? props.onPrimaryLink : props.onSecondaryLink)(event.target.value)} placeholder="https://example.com" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-              </label>
+              </label>}
               <div className="studio-more__actions">
                 {slot === 'primary' && dealer.logo_source_url ? <button type="button" className="button button--outline" onClick={actions.restoreOriginal}>Restore Original</button> : null}
                 {slot === 'primary' && dealer.logo_light_url ? <button type="button" className="button button--outline" onClick={actions.removeCustomWhite}>Remove Custom White</button> : null}
@@ -395,7 +400,7 @@ export function StudioLogoManager(props: Props) {
               </div>
             </div>
           ))}
-          <p className="studio-note">Marketing banners do not use these choices. They keep using Logo 1.</p>
+          {singleLogo ? null : <p className="studio-note">Marketing banners do not use these choices. They keep using Logo 1.</p>}
         </details>
       ) : null}
     </div>

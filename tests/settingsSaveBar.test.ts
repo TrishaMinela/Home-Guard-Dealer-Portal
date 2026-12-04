@@ -109,8 +109,8 @@ test('Save Changes never overlaps any setting at 1440, 1024, 768, 390 and 375, a
       const actions = form.querySelector('.settings-form__actions') as HTMLElement
       const button = actions.querySelector('button') as HTMLButtonElement
       const content = [...form.querySelectorAll<HTMLElement>('.settings-card, .settings-card input, .settings-card label, .settings-card h2, .settings-card h3, .settings-card p')]
-      const brandCard = [...form.querySelectorAll<HTMLElement>('.settings-card')].find((card) => card.textContent?.includes('Brand Colors'))!
-      const brandControls = [...brandCard.querySelectorAll<HTMLElement>('input')]
+      // Every Company Information control: nothing painted over it may be the Save area.
+      const controls = [...form.querySelectorAll<HTMLElement>('.settings-card input')]
       const problems: string[] = []
       const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
       const maxScroll = main.scrollHeight - main.clientHeight
@@ -124,13 +124,13 @@ test('Save Changes never overlaps any setting at 1440, 1024, 768, 390 and 375, a
           if (element.contains(button)) continue
           if (intersects(box, element.getBoundingClientRect())) problems.push(`scroll ${y}: button overlaps <${element.tagName.toLowerCase()}> ${element.id || element.textContent?.slice(0, 30)}`)
         }
-        // Everything painted over the Brand Colors controls must be the control itself (or its own label/card), never the Save area.
-        for (const control of brandControls) {
+        // Everything painted over a setting control must be the control itself (or its own label/card), never the Save area.
+        for (const control of controls) {
           const rect = control.getBoundingClientRect()
           const visible = rect.bottom > main.getBoundingClientRect().top && rect.top < main.getBoundingClientRect().bottom
           if (!visible) continue
           const top = document.elementFromPoint(rect.left + rect.width / 2, Math.min(Math.max(rect.top + rect.height / 2, 0), innerHeight - 1))
-          if (top && actions.contains(top)) problems.push(`scroll ${y}: Save area covers a Brand Colors control`)
+          if (top && actions.contains(top)) problems.push(`scroll ${y}: Save area covers a setting control`)
         }
       }
       main.scrollTop = maxScroll
@@ -164,19 +164,19 @@ test('Save Changes never overlaps any setting at 1440, 1024, 768, 390 and 375, a
   }
 })
 
-test('every setting stays visible: Company Information, Brand Colors and Logos fields are all inside the page and readable', async () => {
+test('every setting stays visible: Company Information fields are all inside the page and readable (HGI branding moved to the Super Admin Main HGI Branding Studio)', async () => {
   for (const width of widths) {
     const { page, context } = await open(width, newBackend())
     const report = await page.evaluate(() => {
       const form = document.querySelector('.settings-form') as HTMLElement
-      const names = ['Company Name', 'Email', 'Phone', 'Website', 'Address', 'City', 'State', 'ZIP', 'Primary Brand Color', 'Secondary Brand Color']
+      const names = ['Company Name', 'Email', 'Phone', 'Website', 'Address', 'City', 'State', 'ZIP']
       const labels = [...form.querySelectorAll('label')].map((label) => label.textContent?.trim().replace(' *', ''))
       const hidden = [...form.querySelectorAll<HTMLElement>('input')].filter((input) => { const r = input.getBoundingClientRect(); return r.width < 20 || r.height < 20 }).map((input) => input.id || input.getAttribute('aria-label'))
       return { missing: names.filter((name) => !labels.includes(name)), hidden, headings: [...form.querySelectorAll('h2')].map((h) => h.textContent), actionCount: form.querySelectorAll('.settings-form__actions').length }
     })
     assert.deepEqual(report.missing, [], `${width}: all setting labels present`)
     assert.deepEqual(report.hidden, [], `${width}: no collapsed inputs`)
-    assert.deepEqual(report.headings, ['Company Information', 'Brand Colors', 'Home Guard Logos'])
+    assert.deepEqual(report.headings, ['Company Information'])
     assert.equal(report.actionCount, 1)
     await context.close()
   }
@@ -187,8 +187,6 @@ test('saving works: shows Saving..., a success message, keeps the typed values, 
   const { page, context } = await open(1440, backend)
   await page.fill('#hg-company-name', 'Home Guard Industries (TEST ONLY) Edited')
   await page.fill('#hg-phone', '555-0199')
-  await page.fill('#hg-primary-color', '#112233')
-  await page.fill('#hg-secondary-color', '#ffcc00')
   const save = page.getByRole('button', { name: 'Save Changes' })
   await save.click()
   await page.getByRole('button', { name: 'Saving...' }).waitFor()
@@ -199,7 +197,6 @@ test('saving works: shows Saving..., a success message, keeps the typed values, 
   // The form is not reset by saving.
   assert.equal(await page.inputValue('#hg-company-name'), 'Home Guard Industries (TEST ONLY) Edited')
   assert.equal(await page.inputValue('#hg-phone'), '555-0199')
-  assert.equal(await page.inputValue('#hg-primary-color'), '#112233')
   assert.equal(await page.inputValue('#hg-email'), 'info@example.test')
   // Exactly one write, to the settings row only, with the edited values.
   assert.equal(backend.writes.length, 1)
@@ -207,15 +204,15 @@ test('saving works: shows Saving..., a success message, keeps the typed values, 
   assert.match(backend.writes[0].url, /home_guard_settings\?id=eq\.11111111-0000-4000-8000-000000000081/)
   assert.equal(backend.writes[0].body?.company_name, 'Home Guard Industries (TEST ONLY) Edited')
   assert.equal(backend.writes[0].body?.phone, '555-0199')
-  assert.equal(backend.writes[0].body?.primary_color, '#112233')
-  assert.equal(backend.writes[0].body?.secondary_color, '#ffcc00')
+  // Branding is no longer written by this form (Super Admin Main HGI Branding Studio only).
+  assert.equal('primary_color' in (backend.writes[0].body ?? {}), false)
+  assert.equal('secondary_color' in (backend.writes[0].body ?? {}), false)
+  assert.equal('logo_url' in (backend.writes[0].body ?? {}), false)
   // Refresh: the page loads again and shows what was saved.
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForSelector('.settings-form')
   assert.equal(await page.inputValue('#hg-company-name'), 'Home Guard Industries (TEST ONLY) Edited')
   assert.equal(await page.inputValue('#hg-phone'), '555-0199')
-  assert.equal(await page.inputValue('#hg-primary-color'), '#112233')
-  assert.equal(await page.inputValue('#hg-secondary-color'), '#ffcc00')
   assert.equal(await page.inputValue('#hg-city'), 'Springfield')
   assert.equal(backend.writes.length, 1, 'a refresh writes nothing')
   await context.close()
