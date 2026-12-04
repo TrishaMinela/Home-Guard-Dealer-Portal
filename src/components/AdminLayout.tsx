@@ -305,7 +305,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           </div>
           <div className="admin-nav__section">
             <h2 className="admin-nav__label">System</h2>
-            {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/branding-studio" onClick={closeMenu}><NavIcon name="palette" /><span>Main HGI Branding Studio</span></NavLink>}
+            {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/branding-studio" onClick={closeMenu}><NavIcon name="palette" /><span>Branding Studio</span></NavLink>}
             {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/users" onClick={closeMenu}><NavIcon name="shield" /><span>User Management</span></NavLink>}
             <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/settings" onClick={closeMenu}><NavIcon name="settings" /><span>Settings</span></NavLink>
           </div>

@@ -51,7 +51,7 @@ test('admin navigation keeps the existing destinations and permission gates', ()
   assert.match(layout, /canManageAdministrators=\{isBillingAccessManager\}/)
   assert.match(layout, /path="\/admin\/ai-usage"/)
   assert.match(layout, /Sign Out/)
-  assert.match(layout, /\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/branding-studio"/, 'Main HGI Branding Studio is Super Admin only')
+  assert.match(layout, /\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/branding-studio"/, 'Branding Studio is Super Admin only')
 })
 
 test('admin drawer locks scroll, traps focus, and closes from Escape or the backdrop', () => {

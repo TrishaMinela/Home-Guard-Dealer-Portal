@@ -32,10 +32,10 @@ export function MainHgiBrandingStudio() {
   }, [])
 
   if (error) return <div className="portal-alert" role="alert">{error}</div>
-  if (!dealer) return <div className="data-state">Loading the Main HGI Branding Studio...</div>
+  if (!dealer) return <div className="data-state">Loading the Branding Studio...</div>
 
   return (
-    <section className="main-hgi-studio" aria-label="Main HGI Branding Studio">
+    <section className="main-hgi-studio" aria-label="Branding Studio">
       {ready ? null : (
         <p className="portal-alert" role="status">The main Door Builder branding needs a one-time database update before it can be saved. You can look around; nothing can be changed yet.</p>
       )}

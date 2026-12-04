@@ -1075,7 +1075,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         {backTo ? <Link className="branding-studio__back" to={backTo}>{mode === 'dealer' ? 'Company Details' : 'Back to Dealer'}</Link> : null}
         <div className="branding-studio__identity">
           <div className="branding-studio__title-row">
-            {isMain ? <h2>Main HGI Branding Studio</h2> : <h1>{mode === 'dealer' ? 'Website Branding Studio' : 'Branding Studio'}</h1>}
+            {isMain ? <h2>Branding Studio</h2> : <h1>{mode === 'dealer' ? 'Website Branding Studio' : 'Branding Studio'}</h1>}
             {mode === 'dealer' ? <PageTutorialButton /> : null}
           </div>
           <p>{isMain ? 'Logo, placement, and colors for the main Home Guard Door Builder. Dealer links keep their own branding.' : 'Manage logos, placement, and the homepage colors.'}</p>
