@@ -4,7 +4,7 @@ import { NOTIFICATION_PAGE_SIZE, orderNotifications, unreadNotificationCount } f
 
 export type PortalNotification = {
   id: string
-  type: 'request' | 'lead' | 'ai_issue'
+  type: 'request' | 'lead' | 'ai_issue' | 'invite_request'
   title: string
   message: string
   actionLabel: string
@@ -14,7 +14,21 @@ export type PortalNotification = {
   occurrenceCount?: number
   // Read notifications stay listed as history. Unset means unread.
   isRead?: boolean
+  // Optional fields and in-place actions (invitation link requests). Primary actions come before the
+  // navigation button, the others after it. Each action runs once at a time; repeated clicks are ignored.
+  details?: Array<{ label: string; value: string }>
+  actions?: NotificationInlineAction[]
 }
+
+export type NotificationInlineAction = {
+  key: string
+  label: string
+  busyLabel?: string
+  primary?: boolean
+  run: () => Promise<{ ok: boolean; message: string }>
+}
+
+type ActionResult = { ok: boolean; message: string }
 
 type NotificationLauncherProps = {
   notifications: PortalNotification[]
@@ -36,6 +50,9 @@ export function NotificationLauncher({ notifications, error = '', onNotification
   const [isOpen, setIsOpen] = useState(false)
   const [visibleCount, setVisibleCount] = useState(NOTIFICATION_PAGE_SIZE)
   const bell = useRef<HTMLButtonElement>(null)
+  const inFlight = useRef(new Set<string>())
+  const [busy, setBusy] = useState<Record<string, string>>({})
+  const [results, setResults] = useState<Record<string, ActionResult>>({})
   const ordered = orderNotifications(notifications)
   const visible = ordered.slice(0, visibleCount)
   const olderCount = ordered.length - visible.length
@@ -58,6 +75,45 @@ export function NotificationLauncher({ notifications, error = '', onNotification
     onNotificationOpen?.(notification)
     setIsOpen(false)
     navigate(notification.path)
+  }
+
+  async function runAction(notification: PortalNotification, action: NotificationInlineAction) {
+    // Client guard: one action per notification at a time (the server holds its own lock too).
+    if (inFlight.current.has(notification.id)) return
+    inFlight.current.add(notification.id)
+    setBusy((current) => ({ ...current, [notification.id]: action.key }))
+    setResults((current) => { const next = { ...current }; delete next[notification.id]; return next })
+    let result: ActionResult
+    try {
+      result = await action.run()
+    } catch {
+      result = { ok: false, message: 'The action could not be completed. Try again.' }
+    }
+    inFlight.current.delete(notification.id)
+    setBusy((current) => { const next = { ...current }; delete next[notification.id]; return next })
+    setResults((current) => ({ ...current, [notification.id]: result }))
+  }
+
+  function renderActions(notification: PortalNotification) {
+    const actions = notification.actions ?? []
+    const busyKey = busy[notification.id]
+    const actionButton = (action: NotificationInlineAction) => (
+      <button key={action.key} className={`notification-action ${action.primary ? 'notification-action--primary' : 'notification-action--secondary'}`} type="button"
+        disabled={Boolean(busyKey)} aria-busy={busyKey === action.key || undefined}
+        onClick={(event) => { event.stopPropagation(); void runAction(notification, action) }}>
+        {busyKey === action.key ? action.busyLabel ?? action.label : action.label}
+      </button>
+    )
+    return <div className={actions.length ? 'notification-actions' : undefined}>
+      {actions.filter((action) => action.primary).map(actionButton)}
+      <button className="notification-action" type="button" onClick={(event) => {
+        event.stopPropagation()
+        openNotification(notification)
+      }}>
+        {notification.actionLabel}
+      </button>
+      {actions.filter((action) => !action.primary).map(actionButton)}
+    </div>
   }
 
   return (
@@ -91,6 +147,7 @@ export function NotificationLauncher({ notifications, error = '', onNotification
                   tabIndex={0}
                   onClick={() => openNotification(notification)}
                   onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault()
                       openNotification(notification)
@@ -98,19 +155,18 @@ export function NotificationLauncher({ notifications, error = '', onNotification
                   }}
                 >
                   <div className={`notification-icon notification-icon--${notification.type}`} aria-hidden="true">
-                    {notification.type === 'request' ? 'URL' : notification.type === 'ai_issue' ? 'AI' : 'Lead'}
+                    {notification.type === 'request' ? 'URL' : notification.type === 'ai_issue' ? 'AI' : notification.type === 'invite_request' ? 'IN' : 'Lead'}
                   </div>
                   <div className="notification-copy">
                     <p>{!notification.isRead && <span className="notification-unread-dot" aria-hidden="true" />}{notification.title}{notification.isRead && <span className="notification-read-tag">Read</span>}{notification.severity && <span className={`issue-severity issue-severity--${notification.severity}`}>{notification.severity}</span>}</p>
                     <strong>{notification.message}</strong>
-                    {notification.occurrenceCount && notification.occurrenceCount > 1 ? <small>Occurred {notification.occurrenceCount} times</small> : null}
-                    {notification.occurredAt && <small>{new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(notification.occurredAt))}</small>}
-                    <button className="notification-action" type="button" onClick={(event) => {
-                      event.stopPropagation()
-                      openNotification(notification)
-                    }}>
-                      {notification.actionLabel}
-                    </button>
+                    {notification.occurrenceCount && notification.occurrenceCount > 1 ? <small>{notification.type === 'invite_request' ? `Requested ${notification.occurrenceCount} times` : `Occurred ${notification.occurrenceCount} times`}</small> : null}
+                    {notification.details?.length ? <dl className="notification-details">
+                      {notification.details.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}
+                    </dl> : notification.occurredAt && <small>{new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(notification.occurredAt))}</small>}
+                    {results[notification.id] && <p className={`notification-result notification-result--${results[notification.id].ok ? 'success' : 'error'}`}
+                      role={results[notification.id].ok ? 'status' : 'alert'}>{results[notification.id].message}</p>}
+                    {renderActions(notification)}
                   </div>
                 </article>
               ))}

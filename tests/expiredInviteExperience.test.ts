@@ -43,19 +43,20 @@ test('the remembered status survives a refresh, ignores junk and never beats a r
   assert.equal(readInviteLinkProblem('?invite_status=expired', '#access_token=a&refresh_token=b&type=invite'), null)
 })
 
-test('the expired page uses the exact copy, both buttons and the pending message', () => {
-  for (const copy of [
-    'Your invitation has expired',
-    'Your Home Guard Dealer Portal invitation is no longer valid. Invitation links expire 24 hours after they are sent.',
-    'Please contact the Home Guard representative or dealer administrator who invited you to request a new invitation.',
-    'Your invitation is still pending. Your administrator can send you a new link without creating another account.',
-    'Contact Your HGI Representative',
-    'Return to Portal Sign In',
-  ]) assert.ok(page.includes(copy), copy)
+test('the expired page shows the request copy, one Request New Invitation Link form, and no Contact or Sign In buttons', () => {
+  const expired = page.slice(page.indexOf("step === 'expired'"), page.indexOf("step === 'used'"))
+  assert.match(expired, /INVITE_REQUEST_COPY\.expiredTitle/)
+  assert.match(expired, /INVITE_REQUEST_COPY\.expiredBody/)
+  assert.match(expired, /<InviteLinkRequestForm \/>/)
+  assert.doesNotMatch(expired, /InviteContactActions|Return to Portal Sign In|Contact Your HGI Representative|mailto:/)
+  // The 24-hour sentence only appears behind the off-by-default switch.
+  assert.match(expired, /inviteLink24hConfirmed\(import\.meta\.env\) \? ` \$\{INVITE_REQUEST_COPY\.expired24h\}` : ''/)
+  assert.doesNotMatch(page, /expire 24 hours/)
 })
 
 test('no invitation state sends anyone to Forgot Password, and Request a New Link is gone', () => {
   assert.doesNotMatch(page, /forgot-password|Request a new link|resetPasswordForEmail/i)
+  assert.doesNotMatch(readFileSync('src/features/invite-requests/InviteLinkRequestForm.tsx', 'utf8'), /forgot-password|resetPasswordForEmail|signIn|setSession/i)
   assert.match(page, /href="\/">Return to Portal Sign In/)
 })
 

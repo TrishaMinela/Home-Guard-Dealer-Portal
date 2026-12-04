@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ConfirmationModal } from '../components/ConfirmationModal'
+import { InviteLinkRequestPanel } from '../features/invite-requests/InviteLinkRequestPanel'
 import { supabase } from '../lib/supabase'
 import { PageTitleRow } from '../components/ui'
 
@@ -270,6 +271,7 @@ export function BillingAccessManagementPage({ canManageAdministrators }: { canMa
 
   return <section className="page-content billing-access-page">
     <header className="page-header page-header--with-action billing-access-header"><div><span className="eyebrow">Billing · Access Management</span><PageTitleRow><h1>Billing Access</h1></PageTitleRow><p>Manage Home Guard billing administrators and approved billing viewers.</p></div><button className="button button--outline" type="button" onClick={() => void load()} disabled={isLoading || isSaving}>Refresh access</button></header>
+    <InviteLinkRequestPanel onResolved={() => void load()} />
     {error && <p className="message message--error" role="alert">{error}</p>}
     {success && <p className="message message--success" role="status">{success}</p>}
     {canManageAdministrators && <article className="content-card billing-access-card">

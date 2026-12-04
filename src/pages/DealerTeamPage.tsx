@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { ConfirmationModal } from '../components/ConfirmationModal'
+import { InviteLinkRequestPanel } from '../features/invite-requests/InviteLinkRequestPanel'
 import { PageHeader, Panel, StatusBadge } from '../components/ui'
 import { InviteTeamMemberModal } from '../features/dealer-team/InviteTeamMemberModal'
 import { TEAM_ROLE_LABELS, TEAM_STATUS_LABELS, type TeamMember, type TeamRole } from '../features/dealer-team/dealerTeam'
@@ -137,6 +138,7 @@ export function DealerTeamPage({ dealerName, load = () => requestDealerTeam(), s
     <CompanyProfileTabs showTeam />
 
     <div className="team-page__body">
+      <InviteLinkRequestPanel onResolved={() => void refresh()} />
       {success && <p className="team-banner team-banner--success" role="status">{success}</p>}
       {warning && <p className="team-banner team-banner--warning" role="alert">{warning}</p>}
       {actionError && <p className="team-banner team-banner--error" role="alert">{actionError}</p>}

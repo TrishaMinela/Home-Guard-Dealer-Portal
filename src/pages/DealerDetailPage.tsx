@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import type { AdminDealer } from '../types/admin'
 import { getDealerVisualizerDisplayUrl } from '../config/visualizer'
 import { DealerUserAccess } from '../components/DealerUserAccess'
+import { InviteLinkRequestPanel } from '../features/invite-requests/InviteLinkRequestPanel'
 import { isLegacyBrandingTarget, studioSectionFromValue } from '../features/branding-studio/sections'
 import { AdminDealerMarketingTools } from '../components/AdminDealerMarketingTools'
 import { DealerSectionHeader } from '../components/DealerSectionHeader'
@@ -109,6 +110,7 @@ export function DealerDetailPage({
   const [actionError, setActionError] = useState('')
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [isReviewingSlug, setIsReviewingSlug] = useState(false)
+  const [accessListVersion, setAccessListVersion] = useState(0)
   const dealer = dealers.find((item) => item.id === dealerId)
   const sectionPath = dealer ? dealerSectionFromPathname(location.pathname, dealer.id) : ''
   const section = dealerDetailSections.find((item) => item.path === (sectionPath === 'company/edit' ? 'company' : sectionPath)) ?? dealerDetailSections[0]
@@ -520,8 +522,10 @@ export function DealerDetailPage({
           <p className="dd-note">Approving replaces the public Door Builder address. Rejecting leaves the current address in place. This does not change logos or lead delivery.</p>
         </section>
         )}
-        {sectionPath === 'access' && (canManageDealerUsers ? (
-          <DealerUserAccess dealerId={dealer.id} sectionId="dealer-users" canSetPassword={canManageDealerCredentials} previewUsers={userPreview} />
+        {sectionPath === 'access' && (canManageDealerUsers ? (<>
+          <InviteLinkRequestPanel onResolved={() => setAccessListVersion((version) => version + 1)} />
+          <DealerUserAccess key={accessListVersion} dealerId={dealer.id} sectionId="dealer-users" canSetPassword={canManageDealerCredentials} previewUsers={userPreview} />
+        </>
         ) : (
           <section className="content-card dealer-management-card dealer-setup-anchor" id="dealer-users" tabIndex={-1} aria-labelledby="dealer-users-locked-heading">
             <h2 id="dealer-users-locked-heading">Dealer Users</h2>

@@ -8,6 +8,9 @@ import { authorizedDestination } from '../utils/authorizedDestination'
 import { passwordRuleError } from '../utils/passwordRules'
 import { portalEntryCopy } from '../utils/portalEntryCopy'
 import { HGI_CONTACT_EMAIL, HGI_CONTACT_HREF, INVITE_STATUS_PARAM, readInviteLinkProblem, type InviteLinkProblem } from '../utils/inviteLinkProblem'
+import { InviteLinkRequestForm } from '../features/invite-requests/InviteLinkRequestForm'
+import { INVITE_REQUEST_COPY } from '../features/invite-requests/inviteRequestCopy'
+import { inviteLink24hConfirmed } from '../features/invite-requests/inviteRequestConfig'
 
 type InviteStep = 'loading' | 'welcome' | 'password' | 'ready' | 'existing' | InviteLinkProblem
 
@@ -27,8 +30,6 @@ function clearInviteUrl(problem?: InviteLinkProblem): void {
   // The error hash is cleared. A problem is remembered as a plain word (never a token) so a refresh shows the same page.
   window.history.replaceState({}, document.title, problem ? `/auth/invite?${INVITE_STATUS_PARAM}=${problem}` : '/auth/invite')
 }
-
-const CONTACT_LINES = 'Please contact the Home Guard representative or dealer administrator who invited you to request a new invitation.'
 
 function InviteContactActions() {
   return <>
@@ -191,11 +192,11 @@ export function InviteSetupPage() {
 
       {step === 'expired' && <div className="invite-state">
         <p className="eyebrow">Invitation expired</p>
-        <h1>Your invitation has expired</h1>
-        <p>Your Home Guard Dealer Portal invitation is no longer valid. Invitation links expire 24 hours after they are sent.</p>
-        <p>{CONTACT_LINES}</p>
-        <p className="invite-pending-note">Your invitation is still pending. Your administrator can send you a new link without creating another account.</p>
-        <InviteContactActions />
+        <h1>{INVITE_REQUEST_COPY.expiredTitle}</h1>
+        <p>{INVITE_REQUEST_COPY.expiredBody}{inviteLink24hConfirmed(import.meta.env) ? ` ${INVITE_REQUEST_COPY.expired24h}` : ''}</p>
+        <p>{INVITE_REQUEST_COPY.expiredPrompt}</p>
+        <p className="invite-pending-note">{INVITE_REQUEST_COPY.pendingNotice}</p>
+        <InviteLinkRequestForm />
       </div>}
 
       {step === 'used' && <div className="invite-state">
@@ -210,8 +211,9 @@ export function InviteSetupPage() {
         <p className="eyebrow">Invitation unavailable</p>
         <h1>This invitation link is not valid</h1>
         <p>The link may be incomplete or damaged. Open the newest invitation email and use its button, or paste the full link into your browser.</p>
-        <p>{CONTACT_LINES}</p>
-        <InviteContactActions />
+        <p>{INVITE_REQUEST_COPY.expiredPrompt}</p>
+        <InviteLinkRequestForm />
+        <a className="auth-back-link" href="/">{INVITE_REQUEST_COPY.signInLabel}</a>
       </div>}
     </section>
   </main>

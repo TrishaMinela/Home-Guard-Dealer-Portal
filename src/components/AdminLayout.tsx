@@ -24,6 +24,7 @@ import type { AdminDealer } from '../types/admin'
 import { adminAccountInitial, adminRoleLabel } from './adminAccount'
 import { NavIcon } from './NavIcon'
 import { NotificationLauncher, type PortalNotification } from './NotificationLauncher'
+import { useInviteLinkRequests } from '../features/invite-requests/useInviteLinkRequests'
 import { WelcomeTutorialProvider, type TutorialPersistence } from './WelcomeTutorial'
 import { adminTutorialRole } from '../features/welcome-tutorial/tutorial'
 
@@ -135,6 +136,11 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
       })),
   ]
   const notificationState = useAdminNotifications(allNotifications)
+  // Expired-invitation link requests: Super Admins (all) and Billing Admins (billing-client requests only).
+  // Row-level security enforces the same rule; HGI Representatives load nothing.
+  const inviteRequests = useInviteLinkRequests(isBillingAccessManager || isInternalBillingAdmin ? 'admin' : null)
+  const bellNotifications: PersistedAdminNotification[] = [...notificationState.notifications, ...inviteRequests.notifications]
+  const bellError = notificationState.error || aiIssueState.error || inviteRequests.error
 
   // Viewing a submission (its panel shown expanded in View Lead) marks that lead's
   // notification read for this admin, exactly as opening the notification does. It only
@@ -180,6 +186,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
   }, [isDrawer, isMenuOpen])
 
   function handleNotificationOpen(notification: PortalNotification) {
+    if (notification.type === 'invite_request') { inviteRequests.markAsRead(notification); return }
     const persistedNotification = allNotifications.find((item) => item.id === notification.id)
     if (persistedNotification?.receipt) notificationState.markAsRead(persistedNotification)
   }
@@ -331,12 +338,12 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
             element={
               <AdminDashboardPage
                 {...adminData}
-                notifications={notificationState.notifications}
+                notifications={bellNotifications}
                 notificationsLoading={notificationState.isLoading || aiIssueState.isLoading}
-                notificationError={notificationState.error || aiIssueState.error}
+                notificationError={bellError}
                 aiIssues={aiIssueState.issues}
                 aiIssuesLoading={aiIssueState.isLoading}
-                onNotificationOpen={notificationState.markAsRead}
+                onNotificationOpen={handleNotificationOpen}
               />
             }
           />
@@ -376,8 +383,8 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
         </Routes>
       </main>
       <NotificationLauncher
-        notifications={notificationState.notifications}
-        error={notificationState.error || aiIssueState.error}
+        notifications={bellNotifications}
+        error={bellError}
         onNotificationOpen={handleNotificationOpen}
       />
     </div>

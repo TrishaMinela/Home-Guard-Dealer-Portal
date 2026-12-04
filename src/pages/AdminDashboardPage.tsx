@@ -25,12 +25,12 @@ const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'num
 const shortDateTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 function notificationIcon(type: PersistedAdminNotification['type']) {
-  return type === 'request' ? 'URL' : type === 'ai_issue' ? 'AI' : 'L'
+  return type === 'request' ? 'URL' : type === 'ai_issue' ? 'AI' : type === 'invite_request' ? 'IN' : 'L'
 }
 
 function notificationTone(notification: PersistedAdminNotification): ActivityItem['tone'] {
   if (notification.type === 'ai_issue') return notification.severity === 'critical' ? 'danger' : 'warning'
-  if (notification.type === 'request') return 'warning'
+  if (notification.type === 'request' || notification.type === 'invite_request') return 'warning'
   return 'brand'
 }
 
@@ -102,7 +102,7 @@ export function AdminDashboardPage({
     body: notification.message,
     meta: notification.isRead
       ? <span className="notification-read-tag">Read</span>
-      : notification.occurrenceCount && notification.occurrenceCount > 1 ? `Occurred ${notification.occurrenceCount} times` : undefined,
+      : notification.occurrenceCount && notification.occurrenceCount > 1 ? `${notification.type === 'invite_request' ? 'Requested' : 'Occurred'} ${notification.occurrenceCount} times` : undefined,
     time: notification.occurredAt,
     unread: !notification.isRead,
     action: { label: notification.actionLabel, onSelect: () => openNotification(notification) },
