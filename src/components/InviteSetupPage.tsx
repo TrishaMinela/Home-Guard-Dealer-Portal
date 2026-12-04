@@ -7,8 +7,9 @@ import { tutorialMetadata, tutorialStatusFromMetadata } from '../features/welcom
 import { authorizedDestination } from '../utils/authorizedDestination'
 import { passwordRuleError } from '../utils/passwordRules'
 import { portalEntryCopy } from '../utils/portalEntryCopy'
+import { HGI_CONTACT_EMAIL, HGI_CONTACT_HREF, INVITE_STATUS_PARAM, readInviteLinkProblem, type InviteLinkProblem } from '../utils/inviteLinkProblem'
 
-type InviteStep = 'loading' | 'welcome' | 'password' | 'ready' | 'existing' | 'invalid'
+type InviteStep = 'loading' | 'welcome' | 'password' | 'ready' | 'existing' | InviteLinkProblem
 
 function invitationSignal(): boolean {
   const search = new URLSearchParams(window.location.search)
@@ -18,20 +19,30 @@ function invitationSignal(): boolean {
     || (hash.has('access_token') && hash.has('refresh_token'))
 }
 
-function invitationError(): boolean {
-  const search = new URLSearchParams(window.location.search)
-  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  return Boolean(search.get('error') || search.get('error_code') || hash.get('error') || hash.get('error_code'))
+function invitationProblem(): InviteLinkProblem | null {
+  return readInviteLinkProblem(window.location.search, window.location.hash)
 }
 
-function clearInviteUrl(): void {
-  window.history.replaceState({}, document.title, '/auth/invite')
+function clearInviteUrl(problem?: InviteLinkProblem): void {
+  // The error hash is cleared. A problem is remembered as a plain word (never a token) so a refresh shows the same page.
+  window.history.replaceState({}, document.title, problem ? `/auth/invite?${INVITE_STATUS_PARAM}=${problem}` : '/auth/invite')
+}
+
+const CONTACT_LINES = 'Please contact the Home Guard representative or dealer administrator who invited you to request a new invitation.'
+
+function InviteContactActions() {
+  return <>
+    <a className="button button--primary invite-action" href={HGI_CONTACT_HREF}>Contact Your HGI Representative</a>
+    <a className="button button--outline invite-action" href="/">Return to Portal Sign In</a>
+    <p className="invite-contact-note">Questions? Email <a href={HGI_CONTACT_HREF}>{HGI_CONTACT_EMAIL}</a>.</p>
+  </>
 }
 
 export function InviteSetupPage() {
   const inviteSignal = useRef(invitationSignal())
   const isUpdatingPassword = useRef(false)
-  const [step, setStep] = useState<InviteStep>(() => invitationError() ? 'invalid' : 'loading')
+  const [linkProblem] = useState(invitationProblem)
+  const [step, setStep] = useState<InviteStep>(() => linkProblem ?? 'loading')
   const [session, setSession] = useState<Session | null>(null)
   const [destination, setDestination] = useState('/billing')
   const [password, setPassword] = useState('')
@@ -64,8 +75,8 @@ export function InviteSetupPage() {
       clearInviteUrl()
     }
 
-    if (invitationError()) {
-      clearInviteUrl()
+    if (linkProblem) {
+      clearInviteUrl(linkProblem)
       return () => { current = false }
     }
 
@@ -85,7 +96,7 @@ export function InviteSetupPage() {
       current = false
       authListener.subscription.unsubscribe()
     }
-  }, [])
+  }, [linkProblem])
 
   async function completeSetup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -178,12 +189,29 @@ export function InviteSetupPage() {
         <a className="auth-back-link" href="/">Sign in with your existing password</a>
       </div>}
 
+      {step === 'expired' && <div className="invite-state">
+        <p className="eyebrow">Invitation expired</p>
+        <h1>Your invitation has expired</h1>
+        <p>Your Home Guard Dealer Portal invitation is no longer valid. Invitation links expire 24 hours after they are sent.</p>
+        <p>{CONTACT_LINES}</p>
+        <p className="invite-pending-note">Your invitation is still pending. Your administrator can send you a new link without creating another account.</p>
+        <InviteContactActions />
+      </div>}
+
+      {step === 'used' && <div className="invite-state">
+        <p className="eyebrow">Invitation already used</p>
+        <h1>This invitation link has already been used</h1>
+        <p>Each invitation link works once. If you already created your password, return to sign in and use it.</p>
+        <p>If you cannot sign in, contact the Home Guard representative or dealer administrator who invited you to request a new invitation.</p>
+        <InviteContactActions />
+      </div>}
+
       {step === 'invalid' && <div className="invite-state">
         <p className="eyebrow">Invitation unavailable</p>
-        <h1>This invitation is no longer valid.</h1>
-        <p>It may have expired or already been used. Ask the Home Guard teammate who invited you to send a new invitation. If you already created a password, sign in or request a reset link.</p>
-        <a className="button button--primary invite-action" href="/auth/forgot-password">Request a new link</a>
-        <a className="button button--outline invite-action" href="/">Return to Portal Sign In</a>
+        <h1>This invitation link is not valid</h1>
+        <p>The link may be incomplete or damaged. Open the newest invitation email and use its button, or paste the full link into your browser.</p>
+        <p>{CONTACT_LINES}</p>
+        <InviteContactActions />
       </div>}
     </section>
   </main>

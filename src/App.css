@@ -28,6 +28,9 @@
 .invite-form label { margin-top: 6px; font-size: 13px; font-weight: 600; }
 .invite-password-note { margin: 3px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
 .invite-action { width: 100%; margin-top: 8px; }
+.invite-state > p.invite-pending-note { padding: 14px 16px; border-radius: var(--radius-control); background: rgba(13,102,108,.055); color: var(--color-ink); font-size: 14px; line-height: 1.55; }
+.invite-state > p.invite-contact-note { margin: 2px 0 0; font-size: 13px; text-align: center; }
+.invite-contact-note a { color: var(--color-teal-dark); font-weight: 650; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .access-state__card { display: grid; justify-items: start; gap: 16px; }
 .brand-lockup { display: flex; align-items: center; gap: 12px; }
 .auth-logo { display: block; width: auto; height: 42px; max-width: 148px; object-fit: contain; }
