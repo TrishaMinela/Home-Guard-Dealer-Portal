@@ -87,7 +87,7 @@ test('routes and UI: Super Admin only sidebar item and route, old link redirects
   const layout = read('../src/components/AdminLayout.tsx')
   assert.match(layout, /<Route path="\/admin\/branding-studio" element=\{isBillingAccessManager \? <AdminBrandingStudioPage \/> : <Navigate to="\/admin" replace \/>\} \/>/)
   assert.match(layout, /<Route path="\/admin\/settings\/main-hgi-branding" element=\{<Navigate to="\/admin\/branding-studio" replace \/>\} \/>/)
-  assert.match(layout, /\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/branding-studio"[^\n]+<NavIcon name="palette" \/><span>Main HGI Branding Studio<\/span><\/NavLink>\}\n\s*\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/users"/, 'sidebar item sits directly above User Management')
+  assert.match(layout, /\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/branding-studio"[^\n]+<NavIcon name="palette" \/><span>Branding Studio<\/span><\/NavLink>\}\n\s*\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/users"/, 'sidebar item sits directly above User Management')
   const settings = read('../src/pages/AdminSettingsPage.tsx')
   assert.doesNotMatch(settings, /settings-tabs|NavLink|MainHgiBrandingStudio|isSuperAdmin/, 'Settings is Company Information only, with no tab bar')
   assert.doesNotMatch(settings, /primary_color|secondary_color|logo_url/, 'the company form no longer writes branding')
