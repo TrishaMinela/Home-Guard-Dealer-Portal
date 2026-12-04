@@ -5,10 +5,10 @@ import test from 'node:test'
 import playwright, { type Browser, type Page, type Route } from 'playwright-core'
 import { applyPostgrestQuery } from './fixtures/postgrestPages.ts'
 
-const port = 5216
+const port = Number(process.env.INVITE_READY_TEST_PORT ?? 5216)
 const origin = `http://127.0.0.1:${port}`
 const supabaseOrigin = 'https://example.supabase.co'
-const artifacts = '/opt/cursor/artifacts/dealer-invite-ready'
+const artifacts = process.env.INVITE_READY_ARTIFACTS ?? '/opt/cursor/artifacts/dealer-invite-ready'
 const dealerId = '22222222-2222-4222-8222-222222222222'
 const otherDealerId = '33333333-3333-4333-8333-333333333333'
 const userId = '11111111-1111-4111-8111-111111111111'
@@ -297,11 +297,12 @@ test('an expired reset link offers a new one, and a valid link opens the dealer 
   await page.close()
 })
 
-test('an invitation welcomes the dealer, and an expired invitation can request another link', async () => {
+test('an invitation welcomes the dealer, and an expired invitation asks for a new one from the inviter (no password reset)', async () => {
   const expired = await browser!.newPage({ viewport: { width: 375, height: 812 } })
   await expired.goto(`${origin}/auth/invite?error=access_denied&error_code=otp_expired`, { waitUntil: 'networkidle' })
-  await expired.getByRole('heading', { name: 'This invitation is no longer valid.' }).waitFor()
-  await expired.getByRole('link', { name: 'Request a new link' }).waitFor()
+  await expired.getByRole('heading', { name: 'Your invitation has expired' }).waitFor()
+  await expired.getByRole('link', { name: 'Contact Your HGI Representative' }).waitFor()
+  assert.equal(await expired.getByRole('link', { name: /Request a new link/ }).count(), 0)
   await shot(expired, 'invite-invalid-mobile')
   await expired.setViewportSize({ width: 1280, height: 900 })
   await shot(expired, 'invite-invalid-desktop')
