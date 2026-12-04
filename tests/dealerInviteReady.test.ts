@@ -301,7 +301,7 @@ test('an invitation welcomes the dealer, and an expired invitation asks for a ne
   const expired = await browser!.newPage({ viewport: { width: 375, height: 812 } })
   await expired.goto(`${origin}/auth/invite?error=access_denied&error_code=otp_expired`, { waitUntil: 'networkidle' })
   await expired.getByRole('heading', { name: 'Your invitation has expired' }).waitFor()
-  await expired.getByRole('link', { name: 'Contact Your HGI Representative' }).waitFor()
+  await expired.getByRole('button', { name: 'Request New Invitation Link' }).waitFor()
   assert.equal(await expired.getByRole('link', { name: /Request a new link/ }).count(), 0)
   await shot(expired, 'invite-invalid-mobile')
   await expired.setViewportSize({ width: 1280, height: 900 })

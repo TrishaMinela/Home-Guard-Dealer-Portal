@@ -28,6 +28,10 @@
       "destination": "/api/dealer-user-access?resource=team"
     },
     {
+      "source": "/api/invite-link-requests",
+      "destination": "/api/dealer-user-access?resource=invite-requests"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

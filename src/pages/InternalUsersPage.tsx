@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConfirmationModal } from '../components/ConfirmationModal'
+import { InviteLinkRequestPanel } from '../features/invite-requests/InviteLinkRequestPanel'
 import { InternalUserDetailDialog } from '../features/internal-users/InternalUserDetailDialog'
 import { InviteInternalUserModal } from '../features/internal-users/InviteInternalUserModal'
 import { INTERNAL_ROLE_LABELS, type InternalRole, type InternalUserSummary } from '../features/internal-users/internalRoles'
@@ -145,6 +146,7 @@ export function InternalUsersPage({ load = () => requestInternalUsers(), send = 
       <button className="button button--primary" type="button" disabled={isLoading || Boolean(loadError) || !canChange} onClick={openInvite}>Invite User</button>
     </header>
 
+    <InviteLinkRequestPanel onResolved={() => void refresh()} />
     {success && <p className="internal-banner internal-banner--success" role="status">{success}</p>}
     {warning && <p className="internal-banner internal-banner--warning" role="alert">{warning}</p>}
     {actionError && <p className="internal-banner internal-banner--error" role="alert">{actionError}</p>}

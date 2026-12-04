@@ -16,6 +16,7 @@ import { dealerInitials } from '../utils/dealerBrand'
 import { sameDealer } from '../utils/dealerResourceAccess'
 import { dealerNavigation, isDealerAdmin } from '../utils/dealerPortalNavigation'
 import { DealerAccessDenied } from './DealerAccessDenied'
+import { useInviteLinkRequests } from '../features/invite-requests/useInviteLinkRequests'
 
 
 type PortalLayoutProps = {
@@ -55,7 +56,9 @@ export function PortalLayout({
   const navigation = dealerNavigation(dealerRole)
   const leadData = useLeads(dealer.id)
   // Only this dealership's leads, even if a response ever contained another dealer's row (RLS already scopes it).
-  const notifications: PortalNotification[] = leadData.leads
+  // Invitation link requests for this dealership: Dealer Admins only (row-level security enforces the same rule).
+  const inviteRequests = useInviteLinkRequests(isAdmin ? 'dealer' : null, dealer.id)
+  const leadNotifications: PortalNotification[] = leadData.leads
     .filter((lead) => sameDealer(lead.dealer_id, dealer.id) && lead.status.trim().toLowerCase() === 'new')
     .map((lead) => ({
       id: `lead-${lead.id}`,
@@ -66,6 +69,7 @@ export function PortalLayout({
       path: `/leads/${lead.id}`,
       occurredAt: lead.created_at,
     }))
+  const notifications = [...leadNotifications, ...inviteRequests.notifications]
 
   return (
     <WelcomeTutorialProvider role={dealerRole} userId={userId} persistence={tutorial}>
@@ -195,7 +199,7 @@ export function PortalLayout({
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </main>
-      <NotificationLauncher notifications={notifications} />
+      <NotificationLauncher notifications={notifications} error={inviteRequests.error} onNotificationOpen={inviteRequests.markAsRead} />
     </div>
     </WelcomeTutorialProvider>
   )

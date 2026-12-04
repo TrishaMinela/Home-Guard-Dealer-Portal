@@ -1676,3 +1676,46 @@ body.admin-drawer-open { overflow: hidden; overscroll-behavior: none; }
 .access-denied .button { margin-top: 6px; }
 @media (max-width: 520px) { .access-denied { padding: 22px 18px; } .access-denied .button { width: 100%; } }
 @media (max-width: 640px), (pointer: coarse) { .lead-detail__close { width: 44px; height: 44px; } }
+
+/* Expired-invitation link requests */
+.invite-request-form input { width: 100%; }
+.invite-request-confirmation p { margin: 0; }
+.invite-request-panel { display: grid; gap: 14px; margin-bottom: 20px; border-left: 4px solid #f8d30e; }
+.invite-request-panel__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.invite-request-panel__header h2 { margin: 0; font-size: 1.1rem; }
+.invite-request-panel__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 20px; margin: 0; }
+.invite-request-panel__fields dt { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b6f76; }
+.invite-request-panel__fields dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.invite-request-panel__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.invite-request-panel__history h3 { margin: 0 0 6px; font-size: .9rem; }
+.invite-request-panel__history ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.invite-request-panel__history li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.invite-request-panel__history time, .invite-request-panel__history small { color: #6b6f76; }
+.invite-request-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .82rem; font-weight: 600; }
+.invite-request-status--open { background: rgba(248,211,14,.18); color: #745f00; }
+.invite-request-status--resolved { background: #e8f6ee; color: #157a45; }
+.invite-request-status--dismissed { background: #f0f1f3; color: #4b4f56; }
+.notification-icon--invite_request { color: #745f00; background: rgba(248,211,14,.18); }
+@media (max-width: 600px) { .invite-request-panel__actions .button { flex: 1 1 100%; } }
+.invite-request-status--no_longer_pending { background: #f0f1f3; color: #4b4f56; }
+/* Invitation link requests inside the notification bell: fields, result and in-place actions */
+.notification-details { display: grid; gap: 3px; margin: 8px 0 0; font-size: 11px; line-height: 1.4; }
+.notification-details div { display: grid; grid-template-columns: 104px minmax(0,1fr); gap: 8px; }
+.notification-details dt { color: var(--color-muted); font-weight: 700; }
+.notification-details dd { margin: 0; color: var(--color-ink); overflow-wrap: anywhere; }
+.notification-result { margin: 8px 0 0; padding: 7px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; line-height: 1.45; }
+.notification-result--success { color: #157a45; background: #e8f6ee; }
+.notification-result--error { color: var(--color-error); background: rgba(165,42,42,.07); }
+.notification-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
+.notification-actions .notification-action { margin-top: 0; }
+.notification-actions .notification-action--primary {
+  padding: 7px 12px; border-radius: 8px; color: var(--color-white); background: var(--color-teal);
+  text-decoration: none; font-size: 11px;
+}
+.notification-actions .notification-action--primary:hover:not(:disabled) { background: var(--color-teal-dark); text-decoration: none; }
+.notification-actions .notification-action--secondary { color: var(--color-muted); }
+.notification-action:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 520px), (pointer: coarse) {
+  .notification-actions .notification-action { min-height: 36px; }
+  .notification-details div { grid-template-columns: 96px minmax(0,1fr); }
+}

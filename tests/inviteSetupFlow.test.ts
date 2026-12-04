@@ -39,7 +39,8 @@ test('invite UI includes welcome, password, success, existing-user, and invalid 
     'Create your password',
     'Your account is ready',
     'already configured',
-    'Your invitation has expired',
+    'Invitation expired',
+    'INVITE_REQUEST_COPY.expiredTitle',
     'already been used',
     'This invitation link is not valid',
   ]) assert.match(page, new RegExp(copy, 'i'))
