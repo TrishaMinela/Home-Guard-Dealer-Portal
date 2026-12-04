@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import playwright, { type BrowserContext, type Page } from 'playwright-core'
 
-// Super Admin > Settings > Main HGI Branding Studio, in the real AdminLayout. Synthetic data only: every Supabase and
+// Super Admin > Main HGI Branding Studio (sidebar, /admin/branding-studio), in the real AdminLayout. Synthetic data only: every Supabase and
 // /api request is answered by this file from an in-memory row, so nothing leaves the machine and a reload shows only
 // what was saved. Port 64xx (scratch range).
 const port = Number(process.env.MAIN_HGI_PORTAL_PORT ?? 6421)
@@ -52,7 +52,7 @@ test.after(async () => {
   }
 })
 
-async function open(width: number, backend: Backend, options: { role?: 'super' | 'admin'; tab?: boolean } = {}): Promise<{ page: Page; context: BrowserContext }> {
+async function open(width: number, backend: Backend, options: { role?: 'super' | 'admin'; tab?: boolean; path?: string } = {}): Promise<{ page: Page; context: BrowserContext }> {
   const role = options.role ?? 'super'
   const context = await browser!.newContext({ viewport: { width, height: width >= 768 ? 900 : 844 }, reducedMotion: 'reduce' })
   // A synthetic signed-in session so the logo service is called (it is answered below, never sent anywhere).
@@ -105,9 +105,9 @@ async function open(width: number, backend: Backend, options: { role?: 'super' |
   // Logo files load from the fake project: serve the synthetic logo for any of them.
   await context.route(`${supabase}/storage/v1/object/public/**`, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: readFileSync(logoFile) }))
   const page = await context.newPage()
-  const query = `?role=${role}${options.tab === false ? '' : '&tab=main-hgi-branding'}`
+  const query = options.path ? `?role=${role}&path=${encodeURIComponent(options.path)}` : `?role=${role}${options.tab === false ? '' : '&tab=main-hgi-branding'}`
   await page.goto(`http://127.0.0.1:${port}/${query}#admin-settings-harness`, { waitUntil: 'networkidle' })
-  await page.getByRole('heading', { name: 'Home Guard Settings', level: 1 }).waitFor()
+  await page.locator('.portal-main h1').first().waitFor()
   return { page, context }
 }
 
@@ -129,19 +129,58 @@ async function uploadLogo(page: Page) {
 }
 
 // 1
-test('1. only a Super Admin sees the Main HGI Branding Studio tab; a Billing Admin / HGI Representative never reaches it', async () => {
+test('1. only a Super Admin sees the Main HGI Branding Studio sidebar item (directly above User Management) and its route; others are redirected', async () => {
   const superAdmin = await open(1440, newBackend())
   await studioReady(superAdmin.page)
-  assert.equal(await superAdmin.page.getByRole('link', { name: 'Company Information' }).count(), 1)
-  assert.equal(await superAdmin.page.getByRole('link', { name: 'Main HGI Branding Studio' }).count(), 1)
+  const nav = superAdmin.page.locator('.admin-nav')
+  const item = nav.getByRole('link', { name: 'Main HGI Branding Studio' })
+  assert.equal(await item.count(), 1)
+  assert.equal(await item.getAttribute('href'), '/admin/branding-studio')
+  assert.match(await item.getAttribute('class') ?? '', /admin-nav__link is-active/, 'active state like the other items')
+  const system = await nav.locator('.admin-nav__section').last().locator('.admin-nav__link span').allTextContents()
+  assert.deepEqual(system, ['Main HGI Branding Studio', 'User Management', 'Settings'], 'directly above User Management')
+  const icons = await nav.locator('.admin-nav__link .nav-icon').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
+  assert.equal(new Set(icons).size, 1, `same icon size as every item: ${icons.join(', ')}`)
+  const label = await item.locator('span').evaluate((el) => ({ clipped: el.scrollWidth > el.clientWidth + 1, height: Math.round(el.getBoundingClientRect().height) }))
+  assert.equal(label.clipped, false, 'label fits without an ellipsis')
+  assert.equal(await superAdmin.page.getByRole('heading', { name: 'Main HGI Branding Studio', level: 1 }).count(), 1)
+  assert.equal(await superAdmin.page.locator('.settings-tabs').count(), 0, 'no tab bar')
+  await shot(superAdmin.page, 'sidebar-1440-studio-active')
   await superAdmin.context.close()
 
-  const other = await open(1440, newBackend(), { role: 'admin' })
-  await other.page.locator('.settings-form').waitFor()
-  assert.equal(await other.page.getByRole('link', { name: 'Main HGI Branding Studio' }).count(), 0, 'no tab')
-  assert.equal(await other.page.locator('.main-hgi-studio').count(), 0, 'the Studio URL sends them back to Company Information')
-  assert.equal(await other.page.getByRole('heading', { name: 'Company Information' }).count(), 1)
-  await other.context.close()
+  const settings = await open(1440, newBackend(), { tab: false })
+  await settings.page.locator('.settings-form').waitFor()
+  assert.equal(await settings.page.locator('.settings-tabs').count(), 0, 'Settings is just Company Information')
+  assert.equal(await settings.page.getByRole('link', { name: 'Company Information' }).count(), 0)
+  assert.equal(await settings.page.locator('.main-hgi-studio').count(), 0)
+  assert.equal(await settings.page.locator('.admin-nav').getByRole('link', { name: 'Main HGI Branding Studio' }).count(), 1, 'the sidebar item is still there')
+  await settings.context.close()
+
+  const legacy = await open(1440, newBackend(), { path: '/admin/settings/main-hgi-branding' })
+  await studioReady(legacy.page)
+  assert.match(await legacy.page.locator('.admin-nav').getByRole('link', { name: 'Main HGI Branding Studio' }).getAttribute('class') ?? '', /is-active/, 'old Settings tab link opens the new route')
+  await legacy.context.close()
+
+  for (const path of ['/admin/branding-studio', '/admin/settings/main-hgi-branding']) {
+    const other = await open(1440, newBackend(), { role: 'admin', path })
+    await other.page.waitForTimeout(300)
+    assert.equal(await other.page.locator('.admin-nav').getByRole('link', { name: 'Main HGI Branding Studio' }).count(), 0, 'no sidebar item')
+    assert.equal(await other.page.locator('.main-hgi-studio').count(), 0, `${path} redirects a non-Super Admin away`)
+    assert.equal(await other.page.locator('.admin-nav .admin-nav__link.is-active span').first().textContent(), 'Dashboard', `${path} lands on the Dashboard`)
+    await other.context.close()
+  }
+
+  const mobile = await open(390, newBackend())
+  await studioReady(mobile.page)
+  await mobile.page.getByRole('button', { name: 'Open navigation' }).click()
+  const drawerItem = mobile.page.locator('#admin-sidebar').getByRole('link', { name: 'Main HGI Branding Studio' })
+  await drawerItem.waitFor({ state: 'visible' })
+  assert.match(await drawerItem.getAttribute('class') ?? '', /is-active/)
+  await mobile.page.waitForTimeout(250)
+  await shot(mobile.page, 'sidebar-390-drawer-open')
+  await drawerItem.click()
+  await mobile.page.locator('#admin-sidebar.is-open').waitFor({ state: 'detached' }).catch(() => {})
+  await mobile.context.close()
 })
 
 // 2

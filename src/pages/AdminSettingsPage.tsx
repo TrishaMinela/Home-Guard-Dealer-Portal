@@ -1,13 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { NavLink } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import type { HomeGuardSettings, HomeGuardSettingsForm } from '../types/settings'
 import { PageTitleRow } from '../components/ui'
-import { MainHgiBrandingStudio } from '../features/main-hgi-branding/MainHgiBrandingStudio'
-import '../styles/mainHgiBranding.css'
 
 // Company Information only. The logos and colors on this row are the Main HGI Door Builder branding and are edited in
-// the Main HGI Branding Studio tab (Super Admins only, through update_main_hgi_branding).
+// the Main HGI Branding Studio (its own sidebar item, Super Admins only, through update_main_hgi_branding).
 const settingsColumns = 'id, company_name, email, phone, website, address, city, state, zip, created_at, updated_at'
 
 function toForm(settings: HomeGuardSettings): HomeGuardSettingsForm {
@@ -27,25 +24,16 @@ function optionalValue(value: string) {
   return value.trim() || null
 }
 
-export type AdminSettingsTab = 'company' | 'main-hgi-branding'
-
-/** Super Admin > Settings. Tabs: Company Information (every Home Guard admin) and Main HGI Branding Studio (Super Admins). */
-export function AdminSettingsPage({ tab = 'company', isSuperAdmin = false }: { tab?: AdminSettingsTab; isSuperAdmin?: boolean }) {
-  const showStudio = tab === 'main-hgi-branding' && isSuperAdmin
+/** Home Guard admin > Settings: the global Company Information. */
+export function AdminSettingsPage() {
   return (
-    <div className={`page-content admin-settings${showStudio ? ' admin-settings--studio' : ''}`}>
+    <div className="page-content admin-settings">
       <header className="page-header admin-page-header">
         <p className="eyebrow">Home Guard Industries</p>
         <PageTitleRow><h1>Home Guard Settings</h1></PageTitleRow>
-        <p>{showStudio ? 'Brand the main Home Guard Door Builder. Dealer links keep their own branding.' : 'Manage the global company profile used across Home Guard products.'}</p>
+        <p>Manage the global company profile used across Home Guard products.</p>
       </header>
-      {isSuperAdmin ? (
-        <nav className="settings-tabs" aria-label="Settings sections">
-          <NavLink end to="/admin/settings" className={({ isActive }) => `settings-tabs__tab${isActive ? ' is-active' : ''}`}>Company Information</NavLink>
-          <NavLink to="/admin/settings/main-hgi-branding" className={({ isActive }) => `settings-tabs__tab${isActive ? ' is-active' : ''}`}>Main HGI Branding Studio</NavLink>
-        </nav>
-      ) : null}
-      {showStudio ? <MainHgiBrandingStudio /> : <CompanyInformationForm />}
+      <CompanyInformationForm />
     </div>
   )
 }

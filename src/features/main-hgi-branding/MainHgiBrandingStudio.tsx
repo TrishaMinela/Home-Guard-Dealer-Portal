@@ -5,9 +5,9 @@ import type { AdminDealer } from '../../types/admin'
 import { mainHgiBrandingReady, mainHgiDealer, type MainHgiSettingsRow } from './mainHgiBranding'
 
 /**
- * Super Admin > Settings > Main HGI Branding Studio. The dealer Branding Studio, unchanged, pointed at the
+ * Super Admin > Main HGI Branding Studio (sidebar, /admin/branding-studio). The dealer Branding Studio, unchanged, pointed at the
  * home_guard_settings row (mode "main"). Reads the saved row each time it opens, so a refresh shows what is live.
- * Only Super Admins reach this component (AdminLayout route + AdminSettingsPage tab); the database checks again.
+ * Only Super Admins reach this component (AdminLayout route + sidebar item); the database checks again.
  */
 export function MainHgiBrandingStudio() {
   const [dealer, setDealer] = useState<AdminDealer | null>(null)

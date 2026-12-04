@@ -1,10 +1,5 @@
-/* Super Admin > Settings tabs and the Main HGI Branding Studio. Reuses the dealer Branding Studio styles
-   (brandingStudio.css); these rules only let it scroll as part of the Settings page, like Dealers > Branding (#65). */
-.settings-tabs { display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--hg-border, #e3e8e9); overflow-x: auto; scrollbar-width: none; }
-.settings-tabs__tab { flex: 0 0 auto; padding: 10px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--hg-muted, #5f6b70); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.settings-tabs__tab:hover { color: var(--hg-ink, #182124); }
-.settings-tabs__tab.is-active { border-bottom-color: var(--hg-teal, #0d666c); color: var(--hg-teal, #0d666c); }
-.settings-tabs__tab:focus-visible { outline: none; box-shadow: var(--hg-focus, 0 0 0 3px rgba(13,102,108,.22)); border-radius: 6px 6px 0 0; }
+/* Super Admin > Main HGI Branding Studio (/admin/branding-studio). Reuses the dealer Branding Studio styles
+   (brandingStudio.css); these rules only let it scroll as part of the page, like Dealers > Branding (#65). */
 
 .portal-main:has(.main-hgi-studio) { overflow-y: auto; }
 .main-hgi-studio { display: block; min-width: 0; }
