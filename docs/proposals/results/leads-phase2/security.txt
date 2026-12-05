@@ -1,0 +1,93 @@
+PASS applying both proposals changes no lead row
+PASS applying both proposals changes no RLS policy or table grant on leads
+PASS public.lead_contact_key is SECURITY INVOKER
+PASS public.lead_contact_key pins search_path to empty
+PASS public.lead_contact_key is read-only (stable or immutable)
+PASS public.lead_contact_key: anon has no EXECUTE
+PASS public.lead_contact_key: PUBLIC has no EXECUTE
+PASS public.lead_contact_key: authenticated has EXECUTE
+PASS public.lead_contact_metrics is SECURITY INVOKER
+PASS public.lead_contact_metrics pins search_path to empty
+PASS public.lead_contact_metrics is read-only (stable or immutable)
+PASS public.lead_contact_metrics: anon has no EXECUTE
+PASS public.lead_contact_metrics: PUBLIC has no EXECUTE
+PASS public.lead_contact_metrics: authenticated has EXECUTE
+PASS public.lead_contacts_page is SECURITY INVOKER
+PASS public.lead_contacts_page pins search_path to empty
+PASS public.lead_contacts_page is read-only (stable or immutable)
+PASS public.lead_contacts_page: anon has no EXECUTE
+PASS public.lead_contacts_page: PUBLIC has no EXECUTE
+PASS public.lead_contacts_page: authenticated has EXECUTE
+PASS public.lead_contact_history is SECURITY INVOKER
+PASS public.lead_contact_history pins search_path to empty
+PASS public.lead_contact_history is read-only (stable or immutable)
+PASS public.lead_contact_history: anon has no EXECUTE
+PASS public.lead_contact_history: PUBLIC has no EXECUTE
+PASS public.lead_contact_history: authenticated has EXECUTE
+PASS public.lead_submissions_export is SECURITY INVOKER
+PASS public.lead_submissions_export pins search_path to empty
+PASS public.lead_submissions_export is read-only (stable or immutable)
+PASS public.lead_submissions_export: anon has no EXECUTE
+PASS public.lead_submissions_export: PUBLIC has no EXECUTE
+PASS public.lead_submissions_export: authenticated has EXECUTE
+PASS public.lead_contacts_export is SECURITY INVOKER
+PASS public.lead_contacts_export pins search_path to empty
+PASS public.lead_contacts_export is read-only (stable or immutable)
+PASS public.lead_contacts_export: anon has no EXECUTE
+PASS public.lead_contacts_export: PUBLIC has no EXECUTE
+PASS public.lead_contacts_export: authenticated has EXECUTE
+PASS contact_key is a stored generated column (cannot be written)
+PASS contact_key cannot be written directly
+PASS contact_key equals lead_contact_key() on every row
+PASS anon cannot call lead_contact_key
+PASS anon cannot call lead_contact_metrics
+PASS anon cannot call lead_contacts_page
+PASS anon cannot call lead_contact_history
+PASS anon cannot call lead_submissions_export
+PASS anon cannot call lead_contacts_export
+PASS admin: metrics count every submission
+PASS admin: metrics count every contact
+PASS admin: HGI-only metrics count only HGI direct
+PASS admin: contact pages list every contact exactly once
+PASS admin: export returns every submission once
+PASS admin: contacts export returns every contact once, same as the pages
+PASS admin: history works for any dealership, HGI direct and inactive dealers
+PASS dealer: metrics count only their dealership
+PASS dealer: every listed contact is theirs
+PASS dealer: page total matches their contacts
+PASS dealer: asking for another dealership returns nothing
+PASS dealer: asking for HGI direct returns nothing
+PASS dealer: another dealership's lead id has no history (deep link)
+PASS dealer: an HGI direct lead id has no history
+PASS dealer: their own lead id opens its history
+PASS dealer: export contains only their submissions, all of them
+PASS dealer: contacts export contains only their contacts, all of them
+PASS dealer: contacts export for another dealership is empty
+PASS dealer: export contact columns count only their submissions
+PASS dealer: same email at another dealership is a different contact, invisible
+PASS dealer: metrics for another dealership or HGI direct are zero
+PASS second dealer sees only their own dealership
+PASS member of an inactive dealership sees nothing
+PASS signed-in user with no dealership sees nothing
+PASS search treats '%' as plain text
+PASS search treats '_' as plain text
+PASS search treats '\\' as plain text
+PASS search treats "'; drop table public.leads; --" as plain text
+PASS search treats '.*' as plain text
+PASS search treats '(' as plain text
+PASS search treats ')' as plain text
+PASS search treats '"' as plain text
+PASS search treats 'a%b' as plain text
+PASS search treats '\x7f' as plain text
+PASS hostile searches changed nothing
+PASS page size is clamped to at least 1
+PASS page size is clamped to at most 1000
+PASS an unknown sort falls back to latest
+PASS every function runs inside a read-only transaction
+PASS after the Phase 2 rollback alone, the Phase 1 counts still work and match
+PASS after the Phase 2 rollback alone, no contact_key column remains
+PASS rollback removes every proposed function, index and the generated column
+PASS rollback leaves the live indexes on leads
+PASS rollback changes no lead row, policy or grant
+PASS both proposals re-apply cleanly after rollback, and twice in a row
+{"checks": 92, "failed": []}
