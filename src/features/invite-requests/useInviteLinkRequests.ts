@@ -87,7 +87,7 @@ export function useInviteLinkRequests(kind: InviteRequestSurface['kind'] | null,
     announceInviteRequestsChanged()
     if (!result.ok) return { ok: false, message: result.error }
     const fallback = action === 'resend' ? COPY.resentNotice : COPY.dismissedNotice
-    return { ok: true, message: result.notice || fallback }
+    return { ok: true, message: result.notice || fallback, resent: action === 'resend' && result.status === 'resolved' }
   }, [send, refresh])
 
   const notifications: PortalNotification[] = useMemo(() => {

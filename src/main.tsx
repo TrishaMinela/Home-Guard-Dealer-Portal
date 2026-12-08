@@ -1,12 +1,15 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
+import './App.css'
+import { InviteLandingPage } from './components/InviteLandingPage'
 import './styles/ui.css'
 
 const root = document.getElementById('root')!
 const devHarness = import.meta.env.DEV ? window.location.hash : ''
-if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness' || devHarness === '#admin-settings-harness' || devHarness === '#internal-users-harness' || devHarness === '#popup-harness') {
+if (window.location.pathname === '/auth/invite/continue') {
+  createRoot(root).render(<StrictMode><InviteLandingPage /></StrictMode>)
+} else if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness' || devHarness === '#admin-settings-harness' || devHarness === '#internal-users-harness' || devHarness === '#popup-harness') {
   const load = devHarness === '#popup-harness'
     ? import('./popupHarness.tsx').then(({ PopupHarness }) => <PopupHarness />)
     : devHarness === '#internal-users-harness'
@@ -32,9 +35,7 @@ if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness
     createRoot(root).render(<StrictMode>{page}</StrictMode>)
   })
 } else {
-  createRoot(root).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  )
+  void import('./App.tsx').then(({ default: App }) => {
+    createRoot(root).render(<StrictMode><App /></StrictMode>)
+  })
 }

@@ -25,10 +25,10 @@ export type NotificationInlineAction = {
   label: string
   busyLabel?: string
   primary?: boolean
-  run: () => Promise<{ ok: boolean; message: string }>
+  run: () => Promise<{ ok: boolean; message: string; resent?: boolean }>
 }
 
-type ActionResult = { ok: boolean; message: string }
+type ActionResult = { ok: boolean; message: string; resent?: boolean }
 
 type NotificationLauncherProps = {
   notifications: PortalNotification[]
@@ -52,6 +52,7 @@ export function NotificationLauncher({ notifications, error = '', onNotification
   const bell = useRef<HTMLButtonElement>(null)
   const inFlight = useRef(new Set<string>())
   const [busy, setBusy] = useState<Record<string, string>>({})
+  const [toast, setToast] = useState('')
   const [results, setResults] = useState<Record<string, ActionResult>>({})
   const ordered = orderNotifications(notifications)
   const visible = ordered.slice(0, visibleCount)
@@ -92,6 +93,9 @@ export function NotificationLauncher({ notifications, error = '', onNotification
     inFlight.current.delete(notification.id)
     setBusy((current) => { const next = { ...current }; delete next[notification.id]; return next })
     setResults((current) => ({ ...current, [notification.id]: result }))
+    if (result.ok && result.resent === true && notification.type === 'invite_request' && action.key === 'resend') {
+      setToast('A new invitation has been sent successfully.')
+    }
   }
 
   function renderActions(notification: PortalNotification) {
@@ -118,6 +122,7 @@ export function NotificationLauncher({ notifications, error = '', onNotification
 
   return (
     <div className="notification-launcher">
+      {toast && <div className="notification-toast" role="status" aria-live="polite"><span>{toast}</span><button type="button" aria-label="Dismiss notification" onClick={() => setToast('')}>×</button></div>}
       {isOpen && (
         <aside className="notification-drawer" aria-labelledby="notification-drawer-title">
           <div className="notification-drawer__header">

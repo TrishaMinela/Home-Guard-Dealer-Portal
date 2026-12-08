@@ -185,7 +185,7 @@ test.before(async () => {
     if (Date.now() > deadline) throw new Error('Portal dev server did not start')
     await new Promise((resolve) => setTimeout(resolve, 200))
   }
-  browser = await playwright.chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await playwright.chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
 })
 
 test.after(async () => {
@@ -273,6 +273,13 @@ test('double click on Resend Invitation in the bell sends one invitation (client
   }, own.id)
   assert.deepEqual([parallel.status, parallel.body.code], [409, 'in_progress'])
   await entry.getByText(SENT, { exact: true }).waitFor()
+  const toast = page.locator('.notification-toast')
+  await toast.getByText(SENT, { exact: true }).waitFor()
+  assert.equal(await toast.getAttribute('role'), 'status')
+  await page.locator('.notification-drawer__close').click()
+  assert.equal(await toast.isVisible(), true)
+  await toast.getByRole('button', { name: 'Dismiss notification' }).click()
+  assert.equal(await toast.count(), 0)
   assert.equal(resends.calls.length, 1, 'one invitation')
   assert.equal(mock.apiBodies.filter((body) => body.action === 'resend').length, 2, 'the bell sent one; the extra one was the direct call')
   await context.close()
