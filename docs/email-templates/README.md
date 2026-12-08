@@ -31,4 +31,4 @@ The address has to be a sender Supabase is allowed to use. This draft does not v
 4. For **Reset password**, paste `password-reset.html` and set the subject above.
 5. Send a test invitation to a Home Guard address before inviting a dealer.
 
-The templates use Supabase’s `{{ .ConfirmationURL }}` link. Leave that placeholder as written so the secure link still works.
+The invitation draft uses `{{ .TokenHash }}` in the URL fragment of the scanner-safe Portal landing page. Apply it only after that landing page is deployed and verified. The password reset draft retains `{{ .ConfirmationURL }}`. Confirm the existing live template's branding and Personify banner before replacing it.
