@@ -54,9 +54,16 @@ const legacyAppearance: DoorBuilderAppearance = {
   primaryButtonBackground: '#123456',
 }
 
+const harnessHex = /^#[0-9a-f]{6}$/i
+
 export function AppearanceHarness() {
   const params = new URLSearchParams(window.location.search)
-  const seeded = params.get('legacy') === '1' ? legacyAppearance : null
+  // ?primary=#hex&secondary=#hex&accent=#hex try other synthetic brand colors; accent omitted means Match Button Color.
+  const primary = params.get('primary')
+  const secondary = params.get('secondary')
+  const accent = params.get('accent')
+  const brandedDealer = { ...dealer, primary_color: primary && harnessHex.test(primary) ? primary : dealer.primary_color, secondary_color: secondary && harnessHex.test(secondary) ? secondary : dealer.secondary_color }
+  const seeded = params.get('legacy') === '1' ? legacyAppearance : accent && harnessHex.test(accent) ? { accentColor: accent } : null
   const mode = params.get('role') === 'dealer' ? 'dealer' : 'admin'
   const [saved, setSaved] = useState<DoorBuilderAppearance | null>(seeded)
   const [reloadKey, setReloadKey] = useState(0)
@@ -65,7 +72,7 @@ export function AppearanceHarness() {
       <p data-testid="saved-appearance">{JSON.stringify(saved)}</p>
       <DoorBuilderAppearanceSettings
         key={reloadKey}
-        dealer={{ ...dealer, door_builder_appearance: saved }}
+        dealer={{ ...brandedDealer, door_builder_appearance: saved }}
         mode={mode}
         canEdit
         loadFromServer={false}

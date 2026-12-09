@@ -15,6 +15,7 @@ import {
   resolvedBrandColors,
   type DoorBuilderAppearance,
 } from '../utils/doorBuilderAppearance'
+import { brandingPreviewContrastVars } from '../utils/brandingPreviewContrast'
 import '../styles/logoPair.css'
 import '../styles/logoWidth.css'
 import '../styles/doorBuilderPreview.css'
@@ -183,16 +184,25 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
     ? resolveAppearanceValue(appearance?.bodyText, brand) ?? resolveAppearanceValue(appearance?.headingText, brand)
     : null
   const appearanceModeValue = matchLiveDocument ? appearanceMode(appearance) : (shown ? 'simple' as const : undefined)
+  const appearanceVars = appearanceCssVars(shown, brand)
+  // Automatic text contrast (same rule as the live Door Builder): readable black or white on filled buttons, and
+  // Button or Accent colored text turns black when it would be too faint on the surface it sits on. Preview only.
+  const contrastVars = brandingPreviewContrastVars({
+    button: brand.primary,
+    headerBackground,
+    headerButtonDefaultBackground: inkFor(brand.secondary),
+    accent: { chosen: accent.chosen, visible: accent.visible },
+    appearanceVars,
+  })
   const style = {
     '--dealer-primary': brand.primary,
-    '--dealer-primary-foreground': inkFor(brand.primary),
     '--dealer-secondary': brand.secondary,
     '--dealer-secondary-foreground': inkFor(brand.secondary),
     '--peacock': brand.primary,
     '--gold': accent.visible,
     '--dealer-accent': accent.visible,
-    '--dealer-accent-foreground': accent.foreground,
-    ...appearanceCssVars(shown, brand),
+    ...appearanceVars,
+    ...contrastVars,
     ...(textColor ? { '--db-body-text': textColor, '--db-heading-text': textColor } : {}),
     ...(headingFont ? { '--db-preview-heading-font': headingFont } : {}),
     ...(dealer.heading_font_size ? { '--db-preview-heading-size': `${dealer.heading_font_size}px` } : {}),
