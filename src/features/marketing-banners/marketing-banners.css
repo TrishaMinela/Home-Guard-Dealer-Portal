@@ -50,21 +50,63 @@
    fixed footer. Only the content layout lives here. */
 .mbl-dialog { --mbl-preview-max: min(46dvh, 440px); }
 /* Wide enough that the editable banner is the main thing on the screen (60% of the window or more), with the logo choices in a narrow column. */
-.portal-modal.mbl-dialog--customize { --modal-width: 1200px; }
+.portal-modal.mbl-dialog--customize { --modal-width: 1200px; max-height: min(820px, calc(100dvh - 32px)); }
 .mbl-preview-fit { width: min(100%, calc(var(--mbl-preview-max) * var(--mbl-ratio, 1.5))); margin-inline: auto; }
 .mbl-preview-fit--editor { width: 100%; }
 .mbl-preview-fit--editor .mbl-logo-stage { width: min(100%, calc(var(--mbl-preview-max) * var(--mbl-ratio, 1.5))); margin-inline: auto; }
-.mbl-customize { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 18px 24px; }
-.mbl-customize__preview { display: grid; gap: 10px; min-width: 0; }
-.mbl-customize__controls { min-width: 0; }
+.mbl-customize { display: grid; grid-template-columns: minmax(0, 1fr) 240px; align-items: start; gap: 18px 20px; }
+/* The banner stays in view at the top of the popup while the settings scroll (the body has 20px top padding). */
+.mbl-customize__preview { position: sticky; top: -20px; z-index: 2; display: grid; gap: 10px; min-width: 0; margin-top: -20px; padding-top: 20px; background: #fff; }
+.mbl-dialog--customize .mbl-logo-option__desc { display: none; }
+.mbl-customize__controls { display: grid; min-width: 0; }
 .mbl-dialog .mbl-logo-list { gap: 6px; }
 .mbl-dialog .mbl-logo-option { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 6px; }
 .mbl-dialog .mbl-logo-swatch { height: 44px; }
 .mbl-dialog .mbl-logo-swatch img { max-height: 32px; }
 @media (max-width: 899px) {
-  .mbl-dialog { --mbl-preview-max: min(34dvh, 360px); }
+  .mbl-dialog { --mbl-preview-max: min(30dvh, 320px); }
   .mbl-customize { grid-template-columns: minmax(0, 1fr); }
+  /* Stacked: the banner stays in view at the top of the popup while the settings below it scroll. */
+  .mbl-customize__preview { padding-bottom: 6px; box-shadow: 0 8px 10px -10px rgba(5,4,11,.25); }
+  .mbl-customize__preview > .mbl-help { display: none; }
 }
+@media (max-width: 640px) {
+  .mbl-customize__preview { top: -16px; margin-top: -16px; padding-top: 16px; }
+  .mbl-dialog--customize .portal-modal__footer .mbl-reset { grid-column: 1 / -1; }
+}
+
+/* Customize Banner settings: three plain groups separated by rules (no nested cards). */
+.mbl-group { display: grid; gap: 10px; min-width: 0; padding: 16px 0; border-top: 1px solid var(--color-border); }
+.mbl-group:first-child { padding-top: 0; border-top: 0; }
+.mbl-group__title { margin: 0; color: var(--color-ink); font-size: 13px; font-weight: 700; letter-spacing: -.01em; }
+.mbl-group__slot:empty { display: none; }
+.mbl-group__slot .mbl-logo-controls { display: grid; gap: 8px; }
+.mbl-group__slot .mbl-logo-size { flex: none; }
+.mbl-group__slot .mbl-logo-controls .button { width: 100%; }
+.mbl-logo-size__value { flex: none; min-width: 3.2em; color: var(--color-muted); font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.mbl-range { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; min-width: 0; }
+.mbl-range label { color: var(--color-ink); font-size: 12px; font-weight: 600; }
+.mbl-range output { color: var(--color-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mbl-range input { grid-column: 1 / -1; width: 100%; min-width: 0; min-height: 32px; margin: 0; accent-color: var(--color-teal); cursor: pointer; }
+.mbl-range input:disabled { cursor: not-allowed; opacity: .5; }
+.mbl-color { display: grid; gap: 6px; min-width: 0; }
+.mbl-color__label { color: var(--color-ink); font-size: 12px; font-weight: 600; }
+.mbl-color__inputs { display: flex; gap: 8px; min-width: 0; }
+.mbl-color__swatch { flex: none; width: 44px; height: 40px; padding: 3px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: #fff; cursor: pointer; }
+.mbl-color__hex {
+  flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control);
+  color: var(--color-ink); background: #fff; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-transform: uppercase;
+}
+.mbl-color__swatch:disabled, .mbl-color__hex:disabled { cursor: not-allowed; opacity: .55; background: var(--color-canvas, #f6f8f7); }
+.mbl-check--compact { font-size: 13px; }
+.mbl-check--compact input { width: 16px; height: 16px; accent-color: var(--color-teal); }
+.mbl-warning { margin: 0; padding: 10px 12px; border: 1px solid rgba(180,120,0,.35); border-radius: var(--radius-control); color: #6a4a00; background: rgba(248,211,14,.18); font-size: 12px; line-height: 1.5; }
+.mbl-notice--muted { color: var(--color-ink); background: #f6f8f7; border-color: var(--color-border); font-size: 12px; }
+
+/* Super Admin > Marketing Banners */
+.mbl-page-tabs { margin-bottom: 18px; }
+.mbl-admin-customize { display: grid; gap: 16px; }
+.mbl-dealer-pick { max-width: 420px; }
 .mbl-logo-list { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .mbl-logo-list legend { margin-bottom: 8px; color: var(--color-ink); font-size: 13px; font-weight: 700; }
 .mbl-logo-option {

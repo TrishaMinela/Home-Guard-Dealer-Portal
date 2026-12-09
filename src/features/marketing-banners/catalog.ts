@@ -1,3 +1,4 @@
+import type { CtaRegion } from './ctaRecolor.ts'
 import { normalizePlacement, type BannerPlacement } from './placement.ts'
 
 export type BannerCategory = 'landscape' | 'square'
@@ -11,7 +12,16 @@ export type MarketingBannerDefinition = {
   placement: BannerPlacement
   /** Approximate logo region. These positions are unverified defaults. */
   region: string
+  /**
+   * The button baked into the approved artwork (template pixels). Every approved design is one flattened image; the
+   * button colors can change only because the button is a flat fill with white lettering and a soft lettering shadow
+   * (checked again in the browser before any recolor). Measured from public/marketing-banner-fixtures.
+   */
+  cta: CtaRegion | null
 }
+
+/** The red and white of the button in every approved design. */
+const HGI_CTA = { fill: '#e72024', ink: '#ffffff' } as const
 
 /** All eight designs are offered. Slot numbers stay fixed. */
 export function availableMarketingBanners() {
@@ -35,6 +45,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 315,
     region: 'upper left',
     placement: { x: 4, y: 6, width: 30, height: 42, padding: 2, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: 57, y: 191, width: 237, height: 51, radius: 17.5, ...HGI_CTA },
   },
   {
     slot: 2,
@@ -44,6 +55,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 315,
     region: 'lower-right brick; too narrow for a wide logo',
     placement: { x: 90.01, y: 50.16, width: 9.4, height: 24.13, padding: 0.4, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: -40, y: 232, width: 424, height: 51, radius: 19, ...HGI_CTA },
   },
   {
     slot: 3,
@@ -53,6 +65,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 315,
     region: 'lower right, below the button',
     placement: { x: 66, y: 70, width: 30, height: 26, padding: 1.5, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: 399, y: 173, width: 298, height: 50, radius: 17, ...HGI_CTA },
   },
   {
     slot: 4,
@@ -62,6 +75,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 315,
     region: 'lower right, below the button',
     placement: { x: 54, y: 74, width: 42, height: 22, padding: 1.5, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: 413, y: 172, width: 339, height: 51, radius: 17.5, ...HGI_CTA },
   },
   {
     slot: 5,
@@ -71,6 +85,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 1080,
     region: 'upper area, slightly left of center',
     placement: { x: 28, y: 4, width: 36, height: 20, padding: 1.5, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: 235, y: 847, width: 610, height: 115, radius: 18, ...HGI_CTA },
   },
   {
     slot: 6,
@@ -80,6 +95,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 1080,
     region: 'upper left, above the headline',
     placement: { x: 3, y: 2, width: 42, height: 16, padding: 1.2, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: -40, y: 654, width: 644, height: 111, radius: 16.5, ...HGI_CTA },
   },
   {
     slot: 7,
@@ -89,6 +105,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 1080,
     region: 'left side, above the headline',
     placement: { x: 0.8, y: 44, width: 18.5, height: 13, padding: 0.6, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: 64, y: 887, width: 675, height: 116, radius: 17.5, ...HGI_CTA },
   },
   {
     slot: 8,
@@ -98,6 +115,7 @@ export const MARKETING_BANNERS: readonly MarketingBannerDefinition[] = [
     height: 1080,
     region: 'upper right',
     placement: { x: 62, y: 5, width: 32, height: 22, padding: 1.5, maxLogoWidth: null, maxLogoHeight: null },
+    cta: { x: 79, y: 908, width: 790, height: 119, radius: 17.5, ...HGI_CTA },
   },
 ]
 
@@ -129,6 +147,8 @@ export type ResolvedMarketingBanner = {
   placementLabel: string
   imageUrl: string
   imageSource: 'fixture' | 'storage'
+  /** Where the artwork's button is, or null when its colors cannot be changed (see ctaRecolor.ts). */
+  cta: CtaRegion | null
 }
 
 export type BannerLibraryData = {
@@ -152,6 +172,7 @@ function fixtureBanner(definition: MarketingBannerDefinition): ResolvedMarketing
     placementLabel: 'Suggested logo position',
     imageUrl: fixtureImageUrl(definition.slot),
     imageSource: 'fixture',
+    cta: definition.cta,
   }
 }
 
@@ -177,6 +198,8 @@ function mergeBanner(definition: MarketingBannerDefinition, remote: RemoteBanner
     placementLabel: placementVerified ? 'Approved logo position' : 'Suggested logo position',
     imageUrl,
     imageSource,
+    // An uploaded replacement keeps the measured button only at the same pixel size; the browser still checks its pixels.
+    cta: imageSource === 'fixture' || (width === definition.width && height === definition.height) ? definition.cta : null,
   }
 }
 

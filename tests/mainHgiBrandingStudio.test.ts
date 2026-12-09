@@ -138,7 +138,7 @@ test('1. only a Super Admin sees the Branding Studio sidebar item (directly abov
   assert.equal(await item.getAttribute('href'), '/admin/branding-studio')
   assert.match(await item.getAttribute('class') ?? '', /admin-nav__link is-active/, 'active state like the other items')
   const system = await nav.locator('.admin-nav__section').last().locator('.admin-nav__link span').allTextContents()
-  assert.deepEqual(system, ['Branding Studio', 'User Management', 'Settings'], 'directly above User Management')
+  assert.deepEqual(system, ['Marketing Banners', 'Branding Studio', 'User Management', 'Settings'], 'directly above User Management')
   const icons = await nav.locator('.admin-nav__link .nav-icon').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
   assert.equal(new Set(icons).size, 1, `same icon size as every item: ${icons.join(', ')}`)
   const label = await item.locator('span').evaluate((el) => ({ clipped: el.scrollWidth > el.clientWidth + 1, height: Math.round(el.getBoundingClientRect().height) }))

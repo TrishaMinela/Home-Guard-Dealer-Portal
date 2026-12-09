@@ -429,7 +429,8 @@ test('Marketing Tools renders the banner library instead of the version 1 genera
   assert.doesNotMatch(adminLayout, /label: 'Marketing Banners'/)
   assert.match(adminLayout, /<Route path="\/admin\/marketing-banners" element={<AdminMarketingBannersPage/)
   assert.match(adminPage, /Back to dealer/)
-  assert.match(adminPage, /Back to Dealers/)
+  // Marketing Banners is its own sidebar page now; the back link appears only when opened from a dealer.
+  assert.match(adminPage, /backToDealer \? <Link[^>]*>Back to dealer<\/Link> : null/)
   assert.match(adminPage, /\/admin\/dealers\/\$\{dealerId\}\/marketing/)
   assert.doesNotMatch(adminPage, /#marketing-tools/)
   const dealerNav = await readFile(new URL('../src/utils/dealerPortalNavigation.ts', import.meta.url), 'utf8')

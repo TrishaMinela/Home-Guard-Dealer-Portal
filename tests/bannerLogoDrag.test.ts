@@ -26,6 +26,16 @@ import {
 } from '../src/features/marketing-banners/logoLayout.ts'
 import { MARKETING_BANNERS } from '../src/features/marketing-banners/catalog.ts'
 
+/**
+ * The artwork's button (CTA). By default it follows the dealer's Accent Color (Match Accent Color is on), so the
+ * logo-placement checks below leave the button and its 3-pixel surroundings out. Button colors have their own tests
+ * in marketingBannerCustomization.test.ts.
+ */
+function inCta(slot: number, x: number, y: number) {
+  const cta = MARKETING_BANNERS.find((item) => item.slot === slot)?.cta
+  return Boolean(cta && x >= cta.x - 3 && x <= cta.x + cta.width + 3 && y >= cta.y - 3 && y <= cta.y + cta.height + 3)
+}
+
 const port = 5278
 const origin = `http://127.0.0.1:${port}`
 const supabase = 'https://example.supabase.co'
@@ -310,6 +320,7 @@ async function verifyExport({ slot, layout, aspect, format, file, page }: Verify
       const index = (y * banner.width + x) * 4
       const diff = Math.abs((exported.data[index] ?? 0) - (template.data[index] ?? 0)) + Math.abs((exported.data[index + 1] ?? 0) - (template.data[index + 1] ?? 0)) + Math.abs((exported.data[index + 2] ?? 0) - (template.data[index + 2] ?? 0))
       const within = x >= rect.x - margin && x <= rect.x + rect.width + margin && y >= rect.y - margin && y <= rect.y + rect.height + margin
+      if (!within && inCta(slot, x, y)) continue
       if (!within) {
         outsideDiff += diff
         outsideCount += 1
@@ -378,7 +389,7 @@ test('corner handles resize without distortion, the slider resizes, and Reset Po
     const nw = await geometry(page)
     close(nw.aspect, start.aspect, 0.02)
     close(nw.frame.x + nw.frame.width, bigger.frame.x + bigger.frame.width, 1.5, 'bottom-right stays put')
-    const slider = page.locator('dialog[open] input[type=range]')
+    const slider = page.locator('dialog[open] .mbl-logo-size input')
     await slider.fill('10')
     const small = await geometry(page)
     close(small.width, 10, 0.3)
@@ -469,7 +480,7 @@ test('a logo shape that cannot fit at the chosen size is held inside the banner,
     await openCustomize(page, 1)
     await page.locator('dialog[open] .mbl-logo-option:has(input[value=primary])').click()
     await settle(page)
-    await page.locator('dialog[open] input[type=range]').fill('24')
+    await page.locator('dialog[open] .mbl-logo-size input').fill('24')
     const placed = await geometry(page)
     await page.locator('dialog[open] .mbl-logo-option:has(input[value=black-custom])').click()
     await page.waitForTimeout(200)
@@ -551,6 +562,7 @@ test('a saved layout is used by the card download, the preview and a reopened po
     for (let y = 0; y < banner.height; y += 1) {
       for (let x = 0; x < banner.width; x += 1) {
         if (x >= rect.x - 2 && x <= rect.x + rect.width + 2 && y >= rect.y - 2 && y <= rect.y + rect.height + 2) continue
+        if (inCta(4, x, y)) continue
         const index = (y * banner.width + x) * 4
         if (exported.data[index] !== template.data[index] || exported.data[index + 1] !== template.data[index + 1] || exported.data[index + 2] !== template.data[index + 2]) changedOutside += 1
       }
@@ -569,7 +581,7 @@ test('a saved layout is used by the card download, the preview and a reopened po
   }
 })
 
-test('an untouched banner downloads exactly what it did before this feature', async () => {
+test('an untouched banner downloads exactly what its preview shows, with no layout saved', async () => {
   const { page, context } = await open(1440, { fixture: 'banner-shapes' })
   try {
     await openCustomize(page, 1)

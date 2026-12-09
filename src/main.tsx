@@ -9,8 +9,10 @@ const root = document.getElementById('root')!
 const devHarness = import.meta.env.DEV ? window.location.hash : ''
 if (window.location.pathname === '/auth/invite/continue') {
   createRoot(root).render(<StrictMode><InviteLandingPage /></StrictMode>)
-} else if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness' || devHarness === '#admin-settings-harness' || devHarness === '#internal-users-harness' || devHarness === '#popup-harness') {
-  const load = devHarness === '#popup-harness'
+} else if (devHarness === '#appearance-harness' || devHarness === '#profile-nav-harness' || devHarness === '#admin-nav-harness' || devHarness === '#disable-dealer-harness' || devHarness === '#dealer-detail-preview' || devHarness === '#dealer-access-harness' || devHarness === '#dealer-portal-harness' || devHarness === '#admin-settings-harness' || devHarness === '#internal-users-harness' || devHarness === '#popup-harness' || devHarness === '#admin-shell-harness') {
+  const load = devHarness === '#admin-shell-harness'
+    ? import('./adminShellHarness.tsx').then(({ AdminShellHarness }) => <AdminShellHarness />)
+    : devHarness === '#popup-harness'
     ? import('./popupHarness.tsx').then(({ PopupHarness }) => <PopupHarness />)
     : devHarness === '#internal-users-harness'
     ? import('./internalUsersHarness.tsx').then(({ InternalUsersHarness }) => <InternalUsersHarness />)
