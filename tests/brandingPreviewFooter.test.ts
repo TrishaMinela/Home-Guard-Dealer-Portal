@@ -69,3 +69,46 @@ test('the Super Admin dealer list reads each dealer\'s saved Branding Studio col
   assert.match(source, /door_builder_appearance: appearanceById\.get\(dealer\.id\) \?\? null/)
   assert.doesNotMatch(source, /\.(insert|update|upsert|delete|rpc)\(/)
 })
+
+// The live root footer at www.hgidoorbuilder.com (SiteFooter + styles.css): yellow #f8d30e contact icons, Feedback
+// button and heart, black Feedback text, light gray #d4dcde "Built with" line.
+function footerAccents(mainHgi: boolean | undefined, footerBackground: string) {
+  return brandingPreviewContrastVars({ button: '#05040b', headerBackground: '#ffffff', footerBackground, headerButtonDefaultBackground: '#05040b', accent: { chosen: '#05040b', visible: '#05040b' }, appearanceVars: {}, mainHgi })
+}
+
+test('Main HGI preview: the footer icons, Feedback button and heart are the live root yellow on the built-in black footer', () => {
+  const main = mainHgiColors(null, null, null)
+  const vars = footerAccents(true, main.door_builder_appearance.footerBackground as string)
+  assert.equal(vars['--pv-footer-icon'], '#f8d30e')
+  assert.equal(vars['--pv-feedback-background'], '#f8d30e')
+  assert.equal(vars['--pv-feedback-text'], CONTRAST_BLACK)
+  assert.equal(vars['--pv-footer-fine-print'], '#d4dcde')
+  assert.equal(vars['--pv-footer-text'], CONTRAST_WHITE)
+  assert.ok(contrastRatio('#f8d30e', '#05040b') >= 4.5)
+  assert.ok(contrastRatio(CONTRAST_BLACK, '#f8d30e') >= 4.5)
+})
+
+test('Main HGI preview: on a light footer color the yellow accents and gray line fall back to readable text', () => {
+  for (const background of ['#ffffff', '#f5f0dc', '#fff9c4']) {
+    const vars = footerAccents(true, background)
+    assert.ok(contrastRatio(vars['--pv-footer-icon'], background) >= 4.5, background)
+    assert.ok(contrastRatio(vars['--pv-footer-fine-print'], background) >= 4.5, background)
+  }
+})
+
+test('dealer previews get none of the Main HGI footer accents', () => {
+  for (const mainHgi of [undefined, false]) {
+    const vars = footerAccents(mainHgi, '#05040b')
+    for (const key of ['--pv-footer-icon', '--pv-footer-fine-print', '--pv-feedback-background', '--pv-feedback-text']) assert.equal(key in vars, false, key)
+  }
+})
+
+test('the preview stylesheet reads the Main HGI accents only as fallbacks after saved footer colors', () => {
+  const css = readFileSync('src/styles/doorBuilderPreview.css', 'utf8')
+  assert.match(css, /\.site-footer-contact svg \{ color: var\(--db-footer-icon, var\(--pv-footer-icon, currentColor\)\); \}/)
+  assert.match(css, /\.site-feedback-trigger \{ border: 0; background: var\(--pv-feedback-background, var\(--dealer-primary, #0d666c\)\); color: var\(--pv-feedback-text, var\(--dealer-primary-foreground, #fff\)\); \}/)
+  assert.match(css, /\.site-footer-feedback small \{ color: var\(--db-footer-text, var\(--pv-footer-fine-print, inherit\)\);/)
+  assert.match(css, /\.site-footer-feedback small span \{ color: var\(--db-footer-text, var\(--pv-footer-icon, inherit\)\); \}/)
+  const source = readFileSync('src/components/DoorBuilderAppearancePreview.tsx', 'utf8')
+  assert.match(source, /appearanceVars,\n\s+mainHgi,\n\s+\}\)/)
+})

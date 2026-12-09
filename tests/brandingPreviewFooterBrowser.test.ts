@@ -86,11 +86,29 @@ function assertReadable(paint: FooterPaint, expectedText: string, label: string)
   assert.equal(paint.logo, expectedText === '#ffffff' ? '/appearance-preview/hgi-logo-white.png' : '/appearance-preview/hgi-logo-black.webp', `${label}: HGI logo file`)
 }
 
+/** Main HGI on its black footer, as the live root paints it: white contact text, yellow icons, light gray "Built with" line. */
+function assertMainHgiFooter(paint: FooterPaint, label: string) {
+  assert.ok(paint.items.length >= 5, `${label}: footer text found`)
+  for (const item of paint.items) {
+    const expected = item.label.startsWith('svg') ? '#f8d30e' : item.label.startsWith('small') ? '#d4dcde' : '#ffffff'
+    assert.equal(item.text, expected, `${label}: ${item.label}`)
+    assert.ok(item.ratio >= 4.5, `${label}: ${item.label} ${item.ratio.toFixed(2)}:1 on ${paint.background}`)
+  }
+  assert.equal(paint.logo, '/appearance-preview/hgi-logo-white.png', `${label}: HGI logo file`)
+}
+
+/** The Feedback button and heart, which the live root fills and colors with Home Guard yellow. */
+const footerAccents = (page: Page) => page.locator('.db-appearance-preview .shared-site-footer').first().evaluate((element) => {
+  const feedback = getComputedStyle(element.querySelector('.site-feedback-trigger')!)
+  return { feedbackBackground: feedback.backgroundColor, feedbackText: feedback.color, heart: getComputedStyle(element.querySelector('.site-footer-feedback small span')!).color }
+})
+const LIVE_ROOT_ACCENTS = { feedbackBackground: 'rgb(248, 211, 14)', feedbackText: 'rgb(0, 0, 0)', heart: 'rgb(248, 211, 14)' }
+
 const width = (page: Page, name: 'Desktop' | 'Mobile') => page.locator('.branding-studio__toggles').getByRole('button', { name, exact: true }).click()
 const source = (page: Page, name: 'Draft' | 'Saved') => page.locator('.branding-studio__source').getByRole('button', { name, exact: true }).click()
 const shot = async (page: Page, name: string) => { if (shots) await page.locator('.db-appearance-preview .shared-site-footer').first().screenshot({ path: `${shots}/${name}.png` }) }
 
-test('Main HGI Branding Studio: the footer contact text is white on the black footer and follows a draft footer color', async () => {
+test('Main HGI Branding Studio: the footer matches the live root (white text, yellow icons, Feedback and heart) and follows a draft footer color', async () => {
   const writes: string[] = []
   const context = await browser!.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   await context.addInitScript(() => {
@@ -108,7 +126,8 @@ test('Main HGI Branding Studio: the footer contact text is white on the black fo
     const saved = await footer(page)
     assert.equal(saved.background, '#05040b', `main ${name}: built-in black footer`)
     assert.deepEqual(saved.contacts, ['1-800-525-1885', 'getintouch@homeguardindustries.com', '13101 Main Street, Grabill, IN 46741', 'homeguardindustries.com'], `main ${name}: the root footer's four contact details`)
-    assertReadable(saved, '#ffffff', `main ${name} saved colors`)
+    assertMainHgiFooter(saved, `main ${name} saved colors`)
+    assert.deepEqual(await footerAccents(page), LIVE_ROOT_ACCENTS, `main ${name}: yellow Feedback button and heart`)
     await shot(page, `main-hgi-${name.toLowerCase()}-saved-colors`)
   }
   // Draft footer colors: light gets black text, dark gets white. Saved goes back to the saved (built-in) footer.
@@ -124,7 +143,7 @@ test('Main HGI Branding Studio: the footer contact text is white on the black fo
     await source(page, 'Saved')
     const saved = await footer(page)
     assert.equal(saved.background, '#05040b', `main ${name}: Saved shows the saved footer`)
-    assertReadable(saved, '#ffffff', `main ${name} saved`)
+    assertMainHgiFooter(saved, `main ${name} saved`)
   }
   await source(page, 'Draft')
   assert.deepEqual(writes, [], 'nothing was saved')
