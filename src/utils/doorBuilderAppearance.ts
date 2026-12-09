@@ -17,6 +17,8 @@
  * (supabase/proposed/NOT_APPLIED_20261202210000_door_builder_accent_color.sql in the Portal).
  */
 
+import { contrastRatio, relativeLuminance } from './contrast.ts'
+
 export const LEGACY_APPEARANCE_NOTICE = 'This dealer has older advanced color settings; saving will replace them with the simplified settings.'
 
 export const DOOR_BUILDER_PRIMARY_FALLBACK = '#0d666c'
@@ -309,21 +311,8 @@ export function appearanceCssVars(config: DoorBuilderAppearance | null | undefin
   return simplifiedAppearanceCssVars(config, brand)
 }
 
-function channelLuminance(hex: string, start: number) {
-  const srgb = Number.parseInt(hex.slice(start, start + 2), 16) / 255
-  return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
-}
-
-export function relativeLuminance(hex: string) {
-  const color = normalizeHexColor(hex, '#000000')
-  return 0.2126 * channelLuminance(color, 1) + 0.7152 * channelLuminance(color, 3) + 0.0722 * channelLuminance(color, 5)
-}
-
-export function contrastRatio(first: string, second: string) {
-  const lighter = Math.max(relativeLuminance(first), relativeLuminance(second))
-  const darker = Math.min(relativeLuminance(first), relativeLuminance(second))
-  return (lighter + 0.05) / (darker + 0.05)
-}
+// One WCAG relative luminance and contrast ratio for the whole Portal (see contrast.ts, shared with the Door Builder).
+export { relativeLuminance, contrastRatio }
 
 export function isLightHex(hex: string) {
   const color = normalizeHexColor(hex, '#000000')

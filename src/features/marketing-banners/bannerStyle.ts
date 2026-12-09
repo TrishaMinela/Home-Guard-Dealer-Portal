@@ -6,6 +6,7 @@ import {
   dealerAccent,
   normalizeHexColor,
 } from '../../utils/doorBuilderAppearance.ts'
+import { WCAG_AA_NORMAL_TEXT } from '../../utils/contrast.ts'
 import type { CtaColors, CtaRegion } from './ctaRecolor.ts'
 
 /**
@@ -37,7 +38,7 @@ export type BannerStyle = {
 export const DEFAULT_LOGO_SHADOW: LogoShadow = { strength: 0, offsetX: 20, offsetY: 25, blur: 30 }
 export const DEFAULT_BANNER_STYLE: BannerStyle = { ctaMatchAccent: true, ctaColor: null, ctaTextColor: null, shadow: DEFAULT_LOGO_SHADOW }
 /** Text on the button is short and bold; below this it gets a readability warning. */
-export const CTA_MIN_CONTRAST = 4.5
+export const CTA_MIN_CONTRAST = WCAG_AA_NORMAL_TEXT
 const DARK_INK = '#111111'
 const WHITE = '#ffffff'
 
