@@ -20,6 +20,8 @@ export type PreviewContrastInput = {
   button: string
   /** Header color, which a transparent header button sits on. */
   headerBackground: string
+  /** Footer color as painted: the saved Footer color, else the brand secondary (the same fallback as the live Door Builder). */
+  footerBackground: string
   /** What the header button is filled with when the dealer saved no header text color (the header's own ink). */
   headerButtonDefaultBackground: string
   /** Effective Accent Color as painted: `chosen` is the saved choice (Match Button Color resolved), `visible` is the shade used for marks and fills. */
@@ -48,5 +50,8 @@ export function brandingPreviewContrastVars(input: PreviewContrastInput): Record
     '--pv-button-text-on-page': readableColorText(button, PREVIEW_PAGE_SURFACE),
     // The header's website button when the dealer saved no header text color.
     '--pv-header-button-text': readableTextOn(headerButtonSurface),
+    // Footer text, links and icons when no footer text color was saved: black or white, whichever reads better on the
+    // footer color itself. For every saved dealer today this is the same color the live Door Builder footer uses.
+    '--pv-footer-text': readableTextOn(input.footerBackground),
   }
 }

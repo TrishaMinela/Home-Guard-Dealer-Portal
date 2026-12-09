@@ -190,6 +190,7 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
   const contrastVars = brandingPreviewContrastVars({
     button: brand.primary,
     headerBackground,
+    footerBackground,
     headerButtonDefaultBackground: inkFor(brand.secondary),
     accent: { chosen: accent.chosen, visible: accent.visible },
     appearanceVars,
