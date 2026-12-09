@@ -103,12 +103,13 @@
 .db-appearance-preview .site-footer-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .db-appearance-preview .site-feedback-trigger,
 .db-appearance-preview .dealer-mode-access { display: inline-flex; min-height: 40px; align-items: center; border-radius: 8px; padding: 0 14px; font-weight: 700; }
-.db-appearance-preview .site-feedback-trigger { border: 0; background: var(--dealer-primary, #0d666c); color: var(--dealer-primary-foreground, #fff); }
+.db-appearance-preview .site-feedback-trigger { border: 0; background: var(--pv-feedback-background, var(--dealer-primary, #0d666c)); color: var(--pv-feedback-text, var(--dealer-primary-foreground, #fff)); }
 .db-appearance-preview .dealer-mode-access { border: 1px solid #d4dcde; background: #fff; color: #05040b; }
-.db-appearance-preview .site-footer-feedback small { color: var(--db-footer-text, inherit); font-size: 11px; }
+.db-appearance-preview .site-footer-feedback small { color: var(--db-footer-text, var(--pv-footer-fine-print, inherit)); font-size: 11px; }
+.db-appearance-preview .site-footer-feedback small span { color: var(--db-footer-text, var(--pv-footer-icon, inherit)); }
 .db-appearance-preview .site-footer-contact { display: grid; justify-items: end; gap: 10px; }
 .db-appearance-preview .site-footer-contact a { display: inline-flex; align-items: center; gap: 8px; }
-.db-appearance-preview .site-footer-contact svg { color: var(--db-footer-icon, currentColor); }
+.db-appearance-preview .site-footer-contact svg { color: var(--db-footer-icon, var(--pv-footer-icon, currentColor)); }
 
 .db-appearance-preview.is-mobile .builder-toolbar,
 .db-appearance-preview.is-mobile main { grid-template-columns: 1fr; }

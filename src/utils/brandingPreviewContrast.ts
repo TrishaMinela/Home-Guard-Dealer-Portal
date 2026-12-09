@@ -15,6 +15,10 @@ import { parseHexColor, readableColorText, readableTextOn } from './contrast.ts'
 export const PREVIEW_CARD_SURFACE = '#ffffff'
 export const PREVIEW_PAGE_SURFACE = '#ffffff'
 
+/** The live root Door Builder footer (SiteFooter + styles.css): Home Guard yellow icons, Feedback and heart, light gray "Built with" line. */
+export const MAIN_HGI_FOOTER_YELLOW = '#f8d30e'
+export const MAIN_HGI_FOOTER_FINE_PRINT = '#d4dcde'
+
 export type PreviewContrastInput = {
   /** Effective Button color (hex). */
   button: string
@@ -28,6 +32,8 @@ export type PreviewContrastInput = {
   accent: { chosen: string; visible: string }
   /** The resolved --db-* variables the preview already applies (the saved header colors). */
   appearanceVars: Record<string, string | undefined>
+  /** Main HGI Branding Studio: the footer also takes the live root's yellow accents (dealer previews never do). */
+  mainHgi?: boolean
 }
 
 /**
@@ -53,5 +59,13 @@ export function brandingPreviewContrastVars(input: PreviewContrastInput): Record
     // Footer text, links and icons when no footer text color was saved: black or white, whichever reads better on the
     // footer color itself. For every saved dealer today this is the same color the live Door Builder footer uses.
     '--pv-footer-text': readableTextOn(input.footerBackground),
+    // Main HGI only: the live root footer's yellow contact icons, Feedback button and heart, and its light gray
+    // "Built with" line. On a footer color where they would not reach 4.5:1 they fall back like any accent text.
+    ...(input.mainHgi ? {
+      '--pv-footer-icon': readableColorText(MAIN_HGI_FOOTER_YELLOW, input.footerBackground),
+      '--pv-footer-fine-print': readableColorText(MAIN_HGI_FOOTER_FINE_PRINT, input.footerBackground),
+      '--pv-feedback-background': MAIN_HGI_FOOTER_YELLOW,
+      '--pv-feedback-text': readableTextOn(MAIN_HGI_FOOTER_YELLOW),
+    } : {}),
   }
 }

@@ -194,6 +194,7 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
     headerButtonDefaultBackground: inkFor(brand.secondary),
     accent: { chosen: accent.chosen, visible: accent.visible },
     appearanceVars,
+    mainHgi,
   })
   const style = {
     '--dealer-primary': brand.primary,
