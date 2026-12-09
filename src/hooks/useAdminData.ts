@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { LOGO_WIDTH_COLUMNS, savedLogoWidthFields, type LogoWidthRow } from '../utils/dealerSavedLogos'
+import { appearanceFromStorage } from '../utils/doorBuilderAppearance'
 import type { AdminDataState, AdminDealer, AdminLead } from '../types/admin'
 import { leadCursorOf, leadsAfterCursorFilter, loadAllPages, ROW_PAGE_SIZE, type LeadCursor } from '../utils/rowPages'
 
@@ -87,6 +88,15 @@ export function useAdminData(): AdminDataState {
       const widthsById = !logoWidths || logoWidths.error
         ? null
         : new Map((logoWidths.data as Array<LogoWidthRow & { id: string }> | null)?.map((row) => [row.id, row]) ?? [])
+      // Saved Branding Studio colors (header, footer, accent, text). Without them the Super Admin Studio previewed the
+      // built-in colors instead of the dealer's saved ones, its Saved view did not match the live Door Builder, and a color
+      // change saved from it started from an empty appearance instead of the saved one.
+      const appearances = dealerResult.error
+        ? null
+        : await supabase.from('dealers').select('id, door_builder_appearance')
+      const appearanceById = !appearances || appearances.error
+        ? null
+        : new Map(appearances.data?.map((row) => [row.id, appearanceFromStorage(row.door_builder_appearance)]) ?? [])
       if (!isCurrent) return
       setDealers(loadedDealers.map((dealer) => ({
         ...dealer,
@@ -94,6 +104,7 @@ export function useAdminData(): AdminDataState {
         ...(secondaryById?.get(dealer.id) ?? {}),
         ...(websiteById?.get(dealer.id) ?? {}),
         ...savedLogoWidthFields(widthsById ? { data: widthsById.get(dealer.id) ?? null, error: null } : null),
+        ...(appearanceById ? { door_builder_appearance: appearanceById.get(dealer.id) ?? null } : {}),
       })))
       setLeads(leadResult.error ? [] : leadResult.rows)
       setLeadsIncomplete(!leadResult.error && !leadResult.complete)

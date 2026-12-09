@@ -94,7 +94,7 @@
 .db-appearance-preview .mini-summary span { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
 .db-appearance-preview .mini-summary b { color: var(--db-preview-label, inherit); font-weight: 700; }
 .db-appearance-preview .mobile-live-preview { display: none; }
-.db-appearance-preview .shared-site-footer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .7fr) minmax(0, 1fr); gap: 24px; align-items: center; min-height: 150px; padding: 24px 28px; background: var(--db-footer-background, var(--dealer-secondary, #05040b)); color: var(--db-footer-text, var(--dealer-secondary-foreground, #fff)); border-top: 3px solid var(--dealer-primary, #0d666c); font-size: 13px; }
+.db-appearance-preview .shared-site-footer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .7fr) minmax(0, 1fr); gap: 24px; align-items: center; min-height: 150px; padding: 24px 28px; background: var(--db-footer-background, var(--dealer-secondary, #05040b)); color: var(--db-footer-text, var(--pv-footer-text, var(--dealer-secondary-foreground, #fff))); border-top: 3px solid var(--dealer-primary, #0d666c); font-size: 13px; }
 .db-appearance-preview .shared-site-footer a { color: var(--db-footer-link, inherit); text-decoration: none; }
 .db-appearance-preview .hgi-attribution { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .db-appearance-preview .hgi-attribution span { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }

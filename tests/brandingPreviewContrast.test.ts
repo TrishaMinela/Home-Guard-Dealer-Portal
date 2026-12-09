@@ -104,6 +104,7 @@ function previewVars(primary: string, secondary: string, appearance: Parameters<
   const vars = brandingPreviewContrastVars({
     button: brand.primary,
     headerBackground: brand.secondary,
+    footerBackground: brand.secondary,
     headerButtonDefaultBackground: '#ffffff',
     accent,
     appearanceVars,
@@ -147,7 +148,7 @@ test('preview, custom accent: Button and Accent colors are judged independently'
 })
 
 test('preview checks the header button on the color it sits on', () => {
-  const base = { button: COLORS.cream, headerBackground: '#05040b', headerButtonDefaultBackground: '#ffffff', accent: { chosen: COLORS.cream, visible: '#8a826a' } }
+  const base = { button: COLORS.cream, headerBackground: '#05040b', footerBackground: '#05040b', headerButtonDefaultBackground: '#ffffff', accent: { chosen: COLORS.cream, visible: '#8a826a' } }
   const text = (appearanceVars: Record<string, string>) => brandingPreviewContrastVars({ ...base, appearanceVars })['--pv-header-button-text']
   assert.equal(text({}), CONTRAST_BLACK, 'white default button: black text')
   assert.equal(text({ '--db-header-button-background': COLORS.navy }), CONTRAST_WHITE)
@@ -160,6 +161,6 @@ test('computing preview colors never changes the saved appearance or colors', ()
   const appearance = Object.freeze({ accentColor: COLORS.cream, headerBackground: '#ffffff' })
   const brand = Object.freeze({ primary: COLORS.cream, secondary: '#05040b' })
   const before = JSON.stringify([appearance, brand])
-  brandingPreviewContrastVars({ button: brand.primary, headerBackground: '#ffffff', headerButtonDefaultBackground: '#ffffff', accent: { chosen: COLORS.cream, visible: COLORS.cream }, appearanceVars: appearanceCssVars(appearance, brand) })
+  brandingPreviewContrastVars({ button: brand.primary, headerBackground: '#ffffff', footerBackground: '#05040b', headerButtonDefaultBackground: '#ffffff', accent: { chosen: COLORS.cream, visible: COLORS.cream }, appearanceVars: appearanceCssVars(appearance, brand) })
   assert.equal(JSON.stringify([appearance, brand]), before)
 })
