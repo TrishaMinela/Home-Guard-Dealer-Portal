@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import type { LogoShadow } from '../../features/marketing-banners/bannerStyle.ts'
 import type { ResolvedMarketingBanner } from '../../features/marketing-banners/catalog.ts'
 import {
   MIN_LOGO_WIDTH_PERCENT,
@@ -15,7 +17,7 @@ import {
   type ResizeCorner,
 } from '../../features/marketing-banners/logoLayout.ts'
 import { nudgeStep } from '../../features/marketing-banners/placement.ts'
-import { drawMarketingBanner, loadCachedImage } from '../../features/marketing-banners/renderBanner.ts'
+import { drawMarketingBanner, loadCachedImage, type BannerCta } from '../../features/marketing-banners/renderBanner.ts'
 
 type BannerLogoEditorProps = {
   banner: ResolvedMarketingBanner
@@ -23,6 +25,11 @@ type BannerLogoEditorProps = {
   /** The dealer's saved layout for this banner, or null while the logo is at the suggested position. */
   layout: BannerLogoLayout | null
   onLayoutChange: (layout: BannerLogoLayout | null) => void
+  /** Button colors and logo shadow, drawn by the same routine as the downloads. */
+  cta?: BannerCta | null
+  shadow?: LogoShadow | null
+  /** Where the Logo size slider and Reset Position go (the dialog's Logo group). Inline under the banner when absent. */
+  controlsTarget?: HTMLElement | null
 }
 
 type Loaded = {
@@ -55,7 +62,7 @@ function describe(layout: BannerLogoLayout) {
  * percentages of the template. The outline and handles are plain page elements and are never drawn into the
  * canvas, so they cannot appear in a download.
  */
-export function BannerLogoEditor({ banner, logoUrl, layout, onLayoutChange }: BannerLogoEditorProps) {
+export function BannerLogoEditor({ banner, logoUrl, layout, onLayoutChange, cta = null, shadow = null, controlsTarget = null }: BannerLogoEditorProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [draft, setDraft] = useState<BannerLogoLayout | null>(null)
@@ -102,11 +109,16 @@ export function BannerLogoEditor({ banner, logoUrl, layout, onLayoutChange }: Ba
   const shown = draft ?? layout ?? defaultLayout
 
   // The one drawing routine shared with the downloads, at the template's native pixel size.
+  const look = useRef({ cta, shadow })
+  useLayoutEffect(() => {
+    look.current = { cta, shadow }
+  })
+  const lookKey = `${cta ? `${cta.colors.fill}:${cta.colors.ink}` : ''}|${shadow ? `${shadow.strength}:${shadow.offsetX}:${shadow.offsetY}:${shadow.blur}` : ''}`
   useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !loaded) return
-    drawMarketingBanner({ canvas, template: loaded.template, logo: loaded.logo, placement: banner.placement, logoLayout: draft ?? layout, format: 'png' })
-  }, [loaded, banner.placement, draft, layout])
+    drawMarketingBanner({ canvas, template: loaded.template, logo: loaded.logo, placement: banner.placement, logoLayout: draft ?? layout, format: 'png', cta: look.current.cta, shadow: look.current.shadow })
+  }, [loaded, banner.placement, draft, layout, lookKey])
 
   // Keep the outline glued to the canvas whatever the popup does around it.
   const measure = useCallback(() => {
@@ -200,6 +212,31 @@ export function BannerLogoEditor({ banner, logoUrl, layout, onLayoutChange }: Ba
   const compact = Boolean(frame && box && size && (frame.width / size.templateWidth) * box.width < 72)
   const maxWidth = size ? maxLogoWidthPercent(size) : 100
   const enlarged = Boolean(loaded && frame && frame.width > loaded.logo.naturalWidth + 0.5)
+  // Shown as a scale of the suggested size: 100% is where the template puts the logo.
+  const scale = shown && defaultLayout && defaultLayout.width > 0 ? Math.round((shown.width / defaultLayout.width) * 100) : null
+  const controls = (
+    <div className="mbl-logo-controls">
+      <label className="mbl-logo-size" htmlFor={sliderId}>
+        <span>Logo size</span>
+        <input
+          id={sliderId}
+          type="range"
+          min={MIN_LOGO_WIDTH_PERCENT}
+          max={Math.round(maxWidth * 10) / 10}
+          step={0.5}
+          disabled={!size || !shown}
+          value={shown ? Math.min(shown.width, maxWidth) : MIN_LOGO_WIDTH_PERCENT}
+          aria-valuetext={shown ? `${scale ?? Math.round(shown.width)}% of the suggested size, ${Math.round(shown.width)}% of the banner width` : undefined}
+          onChange={(event) => {
+            if (!size || !shown) return
+            commit(resizeLogoLayoutAround(shown, Number(event.target.value), size))
+          }}
+        />
+        <output className="mbl-logo-size__value" htmlFor={sliderId} aria-hidden="true">{scale === null ? '–' : `${scale}%`}</output>
+      </label>
+      <button className="button button--outline" type="button" disabled={!layout && !draft} onClick={() => onLayoutChange(null)}>Reset Position</button>
+    </div>
+  )
 
   return (
     <div className="mbl-logo-editor">
@@ -240,26 +277,7 @@ export function BannerLogoEditor({ banner, logoUrl, layout, onLayoutChange }: Ba
           </div>
         ) : null}
       </div>
-      <div className="mbl-logo-controls">
-        <label className="mbl-logo-size" htmlFor={sliderId}>
-          <span>Logo size</span>
-          <input
-            id={sliderId}
-            type="range"
-            min={MIN_LOGO_WIDTH_PERCENT}
-            max={Math.round(maxWidth * 10) / 10}
-            step={0.5}
-            disabled={!size || !shown}
-            value={shown ? Math.min(shown.width, maxWidth) : MIN_LOGO_WIDTH_PERCENT}
-            aria-valuetext={shown ? `${Math.round(shown.width)}% of the banner width` : undefined}
-            onChange={(event) => {
-              if (!size || !shown) return
-              commit(resizeLogoLayoutAround(shown, Number(event.target.value), size))
-            }}
-          />
-        </label>
-        <button className="button button--outline" type="button" disabled={!layout && !draft} onClick={() => onLayoutChange(null)}>Reset Position</button>
-      </div>
+      {controlsTarget ? createPortal(controls, controlsTarget) : controls}
       {enlarged ? <p className="mbl-help" role="status">This is larger than the logo file, so it may look soft in the download.</p> : null}
       <p className="sr-only" role="status" aria-live="polite">{layout && !dragging ? describe(layout) : ''}</p>
     </div>

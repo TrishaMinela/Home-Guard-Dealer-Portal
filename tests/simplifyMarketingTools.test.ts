@@ -189,7 +189,7 @@ test('7. template placement link and the approval notice are preserved', async (
   const placements = library.getByRole('link', { name: 'Edit template placements' })
   assert.equal(await placements.getAttribute('href'), `/admin/marketing-banners?dealer=${harbor.id}`)
   await placements.click()
-  await page.getByRole('heading', { name: 'Banner Library', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'Marketing Banners', level: 1 }).waitFor()
   await context.close()
 })
 

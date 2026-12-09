@@ -152,6 +152,15 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
     logo_generated_light_url: null,
     logo_generated_black_url: null,
   },
+  // Banner Library with a custom Accent Color (Branding Studio > Colors, Match Button Color off) and a white logo.
+  'banner-accent': {
+    logo_url: shapes.wide,
+    logo_light_url: whiteLogo,
+    logo_black_url: shapes.tall,
+    logo_generated_light_url: null,
+    logo_generated_black_url: null,
+    door_builder_appearance: { accentColor: '#6d28d9' },
+  },
   // A second, different dealer (own slug) for the open-site link checks.
   'other-dealer': {
     company_name: 'Other Dealer (TEST ONLY)',

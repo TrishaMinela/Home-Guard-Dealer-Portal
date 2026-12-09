@@ -19,6 +19,7 @@ import {
 import { exportMarketingBanner, loadDrawableImage } from '../../features/marketing-banners/renderBanner.ts'
 import '../../features/marketing-banners/marketing-banners.css'
 import { BannerPreviewCanvas } from './BannerPreviewCanvas'
+import { useCtaSupport } from './useCtaSupport'
 
 type MarketingBannerAdminEditorProps = {
   dealers?: DealerLogoSource[]
@@ -344,6 +345,7 @@ function EditorPanel({
       <div className="mbl-inline-meta">
         {banner.imageSource === 'storage' ? <span className="mbl-badge">Uploaded template</span> : null}
         <span className={`mbl-badge ${verified ? 'mbl-badge--verified' : 'mbl-badge--warning'}`}>{verified ? 'Verified placement' : `Unverified default · ${banner.region}`}</span>
+        <CtaStatusBadge banner={banner} />
       </div>
       <h2>{banner.slot}. {banner.headline}</h2>
       <p className="mbl-help">Drag the outline to move it. Drag a handle to resize. Arrow keys nudge the selected outline or handle. Shift nudges by 2 percent. Alt nudges by 0.1 percent.</p>
@@ -453,4 +455,13 @@ function OptionalNumberField({ label, value, onChange }: { label: string; value:
       />
     </label>
   )
+}
+
+/** Whether dealers can recolor this template's button (CTA). The artwork is flattened; see ctaRecolor.ts. */
+function CtaStatusBadge({ banner }: { banner: ResolvedMarketingBanner }) {
+  const support = useCtaSupport(banner.imageUrl, banner.cta)
+  if (support.status === 'checking') return null
+  return support.result.ok
+    ? <span className="mbl-badge" data-testid="cta-status" title="The button in this artwork can be recolored without redrawing it.">Button colors adjustable</span>
+    : <span className="mbl-badge mbl-badge--warning" data-testid="cta-status" title="The button is part of the picture. A clean source file is needed to recolor it.">Button fixed in artwork · needs a clean source file</span>
 }

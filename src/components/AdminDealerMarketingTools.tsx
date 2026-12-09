@@ -1,24 +1,11 @@
 import { useEffect, useState } from 'react'
 import { MarketingToolsPage } from '../pages/MarketingToolsPage'
-import { supabase } from '../lib/supabase'
+import { loadDealerMarketingContext } from '../features/marketing-banners/dealerMarketingContext'
 import type { DealerAccount } from '../types/account'
 import { DealerSectionHeader } from './DealerSectionHeader'
 import { DealerVisualizerLink } from './DealerVisualizerLink'
 import type { DealerVisualizerSource } from '../utils/dealerDirectory'
 import { explainPreviewConfiguration, previewConfigurationNotice } from '../utils/previewConfiguration'
-
-async function loadDealerMarketingContext(dealerId: string): Promise<DealerAccount> {
-  const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
-  if (!token) throw new Error('Your session has expired. Please sign in again.')
-  const response = await fetch(`/api/dealer-marketing-context?dealerId=${encodeURIComponent(dealerId)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
-  const contentType = response.headers.get('content-type') ?? ''
-  const result = contentType.includes('application/json') ? await response.json() as { dealer?: DealerAccount; error?: string } : {}
-  if (!response.ok || !result.dealer) throw new Error(result.error ?? 'Dealer marketing information could not be loaded.')
-  return result.dealer
-}
 
 /**
  * Dealers > (dealer) > Marketing. One page, top to bottom: Door Builder Link, Banner Library, Embed Code.

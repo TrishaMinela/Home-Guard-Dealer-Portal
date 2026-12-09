@@ -312,6 +312,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           </div>
           <div className="admin-nav__section">
             <h2 className="admin-nav__label">System</h2>
+            {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/marketing-banners" onClick={closeMenu}><NavIcon name="megaphone" /><span>Marketing Banners</span></NavLink>}
             {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/branding-studio" onClick={closeMenu}><NavIcon name="palette" /><span>Branding Studio</span></NavLink>}
             {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/users" onClick={closeMenu}><NavIcon name="shield" /><span>User Management</span></NavLink>}
             <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/settings" onClick={closeMenu}><NavIcon name="settings" /><span>Settings</span></NavLink>
@@ -364,7 +365,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           <Route path="/admin/dealers/:dealerId/edit" element={<LegacyDealerEditRedirect />} />
           <Route path="/admin/dealers/:dealerId" element={dealerDetailPage} />
           <Route path="/admin/dealers/:dealerId/*" element={dealerDetailPage} />
-          <Route path="/admin/marketing-banners" element={<AdminMarketingBannersPage dealers={adminData.dealers} />} />
+          <Route path="/admin/marketing-banners" element={<AdminMarketingBannersPage dealers={adminData.dealers} canCustomizeForDealers={isBillingAccessManager} />} />
           <Route path="/admin/leads/:leadId?" element={<AdminLeadsPage {...adminData} onSubmissionViewed={handleSubmissionViewed} />} />
           <Route path="/admin/ai-usage" element={<AdminAiUsagePage showInternalDetails={isInternalBillingAdmin} />} />
           <Route path="/admin/billing" element={isInternalBillingAdmin ? <AdminBillingPage showInternalDetails /> : <Navigate to="/admin" replace />} />

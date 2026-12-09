@@ -201,6 +201,23 @@ const userPreview: ComponentProps<typeof DealerUserAccess>['previewUsers'] = [
 ]
 
 /** Marketing Tools preview data for the dealer in ?dealer= (the first synthetic dealer by default), so its banners and embed code use that dealer's slug. */
+// Synthetic logos and colors for Marketing Banners > Customize for a Dealer. Nothing here is a real dealer.
+const bannerLogo = (fill: string, ink: string, text: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="160" viewBox="0 0 600 160"><rect width="600" height="160" fill="none"/><rect x="8" y="16" width="128" height="128" rx="24" fill="${fill}"/><text x="72" y="98" text-anchor="middle" fill="${fill === '#ffffff' ? '#111827' : '#ffffff'}" font-size="48" font-family="Arial" font-weight="700">HP</text><text x="156" y="98" fill="${ink}" font-size="44" font-family="Arial" font-weight="700">${text}</text></svg>`)}`
+
+async function harnessBannerDealer(dealerId: string): Promise<AdminDealer> {
+  const found = harnessDealers.find((item) => item.id === dealerId)
+  if (!found) throw new Error('Dealer not found.')
+  const primaryOnly = found.id !== dealer.id
+  return {
+    ...found,
+    logo_url: bannerLogo('#0F6E6E', '#102418', found.company_name.split(' ')[0] ?? 'Dealer'),
+    logo_light_url: bannerLogo('#ffffff', '#ffffff', found.company_name.split(' ')[0] ?? 'Dealer'),
+    logo_generated_light_url: null,
+    // Harbor & Pine has a custom Accent Color; the others follow their Button color (Match Button Color).
+    door_builder_appearance: primaryOnly ? null : { accentColor: '#c2410c' },
+  }
+}
+
 function marketingPreview(): ComponentProps<typeof AdminDealerMarketingTools>['previewDealer'] {
   const id = new URLSearchParams(window.location.search).get('dealer')
   return harnessDealers.find((item) => item.id === id) ?? dealer
@@ -215,6 +232,12 @@ function previewStartsOnLeads() {
 function startPath() {
   const params = new URLSearchParams(window.location.search)
   if (params.get('path') === 'dealers') return '/admin/dealers'
+  if (params.get('path') === 'banners') {
+    const query = new URLSearchParams()
+    if (params.get('view')) query.set('view', params.get('view') ?? '')
+    if (params.get('dealer')) query.set('dealer', params.get('dealer') ?? '')
+    return `/admin/marketing-banners${query.size ? `?${query}` : ''}`
+  }
   if (params.get('path') === 'leads') return params.get('filter') ? `/admin/leads?dealer=${params.get('filter')}` : '/admin/leads'
   const section = params.get('section')
   const known = ['company', 'branding', 'leads', 'marketing', 'crm', 'visualizer', 'access']
@@ -252,7 +275,7 @@ export function DealerDetailPreviewHarness() {
             <Route path="/admin/dealers/:dealerId" element={detail} />
             <Route path="/admin/dealers" element={<AdminDealersPage dealers={harnessDealers} leads={[]} leadsIncomplete={false} refresh={() => {}} replaceDealer={() => {}} isLoading={false} error="" successMessage="" onClearSuccess={() => {}} />} />
             <Route path="/admin/leads/:leadId?" element={<AdminLeadsPage dealers={harnessDealers} leads={harnessLeads} leadsIncomplete={false} refresh={() => {}} replaceDealer={() => {}} isLoading={false} error="" />} />
-            <Route path="/admin/marketing-banners" element={<AdminMarketingBannersPage dealers={[dealer]} />} />
+            <Route path="/admin/marketing-banners" element={<AdminMarketingBannersPage dealers={harnessDealers} loadDealer={harnessBannerDealer} />} />
           </Routes>
         </main>
       </div>

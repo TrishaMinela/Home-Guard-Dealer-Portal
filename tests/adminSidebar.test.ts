@@ -25,11 +25,16 @@ test('admin role label follows the authenticated billing flags', () => {
   assert.equal(adminRoleLabel(true, true), 'Access manager · Billing admin')
 })
 
-test('admin navigation omits Marketing Banners while the template route stays registered', () => {
-  assert.doesNotMatch(layout, /label: 'Marketing Banners'/)
-  assert.doesNotMatch(layout, />Marketing Banners</)
-  assert.match(layout, /path="\/admin\/marketing-banners"/)
-  assert.match(layout, /<AdminMarketingBannersPage /)
+test('Super Admins find Marketing Banners in the System section; the page reuses the existing route and editor', () => {
+  assert.match(layout, /\{isBillingAccessManager && <NavLink[^\n]+to="\/admin\/marketing-banners"[^\n]+<span>Marketing Banners<\/span><\/NavLink>\}/, 'Super Admin only, like Branding Studio')
+  const system = layout.slice(layout.indexOf('>System</h2>'), layout.indexOf('</nav>'))
+  assert.match(system, /to="\/admin\/marketing-banners"/, 'listed under System, next to Branding Studio')
+  assert.ok(system.indexOf('/admin/marketing-banners') < system.indexOf('/admin/branding-studio'), 'just above Branding Studio, which stays directly above User Management')
+  assert.match(layout, /path="\/admin\/marketing-banners" element=\{<AdminMarketingBannersPage dealers=\{adminData\.dealers\} canCustomizeForDealers=\{isBillingAccessManager\} \/>\}/)
+  assert.equal((layout.match(/Marketing Banners/g) ?? []).length, 1, 'one sidebar item, no duplicate library')
+  const page = readFileSync('src/pages/AdminMarketingBannersPage.tsx', 'utf8')
+  assert.match(page, /<MarketingBannerAdminEditor dealers=\{dealers\} \/>/)
+  assert.match(page, /<MarketingBannerLibrary/)
   const dealerNav = readFileSync('src/utils/dealerPortalNavigation.ts', 'utf8')
   assert.match(dealerNav, /label: 'Marketing Tools'/)
   assert.match(dealerNav, /path: '\/marketing'/)
