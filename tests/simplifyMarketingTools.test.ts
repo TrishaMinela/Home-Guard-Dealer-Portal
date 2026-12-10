@@ -110,7 +110,7 @@ test('1. the Door Builder URL appears once, in one Door Builder Link section at 
   }
   assert.equal(await page.getByRole('button', { name: 'Copy Link', exact: true }).count(), 1)
   assert.equal(await page.getByRole('button', { name: /Copy Door Builder Link/ }).count(), 0)
-  assert.equal(await page.getByRole('link', { name: /Open Visualizer/ }).count(), 1)
+  assert.equal(await page.getByRole('link', { name: /Open Live Website/ }).count(), 1)
   // Order: Door Builder Link, then Banner Library, then Embed Code.
   const tops = await Promise.all(['Door Builder Link', 'Banner Library', 'Embed Code'].map((name) => page.getByRole('heading', { name, exact: true }).evaluate((el) => el.getBoundingClientRect().top)))
   assert.ok(tops[0] < tops[1] && tops[1] < tops[2], `order ${tops.join(' < ')}`)
@@ -126,9 +126,9 @@ test('2. Copy Link copies the dealer URL', async () => {
   await context.close()
 })
 
-test('3. Open Visualizer opens the correct dealer URL in a new tab', async () => {
+test('3. Open Live Website opens the correct dealer URL in a new tab', async () => {
   const { page, context } = await open()
-  const openLink = linkSection(page).getByRole('link', { name: /Open Visualizer/ })
+  const openLink = linkSection(page).getByRole('link', { name: /Open Live Website/ })
   assert.equal(await openLink.getAttribute('href'), url(harbor.slug))
   assert.equal(await openLink.getAttribute('target'), '_blank')
   assert.match((await openLink.getAttribute('rel')) ?? '', /noopener/)
@@ -196,22 +196,22 @@ test('7. template placement link and the approval notice are preserved', async (
 test('8. other dealers use their own slug; other tabs and limited access keep the Public Door Builder card', async () => {
   const other = await open({ dealer: summit.id })
   await linkSection(other.page).waitFor()
-  assert.equal(await linkSection(other.page).getByRole('link', { name: /Open Visualizer/ }).getAttribute('href'), url(summit.slug))
+  assert.equal(await linkSection(other.page).getByRole('link', { name: /Open Live Website/ }).getAttribute('href'), url(summit.slug))
   assert.match(await other.page.getByRole('region', { name: 'Embed Code' }).locator('pre code').innerText(), new RegExp(`href="${url(summit.slug)}"`))
   assert.equal(await other.page.getByText(url(harbor.slug), { exact: true }).count(), 0)
   await other.context.close()
 
-  // A disabled dealer: the link is off and Open Visualizer is disabled, as before.
+  // A disabled dealer: the link is off and Open Live Website is disabled, as before.
   const off = await open({ dealer: cedar.id })
   await linkSection(off.page).getByText('Link is off while this dealer is disabled.').waitFor()
-  assert.equal(await linkSection(off.page).getByRole('button', { name: 'Open Visualizer' }).isDisabled(), true)
+  assert.equal(await linkSection(off.page).getByRole('button', { name: 'Open Live Website' }).isDisabled(), true)
   await off.context.close()
 
   for (const section of ['', 'company', 'leads', 'crm', 'visualizer', 'access']) {
     const tab = await open({ section })
     const card = tab.page.getByRole('region', { name: 'Public Door Builder' })
     await card.waitFor()
-    assert.equal(await card.getByRole('link', { name: /Open Visualizer/ }).getAttribute('href'), url(harbor.slug), section || 'overview')
+    assert.equal(await card.getByRole('link', { name: /Open Live Website/ }).getAttribute('href'), url(harbor.slug), section || 'overview')
     assert.equal(await tab.page.getByRole('region', { name: 'Door Builder Link' }).count(), 0)
     await tab.context.close()
   }
@@ -233,7 +233,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     })
     assert.ok(overflow <= 1, `horizontal overflow ${overflow}px`)
     for (const target of [
-      linkSection(page).getByRole('link', { name: /Open Visualizer/ }),
+      linkSection(page).getByRole('link', { name: /Open Live Website/ }),
       linkSection(page).getByRole('button', { name: 'Copy Link' }),
       page.getByRole('region', { name: 'Banner Library' }).getByRole('button', { name: 'Download JPG' }).last(),
       page.getByRole('region', { name: 'Embed Code' }).getByRole('button', { name: 'Copy Code' }),
@@ -242,7 +242,8 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       const state = await target.evaluate((el) => {
         const box = el.getBoundingClientRect()
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-        return { inView: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth, uncovered: Boolean(hit && (hit === el || el.contains(hit))), width: box.width }
+        // 1px tolerance: scrolling lands on whole pixels, so an element at a fractional offset can end 0.3px past the edge.
+        return { inView: box.top >= -1 && box.bottom <= window.innerHeight + 1 && box.left >= 0 && box.right <= window.innerWidth, uncovered: Boolean(hit && (hit === el || el.contains(hit))), width: box.width }
       })
       assert.ok(state.inView && state.uncovered, `${await target.innerText()} reachable at ${width}px`)
     }

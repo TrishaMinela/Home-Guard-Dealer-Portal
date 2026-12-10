@@ -250,7 +250,6 @@ export function DealerDetailPage({
   const editCompanyPath = dealerSectionHref(dealer.id, 'company/edit')
   const editSlugPath = `${dealerSectionHref(dealer.id, 'company/edit')}#dealer-slug`
   const sectionTitle = sectionPath === 'company/edit' ? 'Edit company' : section.label
-  const website = dealer.website?.trim() ?? ''
   const visualizerUrl = getDealerVisualizerDisplayUrl(dealer.slug)
 
   return (
@@ -265,13 +264,6 @@ export function DealerDetailPage({
         <div className="dd-heading__row">
           <div className="dd-heading__copy">
             <PageTitleRow><h1>{dealer.company_name}</h1></PageTitleRow>
-            {website ? (
-              <a className="dd-website" href={website} target="_blank" rel="noreferrer">
-                <DealerOutlineIcon name="external" />
-                <span>{website}</span>
-                <span className="sr-only"> (dealer website, opens in a new tab)</span>
-              </a>
-            ) : null}
             <div className="dd-meta">
               <StatusBadge active={dealer.is_active} />
               <span className="dd-meta__item">Dealer ID: {dealer.id}</span>
@@ -321,7 +313,7 @@ export function DealerDetailPage({
                 <Link to={editCompanyPath} onClick={onClearSuccess}>Edit company details</Link>
               </div>
             </div>
-            <Link className="button button--primary dd-text-button" to={editCompanyPath} onClick={onClearSuccess}>
+            <Link className="button button--outline dd-text-button" to={editCompanyPath} onClick={onClearSuccess}>
               <DealerOutlineIcon name="pencil" />
               Update Dealer
             </Link>

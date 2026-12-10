@@ -16,6 +16,8 @@ import type { TutorialPersistence } from './components/WelcomeTutorial'
 import { tutorialMetadata, tutorialStatusFromMetadata, tutorialStepFromMetadata } from './features/welcome-tutorial/tutorial'
 import './App.css'
 import './styles/dealerDetail.css'
+// Shared controls last, so selects, buttons and selected states look the same on every page.
+import './styles/controls.css'
 
 function authenticationErrorMessage(error: AuthError): string {
   if (error.code === 'invalid_credentials') return 'The email or password is incorrect.'

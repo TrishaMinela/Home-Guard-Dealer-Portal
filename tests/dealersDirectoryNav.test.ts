@@ -133,10 +133,10 @@ test('the dealer-facing portal never imports the HGI Admin directory or hub', ()
   assert.match(readFileSync('src/components/AdminLayout.tsx', 'utf8'), /<AdminDealersPage/)
 })
 
-test('the Open Visualizer link is a new-tab link and Copy Link is a separate button', () => {
+test('the Open Live Website link is a new-tab link and Copy Link is a separate button', () => {
   assert.match(linkBar, /target="_blank" rel="noopener noreferrer"/)
   assert.match(linkBar, />Copy Link</)
-  assert.match(linkBar, />\s*Open Visualizer/)
+  assert.match(linkBar, />\s*Open Live Website/)
   assert.match(detail, /<DealerVisualizerLink key=\{dealer\.id\} dealer=\{dealer\} \/>/)
   assert.match(detail, /<DealerManagementHub/)
 })
@@ -251,9 +251,9 @@ test('clicking anywhere on a dealer entry opens that dealer, for every dealer', 
     await page.getByRole('heading', { name: names[id], level: 1 }).waitFor()
     await page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(names[id]).waitFor()
     if (id === ids.cedar) {
-      assert.equal(await page.getByRole('button', { name: 'Open Visualizer' }).isDisabled(), true)
+      assert.equal(await page.getByRole('button', { name: 'Open Live Website' }).isDisabled(), true)
     } else {
-      assert.equal(await page.getByRole('link', { name: /Open Visualizer/ }).getAttribute('href'), `https://www.hgidoorbuilder.com/${slugs[id]}`)
+      assert.equal(await page.getByRole('link', { name: /Open Live Website/ }).getAttribute('href'), `https://www.hgidoorbuilder.com/${slugs[id]}`)
     }
     await context.close()
   }
@@ -302,7 +302,7 @@ test('the dealer page keeps the Door Builder link easy to open and copy, apart f
   await page.getByRole('heading', { name: names[ids.harbor], level: 1 }).waitFor()
   const bar = page.getByRole('region', { name: 'Public Door Builder' })
   await bar.waitFor()
-  const openLink = bar.getByRole('link', { name: /Open Visualizer/ })
+  const openLink = bar.getByRole('link', { name: /Open Live Website/ })
   assert.equal(await openLink.getAttribute('target'), '_blank')
   assert.match((await openLink.getAttribute('rel')) ?? '', /noopener/)
   await bar.getByRole('button', { name: 'Copy Link' }).click()
@@ -319,15 +319,15 @@ test('the dealer page does not call an unfinished or disabled dealer working', a
   const noLogo = summit.page.getByRole('region', { name: 'Public Door Builder' })
   await noLogo.waitFor()
   assert.match(await noLogo.innerText(), /No logo saved yet\./)
-  assert.equal(await noLogo.getByRole('link', { name: /Open Visualizer/ }).count(), 1, 'the link still works without a logo')
+  assert.equal(await noLogo.getByRole('link', { name: /Open Live Website/ }).count(), 1, 'the link still works without a logo')
   await summit.context.close()
   const cedar = await openHarness(`dealer=${ids.cedar}`)
   const off = cedar.page.getByRole('region', { name: 'Public Door Builder' })
   await off.waitFor()
   assert.match(await off.innerText(), /Not available to customers right now\./)
   assert.match(await off.innerText(), /Link is off while this dealer is disabled\./)
-  assert.equal(await off.getByRole('link', { name: /Open Visualizer/ }).count(), 0)
-  assert.equal(await off.getByRole('button', { name: 'Open Visualizer' }).isDisabled(), true)
+  assert.equal(await off.getByRole('link', { name: /Open Live Website/ }).count(), 0)
+  assert.equal(await off.getByRole('button', { name: 'Open Live Website' }).isDisabled(), true)
   await cedar.context.close()
 })
 

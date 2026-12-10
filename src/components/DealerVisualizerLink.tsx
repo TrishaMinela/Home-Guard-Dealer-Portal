@@ -32,6 +32,7 @@ async function copyText(text: string) {
 /**
  * The dealer's public, customer-facing Door Builder link. It is separate from the Portal records below it.
  * Dealer Details shows it above the tabs; the Marketing tab shows it once, inside Marketing Tools, as "Door Builder Link".
+ * Its main action is "Open Live Website", the same name the Branding Studio uses for this same address.
  */
 export function DealerVisualizerLink({ dealer, title = 'Public Door Builder', className }: {
   dealer: DealerVisualizerSource & { slug: string }
@@ -68,12 +69,12 @@ export function DealerVisualizerLink({ dealer, title = 'Public Door Builder', cl
       <div className="dd-door-link__actions">
         {status.linkWorks ? (
           <a className="button button--primary" href={openUrl} target="_blank" rel="noopener noreferrer">
-            Open Visualizer
+            Open Live Website
             <DealerOutlineIcon name="external" />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
-          <button className="button button--primary" type="button" disabled>Open Visualizer</button>
+          <button className="button button--primary" type="button" disabled>Open Live Website</button>
         )}
         <button className="button button--outline" type="button" disabled={!slug} onClick={() => void copy()}>Copy Link</button>
       </div>

@@ -14,6 +14,7 @@ import { legacyColumnsForLocations, type LogoLocationChoice, type LogoLocationCh
 import { useLogoNaturalSize } from '../features/branding-studio/useLogoNaturalSize'
 import { STUDIO_SECTIONS, isLegacyBrandingTarget, runBrandingSave, studioSectionFromValue, type StudioSectionId } from '../features/branding-studio/sections'
 import { supabase } from '../lib/supabase'
+import { DealerOutlineIcon } from '../components/DealerOutlineIcon'
 import '../styles/brandingStudio.css'
 import type { AdminDealer } from '../types/admin'
 import { ACCENT_KEY, DOOR_BUILDER_PRIMARY_FALLBACK, accentMatchesButton, dealerAccent, normalizeHexColor, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, mergeAppearanceSave, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
@@ -1086,7 +1087,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
           <button type="button" className="button button--outline" onClick={discard} disabled={!canWrite || !dirty || saving}>Discard Changes</button>
           <button type="button" className="button button--primary" onClick={() => void saveAll()} disabled={!canWrite || !dirty || saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
           <button type="button" className="branding-studio__edit" onClick={() => setEditing(true)}>Edit Settings</button>
-          <a className="branding-studio__live" href={isMain ? `${VISUALIZER_BASE_URL}/` : getDealerVisualizerUrl(dealer.slug)} target="_blank" rel="noreferrer">Open Live Website</a>
+          <a className="button button--outline branding-studio__live" href={isMain ? `${VISUALIZER_BASE_URL}/` : getDealerVisualizerUrl(dealer.slug)} target="_blank" rel="noreferrer">Open Live Website<DealerOutlineIcon name="external" /></a>
         </div>
       </header>
       <div className="branding-studio__pills" role="group" aria-label="Branding categories">
