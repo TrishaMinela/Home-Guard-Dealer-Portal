@@ -129,15 +129,15 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
   })
 }
 
-test('Public Door Builder card: gone on Branding, still on the other tabs except Marketing; website link and Open Live Website stay', async () => {
+test('Public Door Builder card: gone on Branding, still on the other tabs except Marketing; the Studio keeps Open Live Website and the header has no website link', async () => {
   const { page, context } = await open('branding', 1280, 900)
   await page.locator('.branding-studio').waitFor()
   assert.equal(await page.getByRole('region', { name: 'Public Door Builder' }).count(), 0)
   assert.equal(await page.getByText('Public Door Builder').count(), 0)
   assert.equal(await page.getByText('Customer-facing page. Opens in a new tab.').count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Copy Link' }).count(), 0)
-  assert.equal(await page.getByRole('link', { name: /Open Visualizer/ }).count(), 0)
-  assert.equal(await page.locator('.dd-website').getAttribute('href'), 'https://harborpine.example', 'website link under the dealer name')
+  assert.equal(await page.getByRole('link', { name: /Open Live Website/ }).count(), 1, 'only the Studio\'s own Open Live Website link')
+  assert.equal(await page.locator('.dd-website').count(), 0, 'no dealer website link under the dealer name (it stays in the summary and Company tab)')
   assert.equal(await page.getByRole('link', { name: 'Open Live Website' }).getAttribute('href'), 'https://www.hgidoorbuilder.com/harbor-pine')
   const studioTop = await page.locator('.branding-studio').evaluate((el) => el.getBoundingClientRect().top)
   await context.close()
@@ -147,7 +147,7 @@ test('Public Door Builder card: gone on Branding, still on the other tabs except
     const other = await open(section, 1280, 900)
     const card = other.page.getByRole('region', { name: 'Public Door Builder' })
     await card.waitFor()
-    assert.equal(await card.getByRole('link', { name: /Open Visualizer/ }).getAttribute('href'), 'https://www.hgidoorbuilder.com/harbor-pine', section || 'overview')
+    assert.equal(await card.getByRole('link', { name: /Open Live Website/ }).getAttribute('href'), 'https://www.hgidoorbuilder.com/harbor-pine', section || 'overview')
     assert.equal(await card.getByRole('button', { name: 'Copy Link' }).count(), 1)
     await other.context.close()
   }

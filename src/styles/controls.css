@@ -1,0 +1,177 @@
+/*
+ * Shared Portal controls: one system for selects, inputs, buttons and selected states.
+ * Imported last (src/App.tsx), after every page stylesheet, so each control looks the same on every page.
+ * Visual only: nothing here changes what a control does, what it saves, or who can see it.
+ */
+
+/* ---------- Selects and text-like inputs ---------- */
+/* One height (36px), one radius, one border. Selects drop the browser arrow for a centered chevron with room on both sides. */
+.portal-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="hidden"]), select:not([multiple]):not([size])),
+dialog:not(.welcome-tutorial) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="hidden"]), select:not([multiple]):not([size])) {
+  box-sizing: border-box; min-height: 36px; height: 36px; padding-top: 0; padding-bottom: 0; padding-left: 12px;
+  border: 1px solid var(--hg-border-strong); border-radius: var(--hg-radius-sm);
+  color: var(--hg-ink); background-color: var(--hg-panel); font-size: 13px; line-height: 34px; box-shadow: var(--hg-shadow-xs);
+}
+.portal-shell input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+dialog:not(.welcome-tutorial) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="hidden"]) { padding-right: 12px; }
+.portal-shell select:not([multiple]):not([size]), dialog:not(.welcome-tutorial) select:not([multiple]):not([size]) {
+  -webkit-appearance: none; appearance: none; padding-right: 36px; text-overflow: ellipsis; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%235f6b70' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 14px 14px;
+}
+.portal-shell select:not([multiple]):not([size]):hover:not(:disabled), dialog:not(.welcome-tutorial) select:not([multiple]):not([size]):hover:not(:disabled),
+.portal-shell input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):hover:not(:disabled):not(:focus) { border-color: #b9c3c6; }
+.portal-shell :is(input, select, textarea):focus, dialog:not(.welcome-tutorial) :is(input, select, textarea):focus { border-color: var(--hg-teal); box-shadow: var(--hg-focus); outline: none; }
+.portal-shell select:disabled, .portal-shell input:disabled:not([type="checkbox"]):not([type="radio"]) { color: var(--hg-muted); background-color: #f3f5f6; cursor: not-allowed; opacity: 1; }
+/* Month and date pickers: the calendar icon sits inside the same right padding as the select chevron. */
+.portal-shell :is(input[type="month"], input[type="date"], input[type="datetime-local"]) { padding-right: 8px; font-variant-numeric: tabular-nums; }
+.portal-shell :is(input[type="month"], input[type="date"], input[type="datetime-local"])::-webkit-calendar-picker-indicator { margin-left: 8px; opacity: .6; cursor: pointer; }
+.portal-shell textarea, dialog:not(.welcome-tutorial) textarea { padding: 8px 12px; border-radius: var(--hg-radius-sm); line-height: 1.45; }
+/* Checkboxes next to a label are a normal 16px box, never stretched like a text field. */
+.portal-shell label > input[type="checkbox"], .portal-shell label > input[type="radio"] {
+  flex: 0 0 auto; width: 16px; min-width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--hg-teal);
+}
+/* Field labels: one size and one gap above every control. */
+.portal-shell :is(.filter-field, .form-field) { gap: 6px; }
+
+/* ---------- Buttons ---------- */
+/* Default 36px and small 30px. Same radius, weight, icon gap and hover for primary, outline/secondary and danger. */
+.portal-shell .button, dialog:not(.welcome-tutorial) .button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; height: auto; padding: 0 14px; border: 1px solid transparent; border-radius: var(--hg-radius-sm);
+  font-size: 13px; font-weight: 600; line-height: 1.2; letter-spacing: 0; text-transform: none; text-decoration: none; white-space: nowrap;
+  transform: none; transition: background 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.portal-shell .button:hover:not(:disabled), dialog:not(.welcome-tutorial) .button:hover:not(:disabled) { transform: none; text-decoration: none; }
+.portal-shell .button svg, dialog:not(.welcome-tutorial) .button svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.portal-shell .button--primary, dialog:not(.welcome-tutorial) .button--primary { color: #fff; background: var(--hg-teal); border-color: var(--hg-teal); box-shadow: var(--hg-shadow-xs); }
+.portal-shell .button--primary:hover:not(:disabled), dialog:not(.welcome-tutorial) .button--primary:hover:not(:disabled) { color: #fff; background: var(--hg-teal-700); border-color: var(--hg-teal-700); }
+.portal-shell .button--primary:active:not(:disabled), dialog:not(.welcome-tutorial) .button--primary:active:not(:disabled) { background: var(--hg-teal-800); border-color: var(--hg-teal-800); }
+.portal-shell :is(.button--outline, .button--secondary, .button--ghost), dialog:not(.welcome-tutorial) :is(.button--outline, .button--secondary) {
+  color: var(--hg-ink); background: var(--hg-panel); border-color: var(--hg-border-strong); box-shadow: var(--hg-shadow-xs);
+}
+.portal-shell :is(.button--outline, .button--secondary, .button--ghost):hover:not(:disabled),
+dialog:not(.welcome-tutorial) :is(.button--outline, .button--secondary):hover:not(:disabled) { color: var(--hg-ink); border-color: #b9c3c6; background: var(--hg-hover); }
+.portal-shell :is(.button--outline, .button--secondary, .button--ghost):active:not(:disabled),
+dialog:not(.welcome-tutorial) :is(.button--outline, .button--secondary):active:not(:disabled) { background: #eef1f2; }
+.portal-shell .button--danger, dialog:not(.welcome-tutorial) .button--danger { color: #fff; background: var(--hg-danger); border-color: var(--hg-danger); }
+.portal-shell .button--danger:hover:not(:disabled), dialog:not(.welcome-tutorial) .button--danger:hover:not(:disabled) { background: #92201a; border-color: #92201a; }
+.portal-shell .button--danger-outline, dialog:not(.welcome-tutorial) .button--danger-outline { color: var(--hg-danger); background: var(--hg-panel); border-color: #efc2be; }
+.portal-shell .button--danger-outline:hover:not(:disabled), dialog:not(.welcome-tutorial) .button--danger-outline:hover:not(:disabled) { color: var(--hg-danger); border-color: var(--hg-danger); background: var(--hg-danger-bg); }
+.portal-shell :is(.button--small, .button--compact), dialog:not(.welcome-tutorial) :is(.button--small, .button--compact) { min-height: 30px; padding: 0 10px; font-size: 12px; }
+.portal-shell .button:disabled, dialog:not(.welcome-tutorial) .button:disabled { cursor: not-allowed; opacity: .5; box-shadow: none; }
+.portal-shell .button:focus-visible, dialog:not(.welcome-tutorial) .button:focus-visible { outline: 2px solid var(--hg-teal); outline-offset: 2px; }
+/* Upload buttons are labels wrapping a hidden file input; they get the same box. */
+.portal-shell label.button { cursor: pointer; }
+/* The sidebar Sign Out keeps its quiet, full-width style. */
+.portal-shell .sidebar-account .button { min-height: 30px; height: 30px; font-size: 12px; font-weight: 500; }
+
+/* ---------- Tutorial button: one chip size beside every page title ---------- */
+.portal-shell .tutorial-help { min-height: 28px; padding: 0 10px 0 6px; gap: 6px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+
+/* ---------- Dealer detail: top of the page ---------- */
+/* The Visualizer link card is the one primary action; Update Dealer and Actions are quieter outline buttons beside the title. */
+.portal-shell .dealer-detail-page .dd-heading { gap: 10px; }
+.portal-shell .dealer-detail-page .dd-heading__actions { padding-top: 0; }
+@media (min-width: 761px) { .portal-shell .dealer-detail-page .dd-heading__row { align-items: center; } }
+.portal-shell .dealer-detail-page .dd-door-link {
+  gap: 20px; padding: 14px 16px 14px 18px; border-color: var(--hg-border); border-left: 3px solid var(--hg-teal);
+  border-radius: var(--hg-radius-lg); background: var(--hg-panel); box-shadow: var(--hg-shadow-xs);
+}
+.portal-shell .dealer-detail-page .dd-door-link__copy { gap: 2px; }
+.portal-shell .dealer-detail-page .dd-door-link__title { order: 0; color: var(--hg-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.portal-shell .dealer-detail-page .dd-door-link__url { order: 1; margin-top: 0; color: var(--hg-ink); font-size: 15px; font-weight: 600; }
+.portal-shell .dealer-detail-page .dd-door-link__url--off { color: var(--hg-muted); }
+.portal-shell .dealer-detail-page .dd-door-link__sub { order: 2; color: var(--hg-subtle); font-size: 12px; }
+.portal-shell .dealer-detail-page .dd-door-link__feedback { order: 3; }
+.portal-shell .dealer-detail-page .dd-door-link__feedback:empty { display: none; }
+.portal-shell .dealer-detail-page .dd-door-link--marketing { border-left: 1px solid var(--hg-border); }
+
+/* Back to Overview: a quiet return row instead of a second highlighted banner under the tabs. */
+.portal-shell .dealer-detail-page .back-to-overview {
+  min-height: 48px; gap: 12px; padding: 8px 14px; border-color: var(--hg-border); border-radius: var(--hg-radius-lg);
+  background: var(--hg-panel); box-shadow: var(--hg-shadow-xs);
+}
+.portal-shell .dealer-detail-page .back-to-overview:hover { border-color: #b9c3c6; background: var(--hg-hover); }
+.portal-shell .dealer-detail-page .back-to-overview__icon { width: 30px; height: 30px; background: var(--hg-teal-50); color: var(--hg-teal); }
+.portal-shell .dealer-detail-page .back-to-overview__icon svg { width: 16px; height: 16px; }
+.portal-shell .dealer-detail-page .back-to-overview strong { color: var(--hg-ink); font-size: 13.5px; font-weight: 600; }
+.portal-shell .dealer-detail-page .back-to-overview small { color: var(--hg-muted); }
+
+/* ---------- Dealer detail: section tabs ---------- */
+.portal-shell .dealer-detail-page .dealer-detail-nav { gap: 2px; padding: 4px; border-radius: var(--hg-radius-lg); }
+
+/* ---------- All Leads (and dealer Leads): one balanced filter row ---------- */
+@media (min-width: 761px) {
+  .portal-shell .lead-filters.lead-filters--contacts { align-items: flex-end; gap: 12px; padding: 14px 16px; }
+  .portal-shell .lead-filters--contacts .filter-field { flex: 1 1 150px; }
+  .portal-shell .lead-filters--contacts .filter-field--search { flex: 1.8 1 240px; }
+  .portal-shell .lead-filters--contacts .lead-filters__action--exports { display: flex; flex: 0 0 auto; gap: 8px; margin-left: 0; }
+  .portal-shell .lead-filters--contacts .filter-field:has(#admin-lead-sort), .portal-shell .lead-filters--contacts .filter-field:has(#lead-sort) { flex-basis: 200px; }
+}
+.portal-shell .lead-results-summary { padding-left: 16px; padding-right: 16px; }
+@media (min-width: 761px) {
+  /* Dates stay on one line and row actions sit flush right. */
+  .portal-shell .lead-contacts-table td[data-label="Latest"] time { white-space: nowrap; }
+  .portal-shell .lead-contacts-table td[data-label="Dealer"] { min-width: 130px; }
+  .portal-shell .lead-contacts-table td[data-label="Email"] { max-width: 200px; white-space: normal; overflow-wrap: anywhere; }
+  .portal-shell .lead-contacts-table td[data-label="Action"] { text-align: right; white-space: nowrap; }
+}
+.portal-shell .leads-table td .ui-badge, .portal-shell .lead-contacts-table td .ui-badge { vertical-align: middle; }
+
+/* ---------- Dealers list ---------- */
+.portal-shell .dealer-directory__count { padding: 12px 20px 4px; color: var(--hg-subtle); font-size: 12px; font-weight: 500; }
+.portal-shell .dealer-directory__head { padding: 8px 20px; border-top: 1px solid var(--hg-border); background: #fafbfb; color: var(--hg-muted); font-size: 12px; font-weight: 500; }
+.portal-shell .dealer-list-toolbar { align-items: center; }
+.portal-shell .dealer-list-toolbar .filter-field { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Billing: month picker, its label and Refresh on one line ---------- */
+.portal-shell .month-end-billing__controls { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.portal-shell .month-end-billing__controls label { white-space: nowrap; color: var(--hg-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.portal-shell .month-end-billing__controls input { width: auto; min-width: 168px; }
+.portal-shell .month-end-billing__controls .button { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.portal-shell .billing-header-actions { align-items: flex-end; gap: 8px; }
+/* Billing card headings: no all-caps eyebrow above the title (same as every other card), and four facts share one row instead of 3 + 1 (Billing and AI Usage sync status). */
+.portal-shell .billing-section-heading .eyebrow { display: none; }
+.portal-shell .billing-section-heading { align-items: center; }
+.portal-shell .billing-section-heading h2 { margin: 0; font-size: 14px; font-weight: 600; }
+@media (min-width: 1100px) {
+  .portal-shell .ai-combined-usage:has(> div:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.portal-shell .billing-header-actions select { min-width: 190px; }
+
+/* ---------- Billing Access ---------- */
+.portal-shell .billing-access-page { gap: 16px; }
+.portal-shell .billing-access-page > .page-header { margin-bottom: 0; }
+.portal-shell .billing-access-page > .content-card { margin-top: 0; }
+.portal-shell .billing-access-card__form label { gap: 6px; color: var(--hg-ink-2); font-size: 12px; font-weight: 500; }
+.portal-shell .billing-access-card__form form { align-items: end; }
+.portal-shell .billing-access-card__form .form-help { margin: 8px 0 0; color: var(--hg-muted); font-size: 12px; line-height: 1.45; }
+.portal-shell .billing-access-page .data-table td .button { white-space: nowrap; }
+
+/* ---------- Marketing Banners ---------- */
+.portal-shell .mbl-check { gap: 8px; font-weight: 600; }
+.portal-shell .mbl-field span { color: var(--hg-ink-2); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.portal-shell .mbl-tabs button { min-height: 36px; font-size: 13px; }
+.portal-shell .mbl-editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ---------- Phones: 44px touch targets and 16px text so iOS does not zoom ---------- */
+@media (max-width: 760px) {
+  .portal-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]):not([type="hidden"]), select:not([multiple]):not([size])) {
+    min-height: 44px; height: 44px; line-height: 42px; font-size: 16px;
+  }
+  .portal-shell .button { min-height: 40px; }
+  .portal-shell :is(.button--small, .button--compact) { min-height: 34px; }
+  .portal-shell .sidebar-account .button { min-height: 30px; }
+  .portal-shell .month-end-billing__controls { flex-wrap: wrap; }
+  .portal-shell .month-end-billing__controls input { flex: 1 1 160px; }
+  .portal-shell .lead-filters--contacts .lead-filters__action--exports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portal-shell .dealer-detail-page .dd-heading__actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .portal-shell .dealer-detail-page .dd-heading__actions :is(.dd-actions, .dd-actions > .button, .button) { width: 100%; }
+  .portal-shell .dealer-detail-page .dd-meta { gap: 4px 12px; }
+  .portal-shell .dealer-detail-page .dd-meta__item::before { content: none; }
+  /* Branding Studio on a phone: Open Live Website on its own row, Discard and Save side by side, Edit Settings full width. */
+  .portal-shell .branding-studio__actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .portal-shell .branding-studio__actions :is(.branding-studio__live, .branding-studio__edit) { grid-column: 1 / -1; width: 100%; margin: 0; }
+  .portal-shell .branding-studio__actions .branding-studio__edit { order: 5; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; font-size: 13px; font-weight: 600; }
+}

@@ -8,9 +8,8 @@
 .portal-shell:not(.portal-shell--billing-client) .portal-main:has(> .branding-studio) { margin-bottom: 0; }
 .branding-studio .button { min-height: var(--dd-control); padding: 0 14px; border-radius: var(--dd-radius-control); font-size: 13px; font-weight: 600; }
 .branding-studio .button--primary { background: var(--dd-teal); }
-.branding-studio .button--outline { border-color: #D1D5DB; background: #fff; color: #374151; }
 .branding-studio__bar { flex: 0 0 auto; }
-.branding-studio__toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 16px 20px 12px; background: #fff; border-bottom: 1px solid var(--dd-line); }
+.branding-studio__toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 20px 12px; background: #fff; border-bottom: 1px solid var(--dd-line); }
 .branding-studio__back { display: inline-flex; margin-bottom: 4px; color: var(--dd-teal); font-size: 13px; font-weight: 600; text-decoration: none; }
 .branding-studio__identity { flex: 1 1 220px; min-width: 0; }
 .branding-studio__identity h1,
@@ -19,14 +18,18 @@
 .branding-studio__identity p { white-space: normal; }
 .branding-studio__identity h1 { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .branding-studio__identity p { margin-top: 2px; color: var(--dd-muted); font-size: 13px; }
-.branding-studio__status { margin: 6px 0 0; color: #8a5a00; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.branding-studio__status { margin: 0; color: #8a5a00; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .branding-studio__status.is-clean { color: #157A45; }
 .branding-studio__save-alert { flex: 1 0 100%; margin: 0; color: #8a2424; font-size: 13px; font-weight: 700; }
-.branding-studio__live { color: var(--dd-teal); font-size: 13px; font-weight: 600; text-decoration: none; }
+/* Open Live Website: a real outline button with an external-link icon, first in the action group, set apart from Discard/Save. */
+.branding-studio__live.button { order: -1; margin-right: 4px; text-decoration: none; white-space: nowrap; }
+.branding-studio__live svg { width: 15px; height: 15px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .branding-studio__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .branding-studio__pills { display: flex; flex: 0 0 auto; gap: 8px; padding: 12px 20px; overflow: auto; background: #fff; border-bottom: 1px solid var(--dd-line); }
-.branding-studio__pills button { min-height: 32px; border: 1px solid transparent; border-radius: 999px; padding: 0 12px; background: #F3F4F6; color: #374151; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.branding-studio__pills button[aria-pressed="true"] { border-color: #D1D5DB; background: #fff; color: var(--dd-ink); }
+.branding-studio__pills button { min-height: 32px; border: 1px solid transparent; border-radius: 999px; padding: 0 14px; background: transparent; color: var(--hg-ink-2, #3b474b); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background 120ms ease, color 120ms ease; }
+.branding-studio__pills button:hover { background: var(--hg-hover, #f6f8f9); color: var(--hg-ink, #182124); }
+/* Selected category: soft teal, matching the sidebar and dealer tabs (it used to be white, which read as unselected). */
+.branding-studio__pills button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--hg-teal, #0d666c) 22%, transparent); background: var(--hg-teal-50, #e9f3f3); color: var(--hg-teal-800, #083f42); font-weight: 600; }
 .branding-studio__workspace { display: grid; grid-template-columns: minmax(0, 7fr) minmax(340px, 3fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; height: 0; min-height: 0; overflow: hidden; background: #fff; }
 .branding-studio__preview, .branding-studio__editor { min-width: 0; min-height: 0; height: 100%; }
 .branding-studio__preview { display: flex; flex-direction: column; padding: 16px 12px 16px 20px; overflow: hidden; }
@@ -37,7 +40,8 @@
 .branding-studio__page-pills button { min-height: 28px; border: 1px solid var(--dd-line); border-radius: 999px; padding: 0 10px; background: #fff; color: #374151; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .branding-studio__page-pills button[aria-pressed="true"] { border-color: var(--dd-teal); background: var(--dd-teal-soft); color: var(--dd-teal); }
 .branding-studio__source { display: flex; gap: 0; overflow: hidden; border: 1px solid var(--dd-line); border-radius: var(--dd-radius-control); }
-.branding-studio__source button { min-height: 28px; border: 0; border-right: 1px solid var(--dd-line); background: #fff; color: #374151; font: inherit; font-size: 12px; font-weight: 700; padding: 0 10px; cursor: pointer; }
+.branding-studio__source button { min-height: 30px; border: 0; border-right: 1px solid var(--dd-line); background: #fff; color: #374151; font: inherit; font-size: 12px; font-weight: 600; padding: 0 12px; cursor: pointer; }
+.branding-studio__source button:hover:not(:disabled):not([aria-pressed="true"]), .branding-studio__toggles button:hover:not([aria-pressed="true"]) { background: var(--hg-hover, #f6f8f9); }
 .branding-studio__source button:last-child { border-right: 0; }
 .branding-studio__source button[aria-pressed="true"] { background: #fff7e8; color: #8a5a00; }
 .branding-studio__source button[aria-pressed="true"].is-saved { background: #e8f6ee; color: #157A45; }
@@ -119,7 +123,9 @@
 .branding-studio__toggles { display: flex; gap: 0; overflow: hidden; border: 1px solid var(--dd-line); border-radius: var(--dd-radius-control); }
 .branding-studio__toggles button, .branding-studio__edit, .branding-studio__sheet-bar button, .branding-studio__back-section { min-height: 32px; border: 0; border-right: 1px solid var(--dd-line); border-radius: 0; background: #fff; color: #374151; font: inherit; font-size: 12px; font-weight: 600; padding: 0 10px; cursor: pointer; }
 .branding-studio__toggles button:last-child, .branding-studio__edit, .branding-studio__sheet-bar button, .branding-studio__back-section { border-right: 0; border-radius: var(--dd-radius-control); }
-.branding-studio__toggles button[aria-pressed="true"] { background: var(--dd-teal-soft); color: var(--dd-teal); }
+/* Desktop/Mobile and Draft/Saved are one segmented-control size (30px), so the preview bar lines up. */
+.branding-studio__toggles button { min-height: 30px; padding: 0 12px; }
+.branding-studio__toggles button[aria-pressed="true"] { background: var(--hg-teal-50, #e9f3f3); color: var(--hg-teal-800, #083f42); }
 .branding-studio__preview .db-appearance-preview { display: flex; flex-direction: column; box-sizing: border-box; }
 .branding-studio__preview .db-appearance-preview > main { flex: 1 0 auto; }
 .branding-studio__editor { display: flex; flex-direction: column; width: auto; max-width: 100%; min-height: 0; overflow: auto; background: #fff; border-left: 1px solid var(--dd-line); padding: 0; }

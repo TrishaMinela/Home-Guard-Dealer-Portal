@@ -124,7 +124,7 @@ export const PAGE_TUTORIALS: Record<PageKey, PageTutorial> = {
     page: 'Dealer overview',
     intro: { default: 'A dealer’s setup at a glance, with a shortcut to each screen.' },
     steps: [
-      { title: 'Public Door Builder', text: 'See the dealer’s public link, open its Visualizer in a new tab, or copy the link.', roles: HGI_ALL },
+      { title: 'Public Door Builder', text: 'See the dealer’s public Visualizer link, open it with Open Live Website (new tab), or copy the link.', roles: HGI_ALL },
       { title: 'Manage this dealer', text: 'One card per screen you can open: company profile, Branding Studio, leads and submissions, lead webhook and Visualizer URL.', roles: HGI_ALL },
       { title: 'Marketing Tools and CRM', text: 'Open the dealer’s banners, links and embed code, and its CRM connections and delivery history.', roles: ['super_admin'] },
       { title: 'Users and permissions', text: 'Open who can sign in for this dealer and their roles.', roles: BILLING },
