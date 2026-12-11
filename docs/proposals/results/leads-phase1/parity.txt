@@ -1,0 +1,5 @@
+{"scenarios":0,"metrics":2,"failures":0} 
+PASS 1000: SQL metrics equal the TypeScript (0 contact scenarios, 2 metric scopes)
+{"scenarios":0,"metrics":2,"failures":0} 
+PASS 10000: SQL metrics equal the TypeScript (0 contact scenarios, 2 metric scopes)
+{"checks": 2, "failed": []}

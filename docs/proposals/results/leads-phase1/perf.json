@@ -1,0 +1,78 @@
+{
+ "1000": {
+  "seed_seconds": 0.3,
+  "leads_size": "2280 kB",
+  "dealer1_rows": 30,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 11.1,
+   "admin:phase0_keyset_page_middle": 5.5,
+   "dealer:phase0_keyset_page_first": 0.8,
+   "dealer:phase0_keyset_page_middle": 0.6
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 9.9,
+   "admin:phase0_keyset_page_middle": 5.5,
+   "admin:metrics": 13.3,
+   "dealer:phase0_keyset_page_first": 0.9,
+   "dealer:phase0_keyset_page_middle": 0.7,
+   "dealer:metrics": 1.4
+  }
+ },
+ "10000": {
+  "seed_seconds": 0.7,
+  "leads_size": "21 MB",
+  "dealer1_rows": 300,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 9.9,
+   "admin:phase0_keyset_page_middle": 10.6,
+   "dealer:phase0_keyset_page_first": 5.7,
+   "dealer:phase0_keyset_page_middle": 3.0
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 10.6,
+   "admin:phase0_keyset_page_middle": 10.7,
+   "admin:metrics": 142.6,
+   "dealer:phase0_keyset_page_first": 5.6,
+   "dealer:phase0_keyset_page_middle": 2.9,
+   "dealer:metrics": 7.9
+  }
+ },
+ "100000": {
+  "seed_seconds": 3.2,
+  "leads_size": "210 MB",
+  "dealer1_rows": 3000,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 9.9,
+   "admin:phase0_keyset_page_middle": 9.8,
+   "dealer:phase0_keyset_page_first": 33.5,
+   "dealer:phase0_keyset_page_middle": 22.8
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 10.3,
+   "admin:phase0_keyset_page_middle": 10.4,
+   "admin:metrics": 1454.0,
+   "dealer:phase0_keyset_page_first": 16.1,
+   "dealer:phase0_keyset_page_middle": 23.5,
+   "dealer:metrics": 87.8
+  }
+ },
+ "500000": {
+  "seed_seconds": 10.7,
+  "leads_size": "1045 MB",
+  "dealer1_rows": 15000,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 10.1,
+   "admin:phase0_keyset_page_middle": 11.0,
+   "dealer:phase0_keyset_page_first": 23.6,
+   "dealer:phase0_keyset_page_middle": 26.4
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 10.1,
+   "admin:phase0_keyset_page_middle": 10.0,
+   "admin:metrics": 7108.4,
+   "dealer:phase0_keyset_page_first": 15.7,
+   "dealer:phase0_keyset_page_middle": 15.4,
+   "dealer:metrics": 498.2
+  }
+ }
+}
