@@ -1,0 +1,214 @@
+{
+ "1000": {
+  "seed_seconds": 0.3,
+  "leads_size": "2280 kB",
+  "dealer1_rows": 30,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 11.1,
+   "admin:phase0_keyset_page_middle": 5.5,
+   "dealer:phase0_keyset_page_first": 0.8,
+   "dealer:phase0_keyset_page_middle": 0.6
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 9.9,
+   "admin:phase0_keyset_page_middle": 5.5,
+   "admin:metrics": 13.3,
+   "dealer:phase0_keyset_page_first": 0.9,
+   "dealer:phase0_keyset_page_middle": 0.7,
+   "dealer:metrics": 1.4
+  },
+  "after_phase2": {
+   "admin:phase0_keyset_page_first": 10.0,
+   "admin:phase0_keyset_page_middle": 5.4,
+   "admin:metrics": 1.8,
+   "admin:contacts_page_latest_first": 5.0,
+   "admin:contacts_page_latest_deep": 4.1,
+   "admin:contacts_page_name_first": 6.7,
+   "admin:contacts_page_search": 8.8,
+   "admin:contact_history": 0.5,
+   "admin:export_chunk_first_1000": 15.4,
+   "admin:export_chunk_middle_1000": 7.8,
+   "admin:contacts_export_chunk_first_1000": 6.5,
+   "admin:contacts_export_chunk_middle_1000": 3.9,
+   "dealer:phase0_keyset_page_first": 0.9,
+   "dealer:phase0_keyset_page_middle": 0.6,
+   "dealer:metrics": 0.8,
+   "dealer:contacts_page_latest_first": 3.2,
+   "dealer:contacts_page_latest_deep": 2.4,
+   "dealer:contacts_page_name_first": 3.5,
+   "dealer:contacts_page_search": 3.0,
+   "dealer:contact_history": 0.5,
+   "dealer:export_chunk_first_1000": 2.0,
+   "dealer:export_chunk_middle_1000": 1.6,
+   "dealer:contacts_export_chunk_first_1000": 1.8,
+   "dealer:contacts_export_chunk_middle_1000": 1.5
+  },
+  "plan_keyset_admin_after_phase1": [
+   "Limit  (cost=548.37..550.03 rows=667 width=2065) (actual time=0.540..0.640 rows=1000 loops=1)",
+   "  Buffers: shared hit=257",
+   "  InitPlan 3",
+   "    ->  Result  (cost=0.07..1.08 rows=1 width=0) (actual time=0.009..0.010 rows=1 loops=1)",
+   "          One-Time Filter: ((InitPlan 2).col1 = (InitPlan 1).col1)",
+   "          Buffers: shared hit=1"
+  ]
+ },
+ "10000": {
+  "seed_seconds": 0.7,
+  "leads_size": "21 MB",
+  "dealer1_rows": 300,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 9.9,
+   "admin:phase0_keyset_page_middle": 10.6,
+   "dealer:phase0_keyset_page_first": 5.7,
+   "dealer:phase0_keyset_page_middle": 3.0
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 10.6,
+   "admin:phase0_keyset_page_middle": 10.7,
+   "admin:metrics": 142.6,
+   "dealer:phase0_keyset_page_first": 5.6,
+   "dealer:phase0_keyset_page_middle": 2.9,
+   "dealer:metrics": 7.9
+  },
+  "after_phase2": {
+   "admin:phase0_keyset_page_first": 10.3,
+   "admin:phase0_keyset_page_middle": 10.7,
+   "admin:metrics": 12.4,
+   "admin:contacts_page_latest_first": 25.9,
+   "admin:contacts_page_latest_deep": 28.5,
+   "admin:contacts_page_name_first": 47.5,
+   "admin:contacts_page_search": 77.5,
+   "admin:contact_history": 0.3,
+   "admin:export_chunk_first_1000": 39.3,
+   "admin:export_chunk_middle_1000": 24.4,
+   "admin:contacts_export_chunk_first_1000": 12.7,
+   "admin:contacts_export_chunk_middle_1000": 16.1,
+   "dealer:phase0_keyset_page_first": 5.6,
+   "dealer:phase0_keyset_page_middle": 2.9,
+   "dealer:metrics": 3.8,
+   "dealer:contacts_page_latest_first": 7.0,
+   "dealer:contacts_page_latest_deep": 5.4,
+   "dealer:contacts_page_name_first": 8.5,
+   "dealer:contacts_page_search": 11.7,
+   "dealer:contact_history": 0.8,
+   "dealer:export_chunk_first_1000": 13.4,
+   "dealer:export_chunk_middle_1000": 9.3,
+   "dealer:contacts_export_chunk_first_1000": 11.8,
+   "dealer:contacts_export_chunk_middle_1000": 7.4
+  },
+  "plan_keyset_admin_after_phase1": [
+   "Limit  (cost=4.05..824.33 rows=1000 width=2068) (actual time=0.054..0.702 rows=1000 loops=1)",
+   "  Buffers: shared hit=257",
+   "  InitPlan 3",
+   "    ->  Result  (cost=0.07..1.08 rows=1 width=0) (actual time=0.011..0.012 rows=1 loops=1)",
+   "          One-Time Filter: ((InitPlan 2).col1 = (InitPlan 1).col1)",
+   "          Buffers: shared hit=1"
+  ]
+ },
+ "100000": {
+  "seed_seconds": 3.2,
+  "leads_size": "210 MB",
+  "dealer1_rows": 3000,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 9.9,
+   "admin:phase0_keyset_page_middle": 9.8,
+   "dealer:phase0_keyset_page_first": 33.5,
+   "dealer:phase0_keyset_page_middle": 22.8
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 10.3,
+   "admin:phase0_keyset_page_middle": 10.4,
+   "admin:metrics": 1454.0,
+   "dealer:phase0_keyset_page_first": 16.1,
+   "dealer:phase0_keyset_page_middle": 23.5,
+   "dealer:metrics": 87.8
+  },
+  "after_phase2": {
+   "admin:phase0_keyset_page_first": 10.1,
+   "admin:phase0_keyset_page_middle": 10.3,
+   "admin:metrics": 175.3,
+   "admin:contacts_page_latest_first": 358.2,
+   "admin:contacts_page_latest_deep": 348.5,
+   "admin:contacts_page_name_first": 552.6,
+   "admin:contacts_page_search": 777.6,
+   "admin:contact_history": 0.6,
+   "admin:export_chunk_first_1000": 13.7,
+   "admin:export_chunk_middle_1000": 32.6,
+   "admin:contacts_export_chunk_first_1000": 12.8,
+   "admin:contacts_export_chunk_middle_1000": 40.0,
+   "dealer:phase0_keyset_page_first": 15.5,
+   "dealer:phase0_keyset_page_middle": 20.6,
+   "dealer:metrics": 34.6,
+   "dealer:contacts_page_latest_first": 40.6,
+   "dealer:contacts_page_latest_deep": 38.7,
+   "dealer:contacts_page_name_first": 43.0,
+   "dealer:contacts_page_search": 85.5,
+   "dealer:contact_history": 0.5,
+   "dealer:export_chunk_first_1000": 49.2,
+   "dealer:export_chunk_middle_1000": 67.8,
+   "dealer:contacts_export_chunk_first_1000": 27.6,
+   "dealer:contacts_export_chunk_middle_1000": 90.9
+  },
+  "plan_keyset_admin_after_phase1": [
+   "Limit  (cost=4.01..812.69 rows=1000 width=2072) (actual time=0.072..0.782 rows=1000 loops=1)",
+   "  Buffers: shared hit=257",
+   "  InitPlan 3",
+   "    ->  Result  (cost=0.07..1.08 rows=1 width=0) (actual time=0.018..0.019 rows=1 loops=1)",
+   "          One-Time Filter: ((InitPlan 2).col1 = (InitPlan 1).col1)",
+   "          Buffers: shared hit=1"
+  ]
+ },
+ "500000": {
+  "seed_seconds": 10.7,
+  "leads_size": "1045 MB",
+  "dealer1_rows": 15000,
+  "live_indexes_only": {
+   "admin:phase0_keyset_page_first": 10.1,
+   "admin:phase0_keyset_page_middle": 11.0,
+   "dealer:phase0_keyset_page_first": 23.6,
+   "dealer:phase0_keyset_page_middle": 26.4
+  },
+  "after_phase1": {
+   "admin:phase0_keyset_page_first": 10.1,
+   "admin:phase0_keyset_page_middle": 10.0,
+   "admin:metrics": 7108.4,
+   "dealer:phase0_keyset_page_first": 15.7,
+   "dealer:phase0_keyset_page_middle": 15.4,
+   "dealer:metrics": 498.2
+  },
+  "after_phase2": {
+   "admin:phase0_keyset_page_first": 10.2,
+   "admin:phase0_keyset_page_middle": 10.3,
+   "admin:metrics": 1024.9,
+   "admin:contacts_page_latest_first": 1951.6,
+   "admin:contacts_page_latest_deep": 2059.1,
+   "admin:contacts_page_name_first": 2897.0,
+   "admin:contacts_page_search": 4134.6,
+   "admin:contact_history": 1.0,
+   "admin:export_chunk_first_1000": 16.1,
+   "admin:export_chunk_middle_1000": 215.4,
+   "admin:contacts_export_chunk_first_1000": 13.1,
+   "admin:contacts_export_chunk_middle_1000": 736.0,
+   "dealer:phase0_keyset_page_first": 15.6,
+   "dealer:phase0_keyset_page_middle": 15.9,
+   "dealer:metrics": 303.6,
+   "dealer:contacts_page_latest_first": 331.8,
+   "dealer:contacts_page_latest_deep": 332.3,
+   "dealer:contacts_page_name_first": 375.5,
+   "dealer:contacts_page_search": 617.4,
+   "dealer:contact_history": 0.5,
+   "dealer:export_chunk_first_1000": 51.3,
+   "dealer:export_chunk_middle_1000": 324.6,
+   "dealer:contacts_export_chunk_first_1000": 30.1,
+   "dealer:contacts_export_chunk_middle_1000": 41.3
+  },
+  "plan_keyset_admin_after_phase1": [
+   "Limit  (cost=7.67..818.74 rows=1000 width=2072) (actual time=0.203..1.635 rows=1000 loops=1)",
+   "  Buffers: shared hit=22 read=239",
+   "  InitPlan 3",
+   "    ->  Result  (cost=0.07..1.08 rows=1 width=0) (actual time=0.016..0.018 rows=1 loops=1)",
+   "          One-Time Filter: ((InitPlan 2).col1 = (InitPlan 1).col1)",
+   "          Buffers: shared hit=1"
+  ]
+ }
+}
