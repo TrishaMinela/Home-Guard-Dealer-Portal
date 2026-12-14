@@ -55,7 +55,19 @@ export function deliveryRecord(row: Record<string, unknown>, now = Date.now()): 
     deliveryStatus, httpStatus: status(row.http_status), errorCode: text(row.error_code), attemptedAt: String(row.attempted_at),
     needsReview: deliveryStatus === 'needs_review' || (deliveryStatus === 'attempting' && Number.isFinite(lease) && lease < now),
     resentFromDeliveryId: text(row.resent_from_delivery_id),
+    canResend: text(row.error_code) !== 'FIELD_TOO_LONG',
   }
+}
+
+/**
+ * The newest attempt of each submission, when that newest attempt failed (so the
+ * lead was not accepted later and nobody resent it yet). Older failed attempts
+ * that were followed by a retry are left out.
+ */
+export function latestFailed(rows: HubSpotDeliveryRecord[], all: HubSpotDeliveryRecord[]) {
+  const newest = new Map<string, number>()
+  for (const row of all) newest.set(row.submissionId, Math.max(newest.get(row.submissionId) ?? 0, row.attemptNumber))
+  return rows.filter((row) => row.deliveryStatus === 'failed' && newest.get(row.submissionId) === row.attemptNumber)
 }
 
 export function createSupabaseHubSpotDestinationStore(admin: HubSpotAdminClient): HubSpotDestinationStore {
@@ -116,6 +128,14 @@ export function createSupabaseHubSpotDestinationStore(admin: HubSpotAdminClient)
       ])
       return [...unwrap(review), ...unwrap(attempting)].map((row) => deliveryRecord(row)).filter((row) => row.needsReview)
         .sort((a, b) => b.attemptedAt.localeCompare(a.attemptedAt))
+    },
+    async listFailed(dealerId) {
+      const failed = unwrap(await admin.from(DELIVERIES).select(DELIVERY_COLUMNS).eq('dealer_id', dealerId).eq('destination_type', HUBSPOT_DESTINATION_TYPE).eq('delivery_status', 'failed').order('attempted_at', { ascending: false }).limit(50)).map((row) => deliveryRecord(row))
+      if (!failed.length) return []
+      // Every attempt of those submissions, to drop failed attempts that a later retry followed.
+      const recent = unwrap(await admin.from(DELIVERIES).select('submission_id,attempt_number,delivery_status').eq('dealer_id', dealerId).eq('destination_type', HUBSPOT_DESTINATION_TYPE).order('attempted_at', { ascending: false }).limit(500))
+      const all = recent.map((row) => ({ submissionId: String(row.submission_id), attemptNumber: Number(row.attempt_number) } as HubSpotDeliveryRecord))
+      return latestFailed(failed, all)
     },
     async findSecret(dealerId) {
       const row = unwrap(await admin.from(DESTINATIONS).select('id,enabled,webhook_host,masked_url,webhook_ciphertext,webhook_iv,webhook_auth_tag,credential_key_version').eq('dealer_id', dealerId).eq('destination_type', HUBSPOT_DESTINATION_TYPE).maybeSingle())

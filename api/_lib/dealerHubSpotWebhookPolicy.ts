@@ -64,6 +64,8 @@ export type HubSpotDeliveryRecord = {
   /** needs_review, or an attempt whose lease ran out without a result. */
   needsReview: boolean
   resentFromDeliveryId: string | null
+  /** false when a resend would be refused (FIELD_TOO_LONG: the payload is over 500 characters). */
+  canResend: boolean
 }
 
 export type HubSpotAuditRecord = { id: string; action: 'saved' | 'replaced' | 'removed' | 'enabled' | 'disabled' | 'resent'; maskedUrl: string | null; createdAt: string }
@@ -80,6 +82,8 @@ export type HubSpotDestinationStore = {
   setEnabled(input: { dealerId: string; actorUserId: string; enabled: boolean }): Promise<boolean>
   listDeliveries(dealerId: string): Promise<HubSpotDeliveryRecord[]>
   listNeedsReview(dealerId: string): Promise<HubSpotDeliveryRecord[]>
+  /** Latest attempt per submission, when that attempt failed. */
+  listFailed(dealerId: string): Promise<HubSpotDeliveryRecord[]>
   listAudit(dealerId: string): Promise<HubSpotAuditRecord[]>
   /** Server only: the encrypted URL for a resend. Never returned to the browser. */
   findSecret(dealerId: string): Promise<StoredSecret | null>
@@ -123,7 +127,7 @@ export function hubSpotKeyConfigured(value: string | undefined) {
 }
 
 async function snapshot(store: HubSpotDestinationStore, dealerId: string, encryptionConfigured: boolean, extra?: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const [destination, deliveries, needsReview, audit] = await Promise.all([store.findDestination(dealerId), store.listDeliveries(dealerId), store.listNeedsReview(dealerId), store.listAudit(dealerId)])
+  const [destination, deliveries, needsReview, failed, audit] = await Promise.all([store.findDestination(dealerId), store.listDeliveries(dealerId), store.listNeedsReview(dealerId), store.listFailed(dealerId), store.listAudit(dealerId)])
   return {
     available: true,
     storageReady: true,
@@ -132,6 +136,7 @@ async function snapshot(store: HubSpotDestinationStore, dealerId: string, encryp
     destination,
     deliveries,
     needsReview,
+    failed,
     audit,
     ...(extra ?? {}),
   }

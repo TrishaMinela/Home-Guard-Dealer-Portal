@@ -8,7 +8,7 @@ import {
   type HubSpotAuditRecord, type HubSpotDeliveryRecord, type HubSpotDestinationRecord, type HubSpotDestinationStore, type ResendClaim, type WebhookEnvelope,
 } from '../api/_lib/dealerHubSpotWebhookPolicy.ts'
 import type { PostWebhookInput, TransportResult } from '../api/_lib/safeWebhookTransport.ts'
-import { deliveryRecord } from '../api/_lib/dealerHubSpotWebhookStore.ts'
+import { deliveryRecord, latestFailed } from '../api/_lib/dealerHubSpotWebhookStore.ts'
 
 // Synthetic data only. Nothing here contacts HubSpot, Zapier or Supabase.
 const KEY = Buffer.alloc(32, 7).toString('base64')
@@ -43,6 +43,10 @@ function memoryStore() {
     async setEnabled({ enabled }) { if (!row) return false; row.enabled = enabled; audit.push({ id: String(audit.length), action: enabled ? 'enabled' : 'disabled', maskedUrl: row.maskedUrl, createdAt: 'now' }); return true },
     async listDeliveries() { return deliveries.map(({ fingerprint: _f, payload: _p, ...visible }) => visible) },
     async listNeedsReview() { return deliveries.filter((entry) => entry.needsReview).map(({ fingerprint: _f, payload: _p, ...visible }) => visible) },
+    async listFailed() {
+      const visible = deliveries.map(({ fingerprint: _f, payload: _p, ...rest }) => rest)
+      return latestFailed(visible.filter((entry) => entry.deliveryStatus === 'failed'), visible)
+    },
     async listAudit() { return [...audit] },
     async findSecret() { return row ? { id: row.id, enabled: row.enabled, pinnedHost: row.pinnedHost, maskedUrl: row.maskedUrl, envelope: row.envelope } : null },
     async claimResend(input): Promise<ResendClaim | null> {
@@ -62,7 +66,7 @@ function memoryStore() {
     },
   }
   const addDelivery = (status: HubSpotDeliveryRecord['deliveryStatus'], extra: Partial<HubSpotDeliveryRecord & { fingerprint: string; payload: unknown }> = {}) => {
-    deliveries.push({ id: DELIVERY_ID, submissionId: SUBMISSION_ID, attemptNumber: 1, deliveryStatus: status, httpStatus: null, errorCode: 'TIMEOUT', attemptedAt: '2026-12-15T02:31:00.000Z', needsReview: status === 'needs_review', resentFromDeliveryId: null, fingerprint: webhookFingerprint(URL_ONE), payload: PHA_PAYLOAD, ...extra })
+    deliveries.push({ id: DELIVERY_ID, submissionId: SUBMISSION_ID, attemptNumber: 1, deliveryStatus: status, httpStatus: null, errorCode: 'TIMEOUT', attemptedAt: '2026-12-15T02:31:00.000Z', needsReview: status === 'needs_review', resentFromDeliveryId: null, canResend: extra.errorCode !== 'FIELD_TOO_LONG', fingerprint: webhookFingerprint(URL_ONE), payload: PHA_PAYLOAD, ...extra })
   }
   return { store, audit, deliveries, claims, addDelivery, secret: () => row?.envelope ?? null }
 }
@@ -304,4 +308,59 @@ test('an attempt whose lease expired is shown as needing review', () => {
 test('safeWebhookTransport.ts is byte-identical to the Door Builder copy', () => {
   const source = readFileSync(new URL('../api/_lib/safeWebhookTransport.ts', import.meta.url))
   assert.equal(createHash('sha256').update(source).digest('hex'), SAFE_TRANSPORT_SHA256)
+})
+
+test('failed deliveries are listed for Super Admins: latest attempt per submission only, no payload, resend flagged', async () => {
+  const memory = memoryStore()
+  await run(memory.store, { action: 'save', webhookUrl: URL_ONE })
+  const A = '55555555-5555-4555-8555-555555555551'
+  const B = '55555555-5555-4555-8555-555555555552'
+  const C = '55555555-5555-4555-8555-555555555553'
+  memory.addDelivery('failed', { id: 'f-a1', submissionId: A, attemptNumber: 1, errorCode: 'CONNECT_ERROR' })
+  memory.addDelivery('failed', { id: 'f-b1', submissionId: B, attemptNumber: 1, errorCode: 'DNS_ERROR' })
+  memory.addDelivery('succeeded', { id: 'f-b2', submissionId: B, attemptNumber: 2, errorCode: null, httpStatus: 202 })
+  memory.addDelivery('failed', { id: 'f-c1', submissionId: C, attemptNumber: 1, errorCode: 'FIELD_TOO_LONG' })
+  memory.addDelivery('needs_review', { id: 'r-1', submissionId: SUBMISSION_ID, attemptNumber: 1 })
+  const listed = await run(memory.store, { method: 'GET' })
+  const failed = listed.body.failed as HubSpotDeliveryRecord[]
+  assert.deepEqual(failed.map((row) => row.id).sort(), ['f-a1', 'f-c1'], 'a failed attempt followed by a later accepted attempt is not listed')
+  assert.equal(failed.find((row) => row.id === 'f-c1')!.canResend, false, 'FIELD_TOO_LONG cannot be resent')
+  assert.equal(failed.find((row) => row.id === 'f-a1')!.canResend, true)
+  assert.deepEqual((listed.body.needsReview as HubSpotDeliveryRecord[]).map((row) => row.id), ['r-1'])
+  const text = JSON.stringify(listed.body)
+  for (const secret of ['Synthetic', 'testy@example.invalid', 'McSample', 'synthetic-one', 'ciphertext']) assert.ok(!text.includes(secret), `list must not expose ${secret}`)
+  for (const row of [...failed, ...(listed.body.deliveries as HubSpotDeliveryRecord[])]) assert.ok(!('payload' in row))
+})
+
+test('non-Super-Admins cannot read the lists or resend', async () => {
+  const memory = memoryStore()
+  await run(memory.store, { action: 'save', webhookUrl: URL_ONE })
+  memory.addDelivery('failed', { errorCode: 'CONNECT_ERROR' })
+  const deny = async () => ({ authorized: false as const, status: 403, message: 'Home Guard administrator access required.' })
+  const read = await run(memory.store, { method: 'GET', authorize: deny })
+  assert.equal(read.status, 403)
+  assert.equal(read.body.failed, undefined)
+  assert.equal(read.body.deliveries, undefined)
+  const anon = await run(memory.store, { method: 'GET', authorize: async () => ({ authorized: false as const, status: 401, message: 'Authentication required.' }) })
+  assert.equal(anon.status, 401)
+  posted.length = 0
+  assert.equal((await run(memory.store, { authorize: deny, action: 'resend', deliveryId: DELIVERY_ID, confirm: RESEND_CONFIRMATION })).status, 403)
+  assert.equal(posted.length, 0)
+  const source = readFileSync(new URL('../api/_lib/dealerHubSpotWebhookHandler.ts', import.meta.url), 'utf8')
+  assert.match(source, /authorize: authorizeHgiAdmin/, 'the handler authorizes with the Super Admin check (home_guard_admins), not the wider webhook-manager check')
+})
+
+test('the resend dialog requires typing the confirmation phrase', () => {
+  const ui = readFileSync(new URL('../src/components/DealerHubSpotWebhook.tsx', import.meta.url), 'utf8')
+  assert.match(ui, /const resendConfirmed = resendText\.trim\(\) === RESEND_CONFIRMATION/)
+  assert.match(ui, /disabled=\{busy \|\| !resendConfirmed\}/)
+  assert.match(ui, /confirm: resendText\.trim\(\)/)
+  assert.doesNotMatch(ui, /confirm: RESEND_CONFIRMATION/)
+  assert.match(ui, /To resend, type \{RESEND_CONFIRMATION\}/)
+})
+
+test('migration policies let only Super Admins read the new tables directly', () => {
+  const sql = readFileSync(new URL('../supabase/proposed/NOT_APPLIED_20261215000000_dealer_lead_webhook_destinations.sql', import.meta.url), 'utf8')
+  assert.equal([...sql.matchAll(/using \(public\.is_home_guard_admin\(\)\);/g)].length, 3)
+  assert.doesNotMatch(sql, /can_manage_door_builder_webhooks/)
 })

@@ -132,7 +132,8 @@ revoke all on public.dealer_lead_webhook_destinations, public.dealer_lead_webhoo
 grant all on public.dealer_lead_webhook_destinations, public.dealer_lead_webhook_destination_audit,
   public.dealer_lead_webhook_destination_deliveries to service_role;
 
--- Signed-in Door Builder webhook managers may read status only. Ciphertext,
+-- Signed-in Super Admins (home_guard_admins) only may read status columns directly.
+-- Door Builder integration managers, dealer users and anon get no rows. Ciphertext,
 -- IV, auth tag and delivery payloads (lead details) are never granted.
 grant select (
   id, dealer_id, destination_type, payload_format, enabled, masked_url, webhook_host, enabled_at, enabled_by,
@@ -143,15 +144,15 @@ grant select (id, destination_id, dealer_id, destination_type, actor_user_id, ac
 grant select (id, destination_id, dealer_id, submission_id, destination_type, delivery_status, attempt_number, http_status, error_code, attempted_at, updated_at, resent_from_delivery_id, requested_by)
   on public.dealer_lead_webhook_destination_deliveries to authenticated;
 
-create policy "Door Builder webhook managers can read lead webhook destinations"
+create policy "Super Admins can read lead webhook destinations"
 on public.dealer_lead_webhook_destinations for select to authenticated
-using (public.can_manage_door_builder_webhooks());
-create policy "Door Builder webhook managers can read lead webhook destination audit"
+using (public.is_home_guard_admin());
+create policy "Super Admins can read lead webhook destination audit"
 on public.dealer_lead_webhook_destination_audit for select to authenticated
-using (public.can_manage_door_builder_webhooks());
-create policy "Door Builder webhook managers can read lead webhook destination deliveries"
+using (public.is_home_guard_admin());
+create policy "Super Admins can read lead webhook destination deliveries"
 on public.dealer_lead_webhook_destination_deliveries for select to authenticated
-using (public.can_manage_door_builder_webhooks());
+using (public.is_home_guard_admin());
 
 -- Manual resend claim (Portal Super Admin, service role only). Under a
 -- per-submission advisory lock it refuses when the submission already has a

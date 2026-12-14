@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { ConfirmationModal } from './ConfirmationModal'
 import { DealerCardIcon } from './DealerOutlineIcon'
+import { ModalFrame } from './modal/ModalFrame'
 
 // Prairie Home Alliance (dealer slug psw) only: the direct HubSpot webhook that
 // receives the 11-field HubSpot lead. Validating and saving never send anything
@@ -25,13 +26,35 @@ type Destination = {
   lastFailureHttpStatus: number | null
   lastFailureErrorCode: string | null
 }
-type Delivery = { id: string; submissionId: string; attemptNumber: number; deliveryStatus: string; httpStatus: number | null; errorCode: string | null; attemptedAt: string; needsReview?: boolean }
+type Delivery = { id: string; submissionId: string; attemptNumber: number; deliveryStatus: string; httpStatus: number | null; errorCode: string | null; attemptedAt: string; needsReview?: boolean; resentFromDeliveryId?: string | null; canResend?: boolean }
 type Validation = { valid: boolean; pinnedHost?: string; maskedUrl?: string; message: string }
-type ApiResponse = { available?: boolean; storageReady?: boolean; encryptionConfigured?: boolean; destination?: Destination | null; deliveries?: Delivery[]; needsReview?: Delivery[]; validation?: Validation; notice?: string; error?: string }
+type ApiResponse = { available?: boolean; storageReady?: boolean; encryptionConfigured?: boolean; destination?: Destination | null; deliveries?: Delivery[]; needsReview?: Delivery[]; failed?: Delivery[]; validation?: Validation; notice?: string; error?: string }
 
 function result(row: Delivery) {
-  const label = row.deliveryStatus === 'needs_review' || row.needsReview ? 'needs review' : row.deliveryStatus
-  return `${label}${row.httpStatus ? ` · HTTP ${row.httpStatus}` : ''}${row.errorCode ? ` · ${row.errorCode}` : ''}`
+  const label = row.deliveryStatus === 'needs_review' || row.needsReview ? 'Needs review' : row.deliveryStatus === 'failed' ? 'Failed' : row.deliveryStatus === 'succeeded' ? 'Accepted' : row.deliveryStatus === 'attempting' ? 'In progress' : row.deliveryStatus
+  return `${label}${row.httpStatus ? ` · HTTP ${row.httpStatus}` : ''}${row.errorCode ? ` · ${row.errorCode}` : ''}${row.resentFromDeliveryId ? ' · manual resend' : ''}`
+}
+
+const ERROR_HELP: Record<string, string> = {
+  TIMEOUT: 'No answer from HubSpot in time. It may have received the lead.',
+  CONNECTION_RESET: 'The connection dropped after sending. HubSpot may have received the lead.',
+  NETWORK_ERROR: 'The connection failed after sending. HubSpot may have received the lead.',
+  LEASE_EXPIRED: 'The attempt stopped before its result was recorded. HubSpot may have received the lead.',
+  HTTP_ERROR: 'HubSpot answered with an error.',
+  RATE_LIMITED: 'HubSpot asked us to slow down (HTTP 429) on every attempt.',
+  REDIRECT_REFUSED: 'The address redirected somewhere else. Redirects are never followed.',
+  FIELD_TOO_LONG: 'A field was over 500 characters, so nothing was sent. The lead is still in Supabase and Zapier.',
+  DNS_ERROR: 'The webhook host could not be found, so nothing was sent.',
+  CONNECT_ERROR: 'Could not connect to the webhook host, so nothing was sent.',
+  CONNECT_TIMEOUT: 'The connection to the webhook host timed out, so nothing was sent.',
+  TLS_ERROR: 'The secure connection could not be set up, so nothing was sent.',
+  BLOCKED_ADDRESS: 'The host resolved to a private or internal address, so nothing was sent.',
+  HOST_MISMATCH: 'The saved address no longer matches its pinned host, so nothing was sent.',
+  INVALID_URL: 'The saved address is not valid, so nothing was sent.',
+}
+function explain(row: Delivery) {
+  if (row.needsReview && row.deliveryStatus === 'attempting') return ERROR_HELP.LEASE_EXPIRED
+  return row.errorCode ? ERROR_HELP[row.errorCode] ?? '' : ''
 }
 
 function when(value: string | null, httpStatus?: number | null) {
@@ -59,6 +82,7 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
   const [busy, setBusy] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [resendRow, setResendRow] = useState<Delivery | null>(null)
+  const [resendText, setResendText] = useState('')
   const [validation, setValidation] = useState<Validation | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -81,7 +105,7 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
       if (body.action === 'validate') { setValidation(payload.validation ?? null); return }
       setValidation(null)
       setNotice(payload.notice ?? fallback)
-      setDraft(''); setConfirmText(''); setConfirmRemove(false); setResendRow(null)
+      setDraft(''); setConfirmText(''); setConfirmRemove(false); setResendRow(null); setResendText('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : fallback)
     } finally {
@@ -98,6 +122,13 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
   const destination = state?.destination ?? null
   const enabled = destination?.enabled === true
   const notReady = state?.storageReady === false
+  const reviewCount = state?.needsReview?.length ?? 0
+  const failedCount = state?.failed?.length ?? 0
+  const closeResend = () => { if (!busy) { setResendRow(null); setResendText('') } }
+  const resendConfirmed = resendText.trim() === RESEND_CONFIRMATION
+  const resendButton = (row: Delivery) => row.canResend === false
+    ? <span className="door-builder-webhook__hint">Cannot resend{row.errorCode === 'FIELD_TOO_LONG' ? ' (field too long)' : ''}</span>
+    : <button className="button button--outline" type="button" disabled={busy || !enabled} title={enabled ? undefined : 'Turn HubSpot delivery on before resending.'} onClick={() => { setResendText(''); setResendRow(row) }}>Resend…</button>
 
   return (
     <div className="door-builder-webhook content-card" id="dealer-hubspot-webhook">
@@ -141,26 +172,49 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
               <div><dt>Turned On</dt><dd>{when(destination?.enabledAt ?? null)}</dd></div>
             </dl>
           </form>
-          {!!state?.needsReview?.length && (
+          {state && !notReady && (
+            <div className={`portal-alert${reviewCount + failedCount ? '' : ' portal-alert--success'}`} role="status" id="hubspot-attention">
+              {reviewCount + failedCount
+                ? `Needs attention: ${reviewCount} needs review, ${failedCount} failed. These leads are still saved in Supabase and were sent to Zapier.`
+                : 'No HubSpot deliveries need attention.'}
+            </div>
+          )}
+          {!!reviewCount && (
             <div className="door-builder-webhook__review">
-              <h4>Needs review ({state.needsReview.length})</h4>
+              <h4>Needs review ({reviewCount})</h4>
               <p className="door-builder-webhook__hint">HubSpot may already have received these (a timeout, dropped connection or server error after sending). They are never resent automatically. Check HubSpot for the lead before resending.</p>
               <table className="door-builder-webhook__history">
-                <thead><tr><th>When</th><th>Submission</th><th>Attempt</th><th>Result</th><th></th></tr></thead>
-                <tbody>{state.needsReview.map((row) => (
-                  <tr key={row.id}><td>{when(row.attemptedAt)}</td><td>{row.submissionId.slice(0, 8)}…</td><td>{row.attemptNumber}</td><td>{result(row)}</td>
-                    <td><button className="button button--outline" type="button" disabled={busy || !enabled} onClick={() => setResendRow(row)}>Resend…</button></td></tr>
+                <thead><tr><th>When</th><th>Submission</th><th>Attempt</th><th>Result</th><th>What happened</th><th></th></tr></thead>
+                <tbody>{state!.needsReview!.map((row) => (
+                  <tr key={row.id}><td>{when(row.attemptedAt)}</td><td>{row.submissionId.slice(0, 8)}…</td><td>{row.attemptNumber}</td><td>{result(row)}</td><td>{explain(row)}</td>
+                    <td>{resendButton(row)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          {!!failedCount && (
+            <div className="door-builder-webhook__review" id="hubspot-failed">
+              <h4>Failed ({failedCount})</h4>
+              <p className="door-builder-webhook__hint">HubSpot did not accept these (for example a rejected request, a redirect, or a connection that never went through). They were not retried further automatically. A failed delivery can be resent once after you confirm.</p>
+              <table className="door-builder-webhook__history">
+                <thead><tr><th>When</th><th>Submission</th><th>Attempt</th><th>Result</th><th>What happened</th><th></th></tr></thead>
+                <tbody>{state!.failed!.map((row) => (
+                  <tr key={row.id}><td>{when(row.attemptedAt)}</td><td>{row.submissionId.slice(0, 8)}…</td><td>{row.attemptNumber}</td><td>{result(row)}</td><td>{explain(row)}</td>
+                    <td>{resendButton(row)}</td></tr>
                 ))}</tbody>
               </table>
             </div>
           )}
           {!!state?.deliveries?.length && (
-            <table className="door-builder-webhook__history">
-              <thead><tr><th>When</th><th>Submission</th><th>Attempt</th><th>Result</th></tr></thead>
-              <tbody>{state.deliveries.map((row) => (
-                <tr key={row.id}><td>{when(row.attemptedAt)}</td><td>{row.submissionId.slice(0, 8)}…</td><td>{row.attemptNumber}</td><td>{result(row)}</td></tr>
-              ))}</tbody>
-            </table>
+            <div>
+              <h4>Recent deliveries</h4>
+              <table className="door-builder-webhook__history">
+                <thead><tr><th>When</th><th>Submission</th><th>Attempt</th><th>Result</th></tr></thead>
+                <tbody>{state.deliveries.map((row) => (
+                  <tr key={row.id}><td>{when(row.attemptedAt)}</td><td>{row.submissionId.slice(0, 8)}…</td><td>{row.attemptNumber}</td><td>{result(row)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
           )}
         </section>
       )}
@@ -176,18 +230,27 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
         onCancel={() => { if (!busy) setConfirmRemove(false) }}
         onConfirm={() => void act({ action: 'remove', confirm: true }, 'HubSpot webhook removed.')}
       />
-      <ConfirmationModal
+      <ModalFrame
         open={resendRow !== null}
         title="Resend this lead to HubSpot?"
-        message="HubSpot may already have this lead. Resending can start the workflow a second time. Only continue after checking HubSpot. It is sent once, with the same submission ID."
-        target={resendRow ? `Submission ${resendRow.submissionId.slice(0, 8)}… · attempt ${resendRow.attemptNumber}` : undefined}
-        confirmLabel="Resend Lead"
-        confirmingLabel="Resending…"
-        destructive
-        isConfirming={busy}
-        onCancel={() => { if (!busy) setResendRow(null) }}
-        onConfirm={() => { if (resendRow) void act({ action: 'resend', deliveryId: resendRow.id, confirm: RESEND_CONFIRMATION }, 'Resend finished.') }}
-      />
+        size="sm"
+        role="alertdialog"
+        className="confirmation-dialog"
+        dismissOnBackdrop={false}
+        busy={busy}
+        onRequestClose={closeResend}
+        describedById={`${id}-resend-help`}
+        footer={<>
+          <button className="button button--outline" type="button" disabled={busy} onClick={closeResend}>Cancel</button>
+          <button className="button button--danger" type="button" disabled={busy || !resendConfirmed} onClick={() => { if (resendRow && resendConfirmed) void act({ action: 'resend', deliveryId: resendRow.id, confirm: resendText.trim() }, 'Resend finished.') }}>{busy ? 'Resending…' : 'Resend Lead'}</button>
+        </>}
+      >
+        <p id={`${id}-resend-help`}>HubSpot may already have this lead. Resending can start the workflow a second time. Only continue after checking HubSpot. It is sent once, with the same submission ID.</p>
+        {resendRow && <p>Submission {resendRow.submissionId.slice(0, 8)}… · attempt {resendRow.attemptNumber} · {result(resendRow)}</p>}
+        <label htmlFor={`${id}-resend-confirm`}>To resend, type {RESEND_CONFIRMATION}
+          <input id={`${id}-resend-confirm`} type="text" autoComplete="off" value={resendText} onChange={(event) => setResendText(event.target.value)} disabled={busy} />
+        </label>
+      </ModalFrame>
     </div>
   )
 }
