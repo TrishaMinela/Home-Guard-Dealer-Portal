@@ -32,6 +32,10 @@
       "destination": "/api/dealer-user-access?resource=invite-requests"
     },
     {
+      "source": "/api/dealer-hubspot-webhook",
+      "destination": "/api/dealer-door-builder-webhook?resource=hubspot"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -11,6 +11,7 @@ import { DealerSectionHeader } from '../components/DealerSectionHeader'
 import { DealerDetailSectionNav } from '../components/DealerDetailSectionNav'
 import { DealerCrmIntegrations } from '../components/DealerCrmIntegrations'
 import { DoorBuilderLeadWebhook } from '../components/DoorBuilderLeadWebhook'
+import { DealerHubSpotWebhook, HUBSPOT_DEALER_SLUGS } from '../components/DealerHubSpotWebhook'
 import { DealerSetupChecklist } from '../components/DealerSetupChecklist'
 import { DealerManagementHub } from '../components/DealerManagementHub'
 import { DealerVisualizerLink } from '../components/DealerVisualizerLink'
@@ -448,6 +449,7 @@ export function DealerDetailPage({
         )}
 
         {sectionPath === 'leads' && <DoorBuilderLeadWebhook dealerId={dealer.id} preview={webhookPreview} />}
+        {sectionPath === 'leads' && !webhookPreview && HUBSPOT_DEALER_SLUGS.has(dealer.slug) && <DealerHubSpotWebhook dealerId={dealer.id} />}
 
         {sectionPath === 'marketing' && (canManageDealerCredentials ? (
           <AdminDealerMarketingTools dealerId={dealer.id} linkDealer={dealer} previewDealer={marketingPreview} />

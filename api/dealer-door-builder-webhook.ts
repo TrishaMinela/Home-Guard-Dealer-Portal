@@ -4,6 +4,7 @@ import { authorizeDoorBuilderWebhookManager } from './_lib/authorizeHgiAdmin.js'
 import { decryptCrmCredentials, encryptCrmCredentials } from './_lib/dealerCrmIntegration.js'
 import { executeDoorBuilderWebhookRequest, validateZapierCatchHookUrl, type WebhookEnvelope } from './_lib/doorBuilderWebhookPolicy.js'
 import { createSupabaseDoorBuilderWebhookStore, type WebhookAdminClient } from './_lib/doorBuilderWebhookStore.js'
+import { handleDealerHubSpotWebhook } from './_lib/dealerHubSpotWebhookHandler.js'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
 type RequestBody = { action?: string; dealerId?: string; webhookUrl?: unknown; contact?: unknown; submissionId?: unknown; confirm?: unknown }
@@ -56,6 +57,8 @@ function decryptWebhook(envelope: WebhookEnvelope, key: string) {
 }
 
 export default async function handler(request: IncomingMessage, response: JsonResponse) {
+  // Prairie Home Alliance's direct HubSpot webhook settings share this function (see vercel.json).
+  if (new URL(request.url ?? '/', 'https://portal.local').searchParams.get('resource') === 'hubspot') return handleDealerHubSpotWebhook(request, response)
   if (request.method !== 'GET' && request.method !== 'POST') return send(response, 405, { error: 'Method not allowed.' })
   const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
