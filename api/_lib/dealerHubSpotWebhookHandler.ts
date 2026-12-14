@@ -1,17 +1,20 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { authorizeHgiAdmin } from './authorizeHgiAdmin.js'
-import { encryptCrmCredentials } from './dealerCrmIntegration.js'
+import { decryptCrmCredentials, encryptCrmCredentials } from './dealerCrmIntegration.js'
 import { executeHubSpotWebhookRequest, type WebhookEnvelope } from './dealerHubSpotWebhookPolicy.js'
 import { createSupabaseHubSpotDestinationStore, type HubSpotAdminClient } from './dealerHubSpotWebhookStore.js'
+import { checkWebhookHost, postWebhookJson } from './safeWebhookTransport.js'
 
 // Served as /api/dealer-hubspot-webhook through a vercel.json rewrite to the
 // existing /api/dealer-door-builder-webhook function (?resource=hubspot), so
 // no new Vercel function is added. Super Admin only. Saves, removes and turns
-// on/off Prairie Home Alliance's direct HubSpot webhook. It never contacts HubSpot.
+// on/off Prairie Home Alliance's direct HubSpot webhook, and validates an address
+// (dry run: URL rules + DNS lookup, nothing sent). The only request it ever sends
+// to the webhook is a Super Admin's confirmed resend of one needs-review/failed lead.
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
-type RequestBody = { action?: unknown; dealerId?: unknown; webhookUrl?: unknown; enabled?: unknown; confirm?: unknown }
+type RequestBody = { action?: unknown; dealerId?: unknown; webhookUrl?: unknown; enabled?: unknown; confirm?: unknown; deliveryId?: unknown }
 
 const MAX_BODY_BYTES = 8 * 1024
 const EXPECTED_PROJECT_REF = 'udbcnpjtwhmjzpjjhoph'
@@ -70,11 +73,15 @@ export async function handleDealerHubSpotWebhook(request: IncomingMessage, respo
     webhookUrl: body.webhookUrl,
     enabled: body.enabled,
     confirm: body.confirm,
+    deliveryId: body.deliveryId,
     authorization,
     authorize: authorizeHgiAdmin,
     store: createSupabaseHubSpotDestinationStore(admin as unknown as HubSpotAdminClient),
     encryptionKey: process.env.DOOR_BUILDER_WEBHOOK_ENCRYPTION_KEY,
     encrypt,
+    decrypt: (envelope, key) => decryptCrmCredentials({ ...envelope, keyVersion: envelope.keyVersion }, key) as Record<string, unknown>,
+    checkHost: (host) => checkWebhookHost(host),
+    post: postWebhookJson,
   })
   return send(response, result.status, result.body)
 }

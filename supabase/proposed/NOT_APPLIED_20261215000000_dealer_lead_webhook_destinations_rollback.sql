@@ -4,6 +4,7 @@
 -- This deletes the saved HubSpot URL and the delivery history. Leads, the
 -- Zapier hooks and every other table are untouched.
 begin;
+drop function if exists public.claim_dealer_lead_webhook_resend(uuid, text, uuid, integer);
 drop table if exists public.dealer_lead_webhook_destination_deliveries;
 drop table if exists public.dealer_lead_webhook_destination_audit;
 drop table if exists public.dealer_lead_webhook_destinations;
