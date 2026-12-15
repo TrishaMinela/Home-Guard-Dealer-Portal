@@ -7,7 +7,8 @@ function fixture(missing = '') {
   const writes: object[] = []
   const admin = { from(table: string) {
     const query = {
-      eq() { return query }, select() { return query },
+      eq() { return query }, select() { return query }, order() { return query },
+      range() { return { data: Array.from({ length: 26 }, () => ({ status: 'missing' })) } },
       maybeSingle() { return { data: table === missing ? null : {} } },
       single() { return { data: {} } },
       upsert(value: object) { writes.push(value); return {} },
@@ -17,11 +18,11 @@ function fixture(missing = '') {
   } } as unknown as Parameters<typeof lpSettings>[0]
   return { admin, writes }
 }
-test('LP requires all memberships, correct dealer and active record', async () => {
+test('LP requires HGI and access-manager memberships, correct dealer and active record', async () => {
   const { admin } = fixture()
   assert.equal((await lpSettings(admin, undefined, EUROTECH, { action: 'read' })).status, 401)
   assert.equal((await lpSettings(admin, 'mock', 'psw', { action: 'read' }, actor)).status, 403)
-  for (const missing of ['billing_internal_admins', 'billing_access_managers', 'dealers']) {
+  for (const missing of ['billing_access_managers', 'dealers']) {
     const db = fixture(missing)
     assert.equal((await lpSettings(db.admin, 'mock', EUROTECH, { action: 'disable' }, actor)).status, 403)
     assert.equal(db.writes.length, 0)
@@ -41,4 +42,16 @@ test('LP settings fail closed and enabling is separate', async () => {
   assert.equal((writes[1] as { enabled: boolean }).enabled, true)
   assert.equal((await run({ action: 'disable' })).status, 200)
   assert.equal((writes[2] as { enabled: boolean }).enabled, false)
+})
+test('Super Admin without a billing admin row can read history, other roles cannot', async () => {
+  const history = { action: 'history', page: 0, filter: 'missing' }
+  const db = fixture('billing_internal_admins')
+  const result = await lpSettings(db.admin, 'mock', EUROTECH, history, actor)
+  assert.equal(result.status, 200)
+  assert.equal(result.rows?.length, 25)
+  assert.equal(result.more, true)
+  assert.equal(db.writes.length, 0)
+  assert.equal((await lpSettings(db.admin, 'mock', EUROTECH, { action: 'read' }, actor)).status, 200)
+  assert.equal((await lpSettings(fixture('billing_access_managers').admin, 'mock', EUROTECH, history, actor)).status, 403)
+  assert.equal((await lpSettings(db.admin, 'mock', EUROTECH, { ...history, page: -1 }, actor)).status, 400)
 })
