@@ -1,3 +1,4 @@
+import { isPswOperator, pswOneTimeTest, windowOpen } from './pswOneTimeTest.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { authorizeHgiAdmin } from './authorizeHgiAdmin.js'
@@ -10,8 +11,7 @@ import { checkWebhookHost, postWebhookJson } from './safeWebhookTransport.js'
 // existing /api/dealer-door-builder-webhook function (?resource=hubspot), so
 // no new Vercel function is added. Super Admin only. Saves, removes and turns
 // on/off Prairie Home Alliance's direct HubSpot webhook, and validates an address
-// (dry run: URL rules + DNS lookup, nothing sent). The only request it ever sends
-// to the webhook is a Super Admin's confirmed resend of one needs-review/failed lead.
+// (dry run: URL rules + DNS lookup, nothing sent). The isolated PSW test below never enables normal delivery.
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
 type RequestBody = { action?: unknown; dealerId?: unknown; webhookUrl?: unknown; enabled?: unknown; confirm?: unknown; deliveryId?: unknown }
@@ -66,6 +66,10 @@ export async function handleDealerHubSpotWebhook(request: IncomingMessage, respo
   const dealerId = typeof body.dealerId === 'string' ? body.dealerId : parsedUrl.searchParams.get('dealerId') ?? ''
   const authorization = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  if (body.action === 'psw-test-check' || body.action === 'psw-test-send') {
+    const test = await pswOneTimeTest(admin, authorization, body)
+    return send(response, test.status, test.body)
+  }
   const result = await executeHubSpotWebhookRequest({
     method: request.method,
     dealerId,
@@ -83,5 +87,9 @@ export async function handleDealerHubSpotWebhook(request: IncomingMessage, respo
     checkHost: (host) => checkWebhookHost(host),
     post: postWebhookJson,
   })
+  if (request.method === 'GET' && result.status === 200 && result.body.available === true && windowOpen(process.env)) {
+    const actor = await authorizeHgiAdmin(authorization)
+    if (actor.authorized && await isPswOperator(admin, actor.userId)) result.body.pswTestAvailable = true
+  }
   return send(response, result.status, result.body)
 }
