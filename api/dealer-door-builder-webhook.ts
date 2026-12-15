@@ -1,3 +1,4 @@
+import { lpSettings, type LpBody } from './_lib/leadPerfection.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { authorizeDoorBuilderWebhookManager } from './_lib/authorizeHgiAdmin.js'
@@ -7,7 +8,7 @@ import { createSupabaseDoorBuilderWebhookStore, type WebhookAdminClient } from '
 import { handleDealerHubSpotWebhook } from './_lib/dealerHubSpotWebhookHandler.js'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
-type RequestBody = { action?: string; dealerId?: string; webhookUrl?: unknown; contact?: unknown; submissionId?: unknown; confirm?: unknown }
+type RequestBody = LpBody & { action?: string; dealerId?: string; webhookUrl?: unknown; contact?: unknown; submissionId?: unknown; confirm?: unknown }
 
 const MAX_BODY_BYTES = 8 * 1024
 const EXPECTED_PROJECT_REF = 'udbcnpjtwhmjzpjjhoph'
@@ -84,6 +85,14 @@ export default async function handler(request: IncomingMessage, response: JsonRe
   const dealerId = body.dealerId ?? parsedUrl.searchParams.get('dealerId') ?? ''
   const authorization = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  if (parsedUrl.searchParams.get('resource') === 'lp') {
+    if (request.method !== 'POST') return send(response, 405, {})
+    if (process.env.VITE_SUPABASE_URL !== supabaseUrl || new URL(supabaseUrl).origin !== 'https://udbcnpjtwhmjzpjjhoph.supabase.co') return send(response, 503, {})
+    try {
+      const result = await lpSettings(admin, authorization, dealerId, body)
+      return send(response, result.status, result)
+    } catch { return send(response, 503, {}) }
+  }
   const key = encryptionKey()
   const result = await executeDoorBuilderWebhookRequest({
     method: request.method,
