@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "codex/psw-hubspot-one-shot": false } },
   "crons": [
     {
       "path": "/api/cron-openai-provider-sync",

@@ -28,7 +28,7 @@ type Destination = {
 }
 type Delivery = { id: string; submissionId: string; attemptNumber: number; deliveryStatus: string; httpStatus: number | null; errorCode: string | null; attemptedAt: string; needsReview?: boolean; resentFromDeliveryId?: string | null; canResend?: boolean }
 type Validation = { valid: boolean; pinnedHost?: string; maskedUrl?: string; message: string }
-type ApiResponse = { available?: boolean; storageReady?: boolean; encryptionConfigured?: boolean; destination?: Destination | null; deliveries?: Delivery[]; needsReview?: Delivery[]; failed?: Delivery[]; validation?: Validation; notice?: string; error?: string }
+type ApiResponse = { pswTestAvailable?: boolean; deliveryStatus?: string; httpStatus?: number | null; available?: boolean; storageReady?: boolean; encryptionConfigured?: boolean; destination?: Destination | null; deliveries?: Delivery[]; needsReview?: Delivery[]; failed?: Delivery[]; validation?: Validation; notice?: string; error?: string }
 
 function result(row: Delivery) {
   const label = row.deliveryStatus === 'needs_review' || row.needsReview ? 'Needs review' : row.deliveryStatus === 'failed' ? 'Failed' : row.deliveryStatus === 'succeeded' ? 'Accepted' : row.deliveryStatus === 'attempting' ? 'In progress' : row.deliveryStatus
@@ -85,6 +85,9 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
   const [resendText, setResendText] = useState('')
   const [validation, setValidation] = useState<Validation | null>(null)
   const [error, setError] = useState('')
+  const [testReady, setTestReady] = useState(false)
+  const [testLocked, setTestLocked] = useState(false)
+  const [testText, setTestText] = useState('')
   const [notice, setNotice] = useState('')
 
   const load = useCallback(async () => {
@@ -108,6 +111,30 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
       setDraft(''); setConfirmText(''); setConfirmRemove(false); setResendRow(null); setResendText('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : fallback)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runTest(send: boolean) {
+    if (busy || testLocked || !state?.pswTestAvailable || state.destination?.enabled !== false) return
+    if (send && (!testReady || testText !== 'SEND HGI-PSW-1215 ONCE')) return
+    if (send) setTestLocked(true)
+    setBusy(true); setError(''); setNotice(''); setTestReady(false)
+    try {
+      const command = send ? { action: 'psw-test-send', confirm: testText } : { action: 'psw-test-check' }
+      const result = await request(ENDPOINT, { method: 'POST', body: JSON.stringify({ dealerId, ...command }) })
+      if (send) {
+        const http = result.httpStatus ? ' · HTTP ' + result.httpStatus : ''
+        setNotice(result.deliveryStatus === 'succeeded' ? result.notice + http : '')
+        if (result.deliveryStatus !== 'succeeded') setError('Check the test with Ianne. Do not retry.' + http)
+        await load()
+      } else {
+        setTestReady(true)
+        setNotice(result.notice ?? '')
+      }
+    } catch {
+      setError(send ? 'Test outcome unconfirmed. Check the ledger with Ianne. Do not retry.' : 'Test unavailable. Check the approved window, destination and ledger.')
     } finally {
       setBusy(false)
     }
@@ -146,6 +173,19 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
       {notice && <div className="portal-alert portal-alert--success" role="status">{notice}</div>}
       {!state && !error ? <div className="data-state">Loading HubSpot webhook…</div> : (
         <section className="door-builder-webhook__panel">
+          {state?.pswTestAvailable && destination && !enabled && !notReady && (
+            <section className="door-builder-webhook__main">
+              <h4>One-time PSW test · HGI-PSW-1215</h4>
+              <p>One synthetic peoriasiding submission to HubSpot only. Keep normal delivery off. Confirm Ianne is ready before sending.</p>
+              <button type="button" className="button button--outline" disabled={busy || testLocked} onClick={() => void runTest(false)}>Check saved test destination</button>
+              {testReady && !testLocked && <>
+                <label>Type SEND HGI-PSW-1215 ONCE
+                  <input autoComplete="off" value={testText} onChange={event => setTestText(event.target.value)} />
+                </label>
+                <button type="button" className="button button--primary" disabled={busy || testText !== 'SEND HGI-PSW-1215 ONCE'} onClick={() => void runTest(true)}>Send one synthetic test</button>
+              </>}
+            </section>
+          )}
           <form className="door-builder-webhook__main" onSubmit={save}>
             <label htmlFor={`${id}-url`}>HubSpot webhook address
               <input id={`${id}-url`} type="text" inputMode="url" autoComplete="off" spellCheck={false} maxLength={2048} value={draft} placeholder={destination?.maskedUrl ?? 'https://…'} onChange={(event) => setDraft(event.target.value)} disabled={notReady} />
@@ -175,7 +215,7 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
           {state && !notReady && (
             <div className={`portal-alert${reviewCount + failedCount ? '' : ' portal-alert--success'}`} role="status" id="hubspot-attention">
               {reviewCount + failedCount
-                ? `Needs attention: ${reviewCount} needs review, ${failedCount} failed. These leads are still saved in Supabase and were sent to Zapier.`
+                ? `Needs attention: ${reviewCount} needs review, ${failedCount} failed. Review the delivery history before taking action.`
                 : 'No HubSpot deliveries need attention.'}
             </div>
           )}
@@ -195,7 +235,7 @@ export function DealerHubSpotWebhook({ dealerId }: { dealerId: string }) {
           {!!failedCount && (
             <div className="door-builder-webhook__review" id="hubspot-failed">
               <h4>Failed ({failedCount})</h4>
-              <p className="door-builder-webhook__hint">HubSpot did not accept these (for example a rejected request, a redirect, or a connection that never went through). They were not retried further automatically. A failed delivery can be resent once after you confirm.</p>
+              <p className="door-builder-webhook__hint">HubSpot did not accept these (for example a rejected request, a redirect, or a connection that never went through). They were not retried further automatically. Only eligible deliveries can be resent after confirmation.</p>
               <table className="door-builder-webhook__history">
                 <thead><tr><th>When</th><th>Submission</th><th>Attempt</th><th>Result</th><th>What happened</th><th></th></tr></thead>
                 <tbody>{state!.failed!.map((row) => (
