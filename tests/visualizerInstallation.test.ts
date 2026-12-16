@@ -43,7 +43,7 @@ async function open(hash: string, query: string, width = 1440) {
   const blocked: string[] = []
   // Only external hosts. A catch-all route breaks Vite's dynamic harness import.
   await context.route(/https:\/\/example\.supabase\.co\/.*/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
-  await context.route(/hgidoorbuilder\.com|zapier\.com|hubspot\.com|leadperfection|api\.openai\.com/i, (route) => {
+  await context.route(/https?:\/\/([^/]+\.)?(hgidoorbuilder\.com|hooks\.zapier\.com|hubspot\.com|leadperfection\.com|api\.openai\.com)\//i, (route) => {
     blocked.push(route.request().url())
     return route.abort()
   })
