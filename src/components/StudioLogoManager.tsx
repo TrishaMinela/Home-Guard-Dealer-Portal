@@ -41,6 +41,7 @@ export type StudioLogoActions = {
   removeSecondary: () => void
   removeCustomWhite: () => void
   restoreOriginal: () => void
+  chooseFromLibrary: (slot: LogoSlot) => void
 }
 
 type Props = {
@@ -287,6 +288,7 @@ export function StudioLogoManager(props: Props) {
   const urlFor: Record<LogoSlot, string | null> = { primary: dealer.logo_url ?? null, secondary: dealer.logo_secondary_url ?? null }
   const uploadFor = (slot: LogoSlot) => (slot === 'primary' ? actions.uploadPrimary : actions.uploadSecondary)
   const accept = (slot: LogoSlot) => (slot === 'primary' ? 'image/png,image/jpeg,image/webp,image/svg+xml' : 'image/png,image/jpeg,image/webp')
+  const libraryLabel = 'Choose from Media Library'
 
   const tileThumb = (slot: LogoSlot) => (
     <span className="studio-tile__thumb" style={{ background: areaBackground(draftDealer, placement) }}>
@@ -335,6 +337,11 @@ export function StudioLogoManager(props: Props) {
             </label>
           ) : null}
         </div>
+        {slots.filter((slot) => !files[slot]).map((slot) => (
+          <button key={slot} type="button" className="button button--outline studio-tile__library" onClick={() => actions.chooseFromLibrary(slot)}>
+            {libraryLabel}{singleLogo || slots.length === 1 ? '' : slot === 'primary' ? ' for Logo 1' : ' for Logo 2'}
+          </button>
+        ))}
         {uploading ? <p className="studio-note" role="status">Working on your logo…</p> : null}
         {props.removalNotice ? <p className="studio-note" role="status">{props.removalNotice}</p> : null}
 
@@ -348,7 +355,10 @@ export function StudioLogoManager(props: Props) {
                 <>
                   <div className="studio-slot__head">
                     {pair ? <strong>{SLOT_LABEL[slot]}</strong> : <span />}
-                    <label className="button button--outline studio-slot__replace">Replace logo<input type="file" accept={accept(slot)} hidden onChange={uploadFor(slot)} /></label>
+                    <div className="studio-slot__sources">
+                      <label className="button button--outline studio-slot__replace">Replace logo<input type="file" accept={accept(slot)} hidden onChange={uploadFor(slot)} /></label>
+                      <button type="button" className="button button--outline" onClick={() => actions.chooseFromLibrary(slot)}>{libraryLabel}</button>
+                    </div>
                   </div>
                   <ColorRow
                     slot={slot}
