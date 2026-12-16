@@ -4,8 +4,9 @@
  * A dealer pastes that code on their own website. This module does not record parent domains.
  */
 
-export const DOOR_BUILDER_PRODUCTION_ORIGIN = 'https://www.hgidoorbuilder.com'
-export const EMBED_SCRIPT_PATH = '/door-builder-v1.js'
+import { DOOR_BUILDER_PRODUCTION_ORIGIN, EMBED_SCRIPT_PATH, isEmbedDealerSlug } from '../../../shared/embedAvailability.js'
+
+export { DOOR_BUILDER_PRODUCTION_ORIGIN, EMBED_SCRIPT_PATH, isEmbedDealerSlug }
 export const PSW_DEALER_SLUG = 'psw'
 export const EMBED_IFRAME_TITLE = 'Find and customize your door'
 
@@ -21,9 +22,6 @@ export const PSW_SOURCE_BRANDS = [
 export type PswSourceBrand = (typeof PSW_SOURCE_BRANDS)[number]['id']
 
 const PSW_SOURCE_IDS: ReadonlySet<string> = new Set(PSW_SOURCE_BRANDS.map((brand) => brand.id))
-
-/** Matches the Door Builder embed slug check: one lowercase path segment, no slashes. */
-const EMBED_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export type InstallGuide = { id: string; title: string; text: string }
 
@@ -56,10 +54,6 @@ export const EMBED_INSTALL_SHARED_NOTE =
 export function doorBuilderBase(base?: string) {
   const value = (base?.trim() || DOOR_BUILDER_PRODUCTION_ORIGIN).replace(/\/+$/, '')
   return value
-}
-
-export function isEmbedDealerSlug(slug: string) {
-  return slug.length > 0 && slug.length <= 63 && slug !== 'embed' && EMBED_SLUG_PATTERN.test(slug)
 }
 
 export function dealerUsesPswSource(slug: string) {
