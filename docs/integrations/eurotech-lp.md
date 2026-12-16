@@ -58,7 +58,13 @@ Two existing Zapier routes can also receive an Euro-Tech quote. Neither was chan
 1. The shared Home Guard Zapier hook. Door Builder sends every dealer’s quote there, including Euro-Tech.
 2. Euro-Tech’s own Door Builder hook in `dealer_door_builder_webhooks`. It is verified, the host is `hooks.zapier.com`, and it had 2 successful test deliveries on 16 December 2026.
 
-Before direct Lead Perfection delivery is turned on, someone must confirm in Zapier that neither Zap creates a Lead Perfection record, and decide whether to keep the email notification Zap.
+Before direct Lead Perfection delivery is turned on, someone must confirm in Zapier that neither Zap creates a Lead Perfection record, and decide whether to keep the email notification Zap. Sending the quote email by itself does not answer that question. Lead Perfection could still create a record if it reads Euro-Tech’s info@ inbox, or if one of these Zaps also posts to Lead Perfection.
+
+Ask Pedro whether Lead Perfection automatically imports leads from Euro-Tech’s info@ email inbox.
+
+Still open with Lead Perfection: written confirmation that an optional field should be left out when it has no value, which UTM names they expect (Door Builder sends content and term only; the Portal lead record can also hold source, medium, and campaign), and whether they treat LogNumber as a duplicate.
+
+The proposed SQL does not create, change, or drop `media_assets` or the Media Library deletion trigger on `storage.objects`. Those objects come from the separate Media Library proposal, commit `521f31d`. Rolling the Lead Perfection file back removes only the Lead Perfection tables, view, and claim function.
 
 ## Proposed marketing opt-in (not active)
 
