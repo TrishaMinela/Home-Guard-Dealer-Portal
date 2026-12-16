@@ -102,7 +102,14 @@ export async function deleteMediaAsset(asset: MediaAsset): Promise<MediaActionRe
   if (!decision.allowed || !asset.path) return { ok: false, message: decision.reason }
   const supabase = await client()
   const removed = await supabase.storage.from('dealer-logos').remove([asset.path])
-  if (removed.error) return { ok: false, message: 'The file could not be deleted. It is still in storage.' }
+  if (removed.error) {
+    return {
+      ok: false,
+      message: /in use/i.test(removed.error.message)
+        ? 'This image is in use and cannot be deleted. It is still in storage.'
+        : 'The file could not be deleted. It is still in storage.',
+    }
+  }
   if (asset.metadataId) {
     await supabase.from('media_assets').delete().eq('id', asset.metadataId)
   }
@@ -138,6 +145,25 @@ export async function replaceMediaAsset(asset: MediaAsset, file: File): Promise<
     }
   }
   const removed = await supabase.storage.from('dealer-logos').remove([asset.path])
-  if (removed.error) return { ok: true, message: 'The new file is saved. The previous unused file could not be removed and may still be listed.' }
+  if (removed.error) {
+    if (asset.metadataId) {
+      await supabase.from('media_assets').update({
+        object_path: asset.path,
+        public_url: asset.publicUrl,
+        filename: asset.filename,
+        mime_type: asset.mime,
+        byte_size: asset.bytes,
+        width: asset.width,
+        height: asset.height,
+      }).eq('id', asset.metadataId)
+    }
+    await supabase.storage.from('dealer-logos').remove([nextPath])
+    return {
+      ok: false,
+      message: /in use/i.test(removed.error.message)
+        ? 'This image is in use and cannot be replaced. The current file is unchanged.'
+        : 'The current file could not be replaced. It is unchanged.',
+    }
+  }
   return { ok: true, message: 'Replaced the unused library file. Placements that already use another URL are unchanged.' }
 }

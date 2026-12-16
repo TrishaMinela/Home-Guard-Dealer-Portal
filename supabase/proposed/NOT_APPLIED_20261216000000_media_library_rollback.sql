@@ -13,6 +13,32 @@
 
 begin;
 
+-- Drop the usage guard before the banner column and the functions it calls.
+drop trigger if exists media_library_guard_storage on storage.objects;
+drop policy if exists "In-use library images cannot be removed" on storage.objects;
+drop policy if exists "In-use library images cannot be replaced" on storage.objects;
+
+do $media_guard_rollback$
+begin
+  if to_regclass('public.dealers') is not null then
+    drop trigger if exists media_library_guard_dealer_references on public.dealers;
+  end if;
+  if to_regclass('public.home_guard_settings') is not null then
+    drop trigger if exists media_library_guard_hgi_references on public.home_guard_settings;
+  end if;
+  if to_regclass('public.marketing_banner_templates') is not null then
+    drop trigger if exists media_library_guard_banner_references on public.marketing_banner_templates;
+  end if;
+end
+$media_guard_rollback$;
+
+drop function if exists public.media_library_guard_storage();
+drop function if exists public.media_library_guard_reference();
+drop function if exists public.media_library_object_in_use(text);
+drop function if exists public.media_library_lock_references(text[]);
+drop function if exists public.media_library_object_name(text);
+drop function if exists public.media_library_is_library_name(text);
+
 drop policy if exists "Dealer admins can upload their own library images" on storage.objects;
 drop policy if exists "Dealer admins can replace their own library images" on storage.objects;
 drop policy if exists "Dealer admins can delete their own library images" on storage.objects;

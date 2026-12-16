@@ -17,6 +17,11 @@
 -- SVG stays excluded. dealer-logos allows PNG, JPEG, and WebP only, and the Portal
 -- does not sanitize SVG.
 --
+-- A library file that is referenced by a logo, main HGI branding, or a banner cannot
+-- be deleted, overwritten, or renamed. The check is a trigger plus restrictive storage
+-- policies, so it applies to a direct storage request, not only the Portal screen.
+-- Existing logo files outside library/ are unchanged.
+--
 -- Rollback: NOT_APPLIED_20261216000000_media_library_rollback.sql
 
 begin;
@@ -381,6 +386,281 @@ begin
   grant update (library_image_url) on table public.marketing_banner_templates to authenticated;
 end
 $media_banners$;
+
+-- MEDIA_LIBRARY_GUARD_BEGIN
+-- Server-side protection for library/ files only. Canonical logo.png files are not covered
+-- here; replacing those is the existing logo upload behavior.
+
+create or replace function public.media_library_is_library_name(p_name text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select pg_catalog.lower(coalesce(p_name, '')) ~ '^(main-hgi|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp)$';
+$$;
+
+create or replace function public.media_library_object_name(p_url text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select (pg_catalog.regexp_match(
+    pg_catalog.lower(pg_catalog.btrim(coalesce(p_url, ''))),
+    '^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/dealer-logos/((?:main-hgi|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:png|jpe?g|webp))(?:\?v=[0-9]+)?$'
+  ))[1];
+$$;
+
+-- Locks one library object at a time, in path order, so a delete and a placement save cannot pass each other.
+create or replace function public.media_library_lock_references(p_urls text[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+set row_security = off
+as $$
+declare
+  v_name text;
+begin
+  for v_name in
+    select distinct public.media_library_object_name(u.url)
+    from pg_catalog.unnest(coalesce(p_urls, array[]::text[])) as u(url)
+    where public.media_library_object_name(u.url) is not null
+    order by 1
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtext('hgi-media-library'),
+      pg_catalog.hashtext(v_name)
+    );
+    if not exists (
+      select 1
+      from storage.objects as object
+      where object.bucket_id = 'dealer-logos'
+        and pg_catalog.lower(object.name) = v_name
+    ) then
+      raise exception 'That library image is no longer available.'
+        using errcode = '42501';
+    end if;
+  end loop;
+end;
+$$;
+
+revoke all on function public.media_library_lock_references(text[]) from public;
+
+create or replace function public.media_library_object_in_use(p_name text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+set row_security = off
+as $$
+declare
+  v_name text := pg_catalog.lower(coalesce(p_name, ''));
+  v_banner boolean := false;
+begin
+  if v_name = '' or not public.media_library_is_library_name(v_name) then
+    return false;
+  end if;
+  if exists (
+    select 1
+    from public.dealers as dealer
+    where public.media_library_object_name(dealer.logo_url) = v_name
+       or public.media_library_object_name(dealer.logo_source_url) = v_name
+       or public.media_library_object_name(dealer.logo_light_url) = v_name
+       or public.media_library_object_name(dealer.logo_black_url) = v_name
+       or public.media_library_object_name(dealer.logo_generated_light_url) = v_name
+       or public.media_library_object_name(dealer.logo_generated_black_url) = v_name
+       or public.media_library_object_name(dealer.logo_secondary_url) = v_name
+       or public.media_library_object_name(dealer.logo_secondary_source_url) = v_name
+       or public.media_library_object_name(dealer.logo_secondary_light_url) = v_name
+       or public.media_library_object_name(dealer.logo_secondary_black_url) = v_name
+       or public.media_library_object_name(dealer.logo_secondary_generated_light_url) = v_name
+       or public.media_library_object_name(dealer.logo_secondary_generated_black_url) = v_name
+  ) then
+    return true;
+  end if;
+  if to_regclass('public.home_guard_settings') is not null and exists (
+    select 1
+    from public.home_guard_settings as settings
+    where public.media_library_object_name(settings.logo_url) = v_name
+       or public.media_library_object_name(settings.logo_source_url) = v_name
+       or public.media_library_object_name(settings.logo_light_url) = v_name
+       or public.media_library_object_name(settings.logo_black_url) = v_name
+       or public.media_library_object_name(settings.logo_generated_light_url) = v_name
+       or public.media_library_object_name(settings.logo_generated_black_url) = v_name
+  ) then
+    return true;
+  end if;
+  if to_regclass('public.marketing_banner_templates') is not null
+     and exists (
+       select 1
+       from pg_catalog.pg_attribute as attribute
+       join pg_catalog.pg_class as relation on relation.oid = attribute.attrelid
+       join pg_catalog.pg_namespace as namespace on namespace.oid = relation.relnamespace
+       where namespace.nspname = 'public'
+         and relation.relname = 'marketing_banner_templates'
+         and attribute.attname = 'library_image_url'
+         and attribute.attisdropped = false
+     )
+  then
+    execute 'select exists (select 1 from public.marketing_banner_templates where public.media_library_object_name(library_image_url) = $1)'
+      into v_banner
+      using v_name;
+    if v_banner then
+      return true;
+    end if;
+  end if;
+  return false;
+end;
+$$;
+
+revoke all on function public.media_library_object_in_use(text) from public, anon;
+grant execute on function public.media_library_object_in_use(text) to authenticated, service_role;
+
+create or replace function public.media_library_guard_storage()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.bucket_id is distinct from 'dealer-logos'
+     or not public.media_library_is_library_name(old.name) then
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtext('hgi-media-library'),
+    pg_catalog.hashtext(pg_catalog.lower(old.name))
+  );
+
+  if tg_op = 'UPDATE' and (
+    new.bucket_id is distinct from old.bucket_id
+    or pg_catalog.lower(new.name) is distinct from pg_catalog.lower(old.name)
+  ) then
+    raise exception 'A library image cannot be moved or renamed.'
+      using errcode = '42501';
+  end if;
+
+  if public.media_library_object_in_use(old.name) then
+    raise exception 'This library image is in use and cannot be deleted or replaced.'
+      using errcode = '42501';
+  end if;
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.media_library_guard_storage() from public;
+grant execute on function public.media_library_guard_storage() to authenticated, service_role, anon;
+
+drop trigger if exists media_library_guard_storage on storage.objects;
+create trigger media_library_guard_storage
+before update or delete on storage.objects
+for each row
+execute function public.media_library_guard_storage();
+
+-- These policies are restrictive, so a broader Home Guard admin policy cannot override them.
+create policy "In-use library images cannot be removed"
+on storage.objects
+as restrictive
+for delete
+to authenticated, service_role
+using (
+  bucket_id is distinct from 'dealer-logos'
+  or not public.media_library_is_library_name(name)
+  or not public.media_library_object_in_use(name)
+);
+
+create policy "In-use library images cannot be replaced"
+on storage.objects
+as restrictive
+for update
+to authenticated, service_role
+using (
+  bucket_id is distinct from 'dealer-logos'
+  or not public.media_library_is_library_name(name)
+  or not public.media_library_object_in_use(name)
+)
+with check (
+  bucket_id is distinct from 'dealer-logos'
+  or not public.media_library_is_library_name(name)
+  or not public.media_library_object_in_use(name)
+);
+
+create or replace function public.media_library_guard_reference()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_urls text[] := array[]::text[];
+begin
+  if tg_table_name = 'dealers' then
+    v_urls := array[
+      new.logo_url, new.logo_source_url, new.logo_light_url, new.logo_black_url,
+      new.logo_generated_light_url, new.logo_generated_black_url,
+      new.logo_secondary_url, new.logo_secondary_source_url, new.logo_secondary_light_url, new.logo_secondary_black_url,
+      new.logo_secondary_generated_light_url, new.logo_secondary_generated_black_url
+    ];
+  elsif tg_table_name = 'home_guard_settings' then
+    v_urls := array[
+      new.logo_url, new.logo_source_url, new.logo_light_url, new.logo_black_url,
+      new.logo_generated_light_url, new.logo_generated_black_url
+    ];
+  elsif tg_table_name = 'marketing_banner_templates' then
+    v_urls := array[new.library_image_url];
+  end if;
+  perform public.media_library_lock_references(v_urls);
+  return new;
+end;
+$$;
+
+revoke all on function public.media_library_guard_reference() from public;
+grant execute on function public.media_library_guard_reference() to authenticated, service_role;
+
+do $media_guard_triggers$
+begin
+  if to_regclass('public.dealers') is not null then
+    drop trigger if exists media_library_guard_dealer_references on public.dealers;
+    create trigger media_library_guard_dealer_references
+    before insert or update on public.dealers
+    for each row
+    execute function public.media_library_guard_reference();
+  end if;
+  if to_regclass('public.home_guard_settings') is not null then
+    drop trigger if exists media_library_guard_hgi_references on public.home_guard_settings;
+    create trigger media_library_guard_hgi_references
+    before insert or update on public.home_guard_settings
+    for each row
+    execute function public.media_library_guard_reference();
+  end if;
+  if to_regclass('public.marketing_banner_templates') is not null
+     and exists (
+       select 1 from information_schema.columns
+       where table_schema = 'public'
+         and table_name = 'marketing_banner_templates'
+         and column_name = 'library_image_url'
+     )
+  then
+    drop trigger if exists media_library_guard_banner_references on public.marketing_banner_templates;
+    create trigger media_library_guard_banner_references
+    before insert or update on public.marketing_banner_templates
+    for each row
+    execute function public.media_library_guard_reference();
+  end if;
+end
+$media_guard_triggers$;
+-- MEDIA_LIBRARY_GUARD_END
 
 -- home_guard_settings_logo_files_check is installed on HGI Portal Dev. The first alternative
 -- below is that live check. The library/ alternative is the only addition. If the check is
