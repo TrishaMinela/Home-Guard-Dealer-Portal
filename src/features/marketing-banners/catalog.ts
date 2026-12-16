@@ -133,6 +133,12 @@ export type RemoteBannerInput = {
   imageHeight?: number | null
   placement?: unknown
   placementVerified?: boolean | null
+  /** Public dealer-logos URL when the template references a library file instead of a private copy. */
+  libraryImageUrl?: string | null
+}
+
+export function bannerUsesStoredArtwork(slot: number): boolean {
+  return !RESTORED_ORIGINAL_SLOTS.has(slot)
 }
 
 export type ResolvedMarketingBanner = {
@@ -180,7 +186,8 @@ function mergeBanner(definition: MarketingBannerDefinition, remote: RemoteBanner
   const fallback = fixtureBanner(definition)
   if (!remote) return fallback
   const placement = normalizePlacement(remote.placement) ?? definition.placement
-  const storedImage = remote.imageUrl?.trim() ?? ''
+  const libraryImage = remote.libraryImageUrl?.trim() ?? ''
+  const storedImage = libraryImage || remote.imageUrl?.trim() || ''
   const useStoredImage = storedImage.length > 0 && !RESTORED_ORIGINAL_SLOTS.has(definition.slot)
   const imageUrl = useStoredImage ? storedImage : fallback.imageUrl
   const imageSource = useStoredImage ? 'storage' as const : 'fixture' as const

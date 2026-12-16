@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import {
+  assignMarketingBannerLibraryImage,
   loadMarketingBanners,
   saveMarketingBannerImage,
   saveMarketingBannerPlacement,
   type BannerSaveResult,
 } from '../../features/marketing-banners/bannerStore.ts'
+import { bannerUsesStoredArtwork } from '../../features/marketing-banners/catalog.ts'
+import type { MediaAsset } from '../../features/media-library/catalog.ts'
+import { MediaLibraryPicker } from '../../features/media-library/MediaLibraryPicker'
 import { type BannerLibraryData, type ResolvedMarketingBanner } from '../../features/marketing-banners/catalog.ts'
 import { marketingBannerFilename } from '../../features/marketing-banners/filename.ts'
 import { dealerLogoVariants, SAMPLE_BANNER_LOGOS, type DealerLogoSource } from '../../features/marketing-banners/logos.ts'
@@ -26,6 +30,8 @@ type MarketingBannerAdminEditorProps = {
   loadBanners?: () => Promise<BannerLibraryData>
   savePlacement?: typeof saveMarketingBannerPlacement
   saveImage?: typeof saveMarketingBannerImage
+  assignLibraryImage?: typeof assignMarketingBannerLibraryImage
+  libraryAssets?: MediaAsset[]
 }
 
 type LogoChoice = { id: string; label: string; url: string; dealerSlug: string; kind: 'sample' | 'dealer' }
@@ -46,6 +52,8 @@ export function MarketingBannerAdminEditor({
   loadBanners = loadMarketingBanners,
   savePlacement = saveMarketingBannerPlacement,
   saveImage = saveMarketingBannerImage,
+  assignLibraryImage = assignMarketingBannerLibraryImage,
+  libraryAssets,
 }: MarketingBannerAdminEditorProps) {
   const [library, setLibrary] = useState<BannerLibraryData | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -60,6 +68,7 @@ export function MarketingBannerAdminEditor({
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [downloading, setDownloading] = useState<'png' | 'jpeg' | null>(null)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const stageRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ mode: DragMode; pointerId: number; startX: number; startY: number; origin: BannerPlacement } | null>(null)
 
@@ -199,6 +208,47 @@ export function MarketingBannerAdminEditor({
     }
   }
 
+  async function applyLibraryImage(asset: MediaAsset) {
+    if (!banner) return
+    setLibraryOpen(false)
+    if (!bannerUsesStoredArtwork(banner.slot)) {
+      setError('Banners 1 and 5 keep the standard Home Guard artwork, so a library image is not applied to them.')
+      return
+    }
+    const url = asset.publicUrl ?? ''
+    if (!url) {
+      setError('Choose a PNG, JPEG, or WebP that is already stored in the Portal logo library.')
+      return
+    }
+    setUploading(true)
+    setError('')
+    setMessage('')
+    let width = asset.width ?? 0
+    let height = asset.height ?? 0
+    if (width < 1 || height < 1) {
+      try {
+        const image = await loadDrawableImage(url)
+        width = image.naturalWidth
+        height = image.naturalHeight
+      } catch {
+        setUploading(false)
+        setError('The library image could not be measured, so it was not applied. The template was not copied.')
+        return
+      }
+    }
+    const result = await assignLibraryImage({ slot: banner.slot, url, width, height })
+    if (report(result)) {
+      setLibrary((current) => current && ({
+        ...current,
+        templates: current.templates.map((item) => item.slot === banner.slot
+          ? { ...item, imageUrl: url, imageSource: 'storage', width, height }
+          : item),
+      }))
+      setMessage(`Banner ${banner.slot} now uses the library image. The file was not uploaded again.`)
+    }
+    setUploading(false)
+  }
+
   async function download(format: 'png' | 'jpeg') {
     if (!banner || !placement || !logo) return
     setDownloading(format)
@@ -273,8 +323,11 @@ export function MarketingBannerAdminEditor({
         onNudge={nudge}
         onSave={() => void save()}
         onUpload={(file) => void upload(file)}
+        onChooseLibrary={() => setLibraryOpen(true)}
+        libraryEnabled={bannerUsesStoredArtwork(banner.slot)}
         onDownload={(format) => void download(format)}
       /> : null}
+      <MediaLibraryPicker open={libraryOpen} scope={{ kind: 'super' }} purpose="banner" assets={libraryAssets} onClose={() => setLibraryOpen(false)} onSelect={(asset) => void applyLibraryImage(asset)} />
     </div>
   )
 }
@@ -305,6 +358,8 @@ function EditorPanel({
   onNudge,
   onSave,
   onUpload,
+  onChooseLibrary,
+  libraryEnabled,
   onDownload,
 }: {
   banner: ResolvedMarketingBanner
@@ -332,6 +387,8 @@ function EditorPanel({
   onNudge: (event: KeyboardEvent<HTMLElement>, mode: DragMode) => void
   onSave: () => void
   onUpload: (file: File | undefined) => void
+  onChooseLibrary: () => void
+  libraryEnabled: boolean
   onDownload: (format: 'png' | 'jpeg') => void
 }) {
   const width = natural?.width ?? banner.width
@@ -354,8 +411,10 @@ function EditorPanel({
           {uploading ? 'Uploading…' : banner.imageSource === 'storage' ? 'Replace template image' : 'Upload template image'}
           <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => { onUpload(event.target.files?.[0]); event.target.value = '' }} />
         </label>
+        <button className="button button--outline" type="button" disabled={uploading || !libraryEnabled} onClick={onChooseLibrary}>Choose from Media Library</button>
         <button className="button button--primary" type="button" disabled={saving} onClick={onSave}>{saving ? 'Saving…' : 'Save this banner'}</button>
       </div>
+      {libraryEnabled ? null : <p className="mbl-help">Banners 1 and 5 keep the standard Home Guard artwork, so a library image is not applied to them. Upload still replaces the stored file without changing that artwork.</p>}
       <div ref={stageRef} className="mbl-stage" onPointerMove={onMoveDrag} onPointerUp={onEndDrag} onPointerCancel={onEndDrag}>
         <img className="mbl-stage__image" src={banner.imageUrl} alt="" onLoad={(event) => onNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
         {logoBox && logoUrl ? (

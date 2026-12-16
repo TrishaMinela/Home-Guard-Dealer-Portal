@@ -8,11 +8,13 @@ export const DEALER_NAVIGATION: readonly DealerNavItem[] = [
   { label: 'Leads', path: '/leads', icon: 'users', adminOnly: false },
   { label: 'Marketing Tools', path: '/marketing', icon: 'megaphone', adminOnly: false },
   { label: 'Company Profile', path: '/company', icon: 'building', adminOnly: true },
+  // Dealer Admins only, and the page lists this dealership alone. Dealer Members keep the pages they already have.
+  { label: 'Media Library', path: '/media', icon: 'images', adminOnly: true },
   { label: 'Settings', path: '/settings', icon: 'settings', adminOnly: true },
 ]
 
 /** Dealer admin and configuration screens. `/company` also covers `/company/branding` (Website Branding Studio). */
-export const DEALER_ADMIN_ONLY_PATHS = ['/company', '/settings'] as const
+export const DEALER_ADMIN_ONLY_PATHS = ['/company', '/media', '/settings'] as const
 
 /** Fail closed: anything other than an explicit Dealer Admin is treated as a Dealer Member. */
 export function isDealerAdmin(role: string | null | undefined): role is 'dealer_admin' {

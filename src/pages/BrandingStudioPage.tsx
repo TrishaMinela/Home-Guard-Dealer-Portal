@@ -6,6 +6,9 @@ import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSetti
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
 import { StudioLogoManager } from '../components/StudioLogoManager'
+import { logoAssignmentPlan, type MediaLibraryScope } from '../features/media-library/catalog'
+import { MediaLibraryPicker } from '../features/media-library/MediaLibraryPicker'
+import type { MediaAsset } from '../features/media-library/catalog'
 import { VISUALIZER_BASE_URL, getDealerVisualizerUrl } from '../config/visualizer'
 import { MAIN_HGI_DEFAULT_COLORS, mainHgiChanges, mainHgiPreviewDealer } from '../features/main-hgi-branding/mainHgiBranding'
 import { defaultLogoChoice, locationsForPlacement, logoChoiceAvailable, logoDimensions, placementOf, publishedLogoDraft, sameLocations, simplePlacement, LOGO_PLACEMENT_LABEL, type LogoPlacementChoice } from '../features/branding-studio/logoPlacement'
@@ -179,6 +182,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const saveInFlight = useRef(false)
   const [removal, setRemoval] = useState<{ file: File; originalUrl: string; removedUrl: string; reason: string; png: Blob } | null>(null)
   const [removalNotice, setRemovalNotice] = useState('')
+  const [librarySlot, setLibrarySlot] = useState<'primary' | 'secondary' | null>(null)
   const [uploading, setUploading] = useState(false)
   const [primaryLinkDraft, setPrimaryLinkDraft] = useState<string | null>(null)
   const [secondaryLinkDraft, setSecondaryLinkDraft] = useState<string | null>(null)
@@ -1011,6 +1015,49 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     setAppearanceDraft((current) => patchTextColor(current === undefined ? dealer.door_builder_appearance ?? null : current, hex))
   }
 
+  const libraryScope: MediaLibraryScope = isMain
+    ? { kind: 'main-hgi' }
+    : mode === 'dealer'
+      ? { kind: 'dealer', dealerId: dealer.id, dealerName: dealer.company_name }
+      : { kind: 'super' }
+
+  async function assignExistingLogo(asset: MediaAsset) {
+    if (!librarySlot) return
+    const plan = logoAssignmentPlan({
+      mode,
+      dealerId: dealer.id,
+      slot: librarySlot,
+      url: asset.publicUrl ?? asset.url,
+      current: dealer,
+    })
+    if (!plan.ok) { setError(plan.message); return }
+    setUploading(true)
+    setError('')
+    try {
+      if (plan.mode === 'main') {
+        await writeMain(plan.changes)
+        onDealerUpdated({ ...dealer, logo_url: plan.changes.logo_url })
+      } else if (plan.mode === 'admin') {
+        const { error: updateError } = await supabase.from('dealers').update({ [plan.column]: plan.url }).eq('id', dealer.id)
+        if (updateError) throw updateError
+        onDealerUpdated({ ...dealer, [plan.column]: plan.url })
+      } else {
+        const { error: saveError } = await supabase.rpc(plan.rpc, plan.args)
+        if (saveError) throw saveError
+        const column = librarySlot === 'primary' ? 'logo_url' : 'logo_secondary_url'
+        onDealerUpdated({ ...dealer, [column]: asset.publicUrl ?? asset.url })
+      }
+      setLibrarySlot(null)
+      setMessage('Logo updated from the Media Library. The file was not uploaded again.')
+    } catch (saveError) {
+      const text = saveError instanceof Error ? saveError.message : ''
+      setError(/22023|23514|logo folder|logo_files_check/i.test(text)
+        ? 'That image can be used here after the media library database update. It was not copied.'
+        : 'The Media Library image could not be saved. It was not uploaded again.')
+    }
+    setUploading(false)
+  }
+
   const editor = (
     <>
       {panel === 'logos' && (
@@ -1041,6 +1088,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
               removeSecondary: () => void removeSecondaryLogo(),
               removeCustomWhite: () => void removeCustomLightLogo(),
               restoreOriginal: () => void restoreOriginalLogo(),
+              chooseFromLibrary: (slot) => setLibrarySlot(slot),
             }}
             onChoice={setChoice}
             onWidth={setWidth}
@@ -1062,6 +1110,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         ) : <p>Appearance settings are available to dealer admins.</p>
       )}
       {removal && <LogoBackgroundDialog originalUrl={removal.originalUrl} removedUrl={removal.removedUrl} reason={removal.reason} busy={uploading} onAccept={() => void acceptTransparentLogo()} onKeep={() => void keepOriginalLogo()} onCancel={dismissRemoval} />}
+      <MediaLibraryPicker open={librarySlot != null} scope={libraryScope} purpose="logo" onClose={() => setLibrarySlot(null)} onSelect={(asset) => void assignExistingLogo(asset)} />
       <div className="branding-studio__sheet-actions">
         <button type="button" className="button button--outline" onClick={discard} disabled={!canWrite || !dirty || saving}>Discard Changes</button>
         <button type="button" className="button button--primary" onClick={() => void saveAll()} disabled={!canWrite || !dirty || saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
