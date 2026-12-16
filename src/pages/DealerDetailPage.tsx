@@ -12,6 +12,8 @@ import { DealerDetailSectionNav } from '../components/DealerDetailSectionNav'
 import { DealerCrmIntegrations } from '../components/DealerCrmIntegrations'
 import { DoorBuilderLeadWebhook } from '../components/DoorBuilderLeadWebhook'
 import { DealerHubSpotWebhook, HUBSPOT_DEALER_SLUGS } from '../components/DealerHubSpotWebhook'
+import { VisualizerInstallation } from '../features/visualizer-install/VisualizerInstallation'
+import type { EmbedAvailabilityState } from '../features/visualizer-install/embedAvailability'
 import { DealerSetupChecklist } from '../components/DealerSetupChecklist'
 import { DealerManagementHub } from '../components/DealerManagementHub'
 import { DealerVisualizerLink } from '../components/DealerVisualizerLink'
@@ -37,6 +39,7 @@ type DealerDetailPageProps = {
   crmPreview?: ComponentProps<typeof DealerCrmIntegrations>['preview']
   marketingPreview?: DealerAccount
   userPreview?: ComponentProps<typeof DealerUserAccess>['previewUsers']
+  availabilityPreview?: EmbedAvailabilityState
 }
 
 function formatDate(date: string) {
@@ -99,6 +102,7 @@ export function DealerDetailPage({
   crmPreview,
   marketingPreview,
   userPreview,
+  availabilityPreview,
 }: DealerDetailPageProps) {
   const { dealerId } = useParams()
   const location = useLocation()
@@ -515,6 +519,9 @@ export function DealerDetailPage({
           )}
           <p className="dd-note">Approving replaces the public Door Builder address. Rejecting leaves the current address in place. This does not change logos or lead delivery.</p>
         </section>
+        )}
+        {sectionPath === 'visualizer' && (
+          <VisualizerInstallation dealer={dealer} availabilityPreview={availabilityPreview} />
         )}
         {sectionPath === 'access' && (canManageDealerUsers ? (<>
           <InviteLinkRequestPanel onResolved={() => setAccessListVersion((version) => version + 1)} />

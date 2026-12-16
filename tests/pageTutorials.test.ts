@@ -191,9 +191,9 @@ test('Leads walkthroughs explain contacts vs submissions and name both export bu
 
 test('Company Profile covers Company Details, Website Branding Studio and Website Address; Team Management joins when its tab exists', () => {
   const without = pageTutorialFor('dealer_admin', '/company')!.steps.map((step) => step.title)
-  assert.deepEqual(without, ['Company Details', 'Website Branding Studio', 'Website Address'])
+  assert.deepEqual(without, ['Company Details', 'Website Branding Studio', 'Website Address', 'Installation code'])
   const withTab = pageTutorialFor('dealer_admin', '/company', '', '', { hasTeamTab: true })!.steps.map((step) => step.title)
-  assert.deepEqual(withTab, ['Company Details', 'Website Branding Studio', 'Website Address', 'Team Management'])
+  assert.deepEqual(withTab, ['Company Details', 'Website Branding Studio', 'Website Address', 'Installation code', 'Team Management'])
   assert.equal(pageTutorialFor('member', '/company'), null)
   // The Team Management tab itself, however it is routed.
   for (const [path, search, hash] of [['/company/team', '', ''], ['/company/team-management', '', ''], ['/company', '?tab=team', ''], ['/company', '', '#team-management']] as const) {
@@ -468,7 +468,7 @@ test('the real Team Management tab: Company Profile lists its step, and /company
   await pageButton(page).waitFor({ timeout: 15000 })
   await pageButton(page).click()
   await popup(page).waitFor()
-  assert.deepEqual(await stepTitlesOf(page), ['Company Details', 'Website Branding Studio', 'Website Address', 'Team Management'])
+  assert.deepEqual(await stepTitlesOf(page), ['Company Details', 'Website Branding Studio', 'Website Address', 'Installation code', 'Team Management'])
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Team Management' }).first().click()
   await page.waitForURL('**/company/team')
