@@ -188,6 +188,12 @@ async function shot(page: Page, name: string) {
 
 async function metricValues(page: Page) {
   const cards = page.locator('.metric-card')
+  await cards.first().waitFor()
+  // The em dash is the loading placeholder. The Recent Contacts heading is on the page before counts finish.
+  await page.waitForFunction(() => {
+    const nodes = [...document.querySelectorAll('.metric-card strong')]
+    return nodes.length > 0 && nodes.every((node) => node.textContent?.trim() !== '—')
+  })
   const values: Record<string, string> = {}
   for (let index = 0; index < await cards.count(); index += 1) {
     values[(await cards.nth(index).locator('p').innerText()).trim()] = (await cards.nth(index).locator('strong').innerText()).trim()

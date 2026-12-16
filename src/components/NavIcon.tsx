@@ -62,6 +62,13 @@ export function NavIcon({ name }: NavIconProps) {
         <path d="M3 3v5h5M12 7v5l3 2" />
       </>
     ),
+    images: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <circle cx="8.5" cy="10" r="1.4" />
+        <path d="m21 15.5-4.2-4.2L8 19" />
+      </>
+    ),
     palette: (
       <>
         <path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.8-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2Z" />

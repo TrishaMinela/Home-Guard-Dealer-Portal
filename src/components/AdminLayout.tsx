@@ -20,6 +20,7 @@ import { AdminDoorStylesPage } from '../pages/AdminDoorStylesPage'
 import { AdminDoorStyleDetailPage } from '../pages/AdminDoorStyleDetailPage'
 import { DealerDetailPage, LegacyDealerEditRedirect } from '../pages/DealerDetailPage'
 import { AdminMarketingBannersPage } from '../pages/AdminMarketingBannersPage'
+import { MediaLibraryPage } from '../pages/MediaLibraryPage'
 import type { AdminDealer } from '../types/admin'
 import { adminAccountInitial, adminRoleLabel } from './adminAccount'
 import { NavIcon } from './NavIcon'
@@ -314,6 +315,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
             <h2 className="admin-nav__label">System</h2>
             {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/marketing-banners" onClick={closeMenu}><NavIcon name="megaphone" /><span>Marketing Banners</span></NavLink>}
             {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/branding-studio" onClick={closeMenu}><NavIcon name="palette" /><span>Branding Studio</span></NavLink>}
+            {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/media" onClick={closeMenu}><NavIcon name="images" /><span>Media Library</span></NavLink>}
             {isBillingAccessManager && <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/users" onClick={closeMenu}><NavIcon name="shield" /><span>User Management</span></NavLink>}
             <NavLink className={({ isActive }) => `admin-nav__link ${isActive ? 'is-active' : ''}`} to="/admin/settings" onClick={closeMenu}><NavIcon name="settings" /><span>Settings</span></NavLink>
           </div>
@@ -377,6 +379,8 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           <Route path="/admin/inventory/:category" element={<AdminInventoryCategoryPage />} />
           <Route path="/admin/users" element={isBillingAccessManager ? <InternalUsersPage /> : <Navigate to="/admin" replace />} />
           <Route path="/admin/branding-studio" element={isBillingAccessManager ? <AdminBrandingStudioPage /> : <Navigate to="/admin" replace />} />
+          {/* Super Admin gate matches Branding Studio. This shell is only mounted for a Home Guard admin, and the database also requires is_home_guard_admin(). */}
+          <Route path="/admin/media" element={isBillingAccessManager ? <MediaLibraryPage scope={{ kind: 'super' }} dealers={adminData.dealers.map((dealer) => ({ id: dealer.id, name: dealer.company_name }))} /> : <Navigate to="/admin" replace />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
           {/* Old Settings tab link; the Studio now has its own sidebar item. */}
           <Route path="/admin/settings/main-hgi-branding" element={<Navigate to="/admin/branding-studio" replace />} />

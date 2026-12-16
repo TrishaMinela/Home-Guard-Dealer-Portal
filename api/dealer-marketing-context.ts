@@ -13,6 +13,13 @@ function send(response: JsonResponse, status: number, value: unknown) {
 }
 
 export default async function handler(request: IncomingMessage, response: JsonResponse) {
+  // Same Vercel function as marketing context. The public path is /api/dealer-embed-availability.
+  // Loaded only for that path, so a failure in the embed check cannot stop Marketing Banners from starting.
+  const resource = new URL(request.url ?? '/', 'https://portal.local').searchParams.get('resource')
+  if (resource === 'embed-availability') {
+    const { handleEmbedAvailability } = await import('./_lib/embedAvailabilityHandler.js')
+    return handleEmbedAvailability(request, response)
+  }
   if (request.method !== 'GET') return send(response, 405, { error: 'Method not allowed.' })
   const authorization = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
   const access = await authorizeBillingAccessManager(authorization)

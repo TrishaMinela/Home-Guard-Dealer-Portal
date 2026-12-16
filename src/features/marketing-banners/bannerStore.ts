@@ -1,4 +1,5 @@
-import { resolveMarketingBanners, type BannerLibraryData, type RemoteBannerInput } from './catalog.ts'
+import { libraryImageUrlAllowed } from '../media-library/catalog.ts'
+import { bannerUsesStoredArtwork, resolveMarketingBanners, type BannerLibraryData, type RemoteBannerInput } from './catalog.ts'
 import type { BannerPlacement } from './placement.ts'
 import { normalizePlacement } from './placement.ts'
 
@@ -38,9 +39,18 @@ export async function loadMarketingBanners(): Promise<BannerLibraryData> {
       .select('slot,headline,image_path,image_width,image_height,placement,placement_verified')
       .order('slot')
     if (error || !data) return resolveMarketingBanners(null)
+    const libraryLinks = await supabase.from('marketing_banner_templates').select('slot, library_image_url')
+    const libraryBySlot = new Map<number, string>()
+    if (!libraryLinks.error && libraryLinks.data) {
+      for (const row of libraryLinks.data as Array<{ slot: number; library_image_url: string | null }>) {
+        if (row.library_image_url) libraryBySlot.set(row.slot, row.library_image_url)
+      }
+    }
     const rows = await Promise.all((data as BannerRow[]).map(async (row) => {
       let imageUrl: string | null = null
       if (row.image_path) {
+        // Private bucket. The signed link is only for this Portal session. It is not saved as a logo URL,
+        // and the bucket is not made public. A published logo has to be a public dealer-logos file.
         const signed = await supabase.storage.from('marketing-banner-templates').createSignedUrl(row.image_path, 60 * 30)
         imageUrl = signed.data?.signedUrl ?? null
       }
@@ -52,6 +62,7 @@ export async function loadMarketingBanners(): Promise<BannerLibraryData> {
         imageHeight: row.image_height,
         placement: row.placement,
         placementVerified: row.placement_verified,
+        libraryImageUrl: libraryBySlot.get(row.slot) ?? null,
       }
       return remote
     }))
@@ -155,15 +166,62 @@ export async function saveMarketingBannerImage(input: {
       imageHeight: input.height,
     })
     if (apiResult === 'forbidden') return { ok: false, unavailable: false, message: FORBIDDEN }
-    if (apiResult === 'ok') return { ok: true, previewUrl: URL.createObjectURL(input.file) }
+    if (apiResult === 'ok') {
+      await supabase.from('marketing_banner_templates').update({ library_image_url: null }).eq('slot', input.slot)
+      return { ok: true, previewUrl: URL.createObjectURL(input.file) }
+    }
     const { error } = await supabase
       .from('marketing_banner_templates')
       .update({ image_path: path, image_width: input.width, image_height: input.height })
       .eq('slot', input.slot)
-    if (!error) return { ok: true, previewUrl: URL.createObjectURL(input.file) }
+    if (!error) {
+      await supabase.from('marketing_banner_templates').update({ library_image_url: null }).eq('slot', input.slot)
+      return { ok: true, previewUrl: URL.createObjectURL(input.file) }
+    }
     if (error.code === '42501') return { ok: false, unavailable: false, message: FORBIDDEN }
     return { ok: false, unavailable: true, message: UNAVAILABLE }
   } catch {
     return { ok: false, unavailable: true, message: UNAVAILABLE }
+  }
+}
+
+const LIBRARY_REFERENCE = 'A banner can reference a library image after the media library database update. The file was not copied.'
+
+/** Points a banner at an image that is already stored. Does not upload or copy the file. */
+export async function assignMarketingBannerLibraryImage(input: {
+  slot: number
+  url: string
+  width: number
+  height: number
+}): Promise<BannerSaveResult> {
+  if (input.slot < 1 || input.slot > 8) return { ok: false, unavailable: false, message: 'Choose a banner from 1 to 8.' }
+  if (!bannerUsesStoredArtwork(input.slot)) {
+    return { ok: false, unavailable: false, message: 'Banners 1 and 5 keep the standard Home Guard artwork, so a library image is not applied to them.' }
+  }
+  if (!libraryImageUrlAllowed(input.url)) {
+    return { ok: false, unavailable: false, message: 'Choose a PNG, JPEG, or WebP that is already stored in the Portal logo library.' }
+  }
+  if (input.width < 1 || input.height < 1) return { ok: false, unavailable: false, message: 'The library image could not be measured.' }
+  const apiResult = await postBannerUpdate({
+    slot: input.slot,
+    libraryImageUrl: input.url,
+    imageWidth: input.width,
+    imageHeight: input.height,
+  })
+  if (apiResult === 'ok') return { ok: true }
+  if (apiResult === 'forbidden') return { ok: false, unavailable: false, message: FORBIDDEN }
+  try {
+    const supabase = await client()
+    const { error } = await supabase.from('marketing_banner_templates').update({
+      library_image_url: input.url,
+      image_width: input.width,
+      image_height: input.height,
+    }).eq('slot', input.slot)
+    if (!error) return { ok: true }
+    if (error.code === '42501') return { ok: false, unavailable: false, message: FORBIDDEN }
+    if (unavailable(error)) return { ok: false, unavailable: true, message: LIBRARY_REFERENCE }
+    return { ok: false, unavailable: true, message: LIBRARY_REFERENCE }
+  } catch {
+    return { ok: false, unavailable: true, message: LIBRARY_REFERENCE }
   }
 }

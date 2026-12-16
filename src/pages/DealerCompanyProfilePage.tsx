@@ -15,6 +15,7 @@ import {
 import { getDealerVisualizerDisplayUrl } from '../config/visualizer'
 import { isLegacyBrandingTarget, studioSectionFromValue } from '../features/branding-studio/sections'
 import { PageTitleRow } from '../components/ui'
+import { VisualizerInstallation } from '../features/visualizer-install/VisualizerInstallation'
 
 type DealerCompanyProfilePageProps = {
   dealer: DealerAccount
@@ -291,6 +292,7 @@ export function DealerCompanyProfilePage({
           </form>
         )}
       </section>
+      <VisualizerInstallation dealer={dealer} layout="dealer" />
       </div>
     </div>
   )

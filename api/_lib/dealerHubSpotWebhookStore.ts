@@ -1,3 +1,4 @@
+import { TEST_ID } from './pswOneTimeTest.js'
 import { HUBSPOT_DESTINATION_TYPE, HubSpotStorageUnavailable, PHA_HUBSPOT_PAYLOAD_FORMAT, type HubSpotAuditRecord, type HubSpotDeliveryRecord, type HubSpotDeliveryStatus, type HubSpotDestinationRecord, type HubSpotDestinationStore } from './dealerHubSpotWebhookPolicy.js'
 
 type StorageError = { code?: string; message?: string } | null
@@ -55,7 +56,7 @@ export function deliveryRecord(row: Record<string, unknown>, now = Date.now()): 
     deliveryStatus, httpStatus: status(row.http_status), errorCode: text(row.error_code), attemptedAt: String(row.attempted_at),
     needsReview: deliveryStatus === 'needs_review' || (deliveryStatus === 'attempting' && Number.isFinite(lease) && lease < now),
     resentFromDeliveryId: text(row.resent_from_delivery_id),
-    canResend: text(row.error_code) !== 'FIELD_TOO_LONG',
+    canResend: row.submission_id !== TEST_ID && text(row.error_code) !== 'FIELD_TOO_LONG',
   }
 }
 

@@ -166,6 +166,19 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
     company_name: 'Other Dealer (TEST ONLY)',
     slug: 'other-dealer-test',
   },
+  'euro-install': {
+    company_name: 'Eurotech (TEST ONLY)',
+    slug: 'euro-tech',
+    primary_color: '#0B3A5B',
+    secondary_color: '#C4A35A',
+  },
+  'psw-install': {
+    company_name: 'Prairie Home Alliance (TEST ONLY)',
+    slug: 'psw',
+    logo_url: pswLike,
+    primary_color: '#1D4E89',
+    secondary_color: '#12233D',
+  },
   // Saved before the two-option Studio: the same logo in the Header AND the Hero ("Both"). Shown as Header until saved.
   both: {
     logo_header_choice: 'primary',

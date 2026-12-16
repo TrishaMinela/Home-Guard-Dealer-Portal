@@ -134,7 +134,7 @@ test('1. a Dealer Admin keeps every existing page: Dashboard, Leads, Marketing T
   await installSupabase(context, 'dealer_admin')
   const page = await context.newPage()
   await signIn(page)
-  assert.deepEqual(await sidebarItems(page), ['Dashboard', 'Leads', 'Marketing Tools', 'Company Profile', 'Settings'])
+  assert.deepEqual(await sidebarItems(page), ['Dashboard', 'Leads', 'Marketing Tools', 'Company Profile', 'Media Library', 'Settings'])
   await page.getByRole('link', { name: 'Company Profile' }).click()
   await page.getByRole('heading', { name: 'Company Profile' }).waitFor()
   assert.equal(await page.getByLabel('Company Name *').isDisabled(), false)
@@ -154,7 +154,7 @@ test('2 and 7. a Dealer Member sees only Dashboard, Leads and Marketing Tools at
     const page = await context.newPage()
     await signIn(page)
     assert.deepEqual(await sidebarItems(page), ['Dashboard', 'Leads', 'Marketing Tools'], `${width}px`)
-    for (const hidden of ['Company Profile', 'Settings', 'Website Branding Studio', 'Branding Studio']) {
+    for (const hidden of ['Company Profile', 'Settings', 'Website Branding Studio', 'Branding Studio', 'Media Library']) {
       assert.equal(await page.getByRole('link', { name: hidden, exact: true }).count(), 0, `${width}px ${hidden}`)
     }
     assert.ok(await overflow(page) <= 1, `${width}px horizontal overflow`)
@@ -341,8 +341,8 @@ test('the member rules live in one place and fail closed', async () => {
   assert.deepEqual(dealerNavigation('member').map((item) => item.label), ['Dashboard', 'Leads', 'Marketing Tools'])
   assert.deepEqual(dealerNavigation('dealer_member').map((item) => item.label), ['Dashboard', 'Leads', 'Marketing Tools'])
   assert.deepEqual(dealerNavigation(undefined).map((item) => item.label), ['Dashboard', 'Leads', 'Marketing Tools'])
-  assert.deepEqual(dealerNavigation('dealer_admin').map((item) => item.label), ['Dashboard', 'Leads', 'Marketing Tools', 'Company Profile', 'Settings'])
-  for (const path of ['/company', '/company/', '/company/branding', '/company/branding/x', '/settings', '/settings/']) {
+  assert.deepEqual(dealerNavigation('dealer_admin').map((item) => item.label), ['Dashboard', 'Leads', 'Marketing Tools', 'Company Profile', 'Media Library', 'Settings'])
+  for (const path of ['/company', '/company/', '/company/branding', '/company/branding/x', '/media', '/media/', '/settings', '/settings/']) {
     assert.equal(dealerPathAllowed('member', path), false, path)
     assert.equal(dealerPathAllowed('dealer_admin', path), true, path)
   }

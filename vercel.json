@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "codex/psw-hubspot-one-shot": false } },
   "crons": [
     {
       "path": "/api/cron-openai-provider-sync",
@@ -34,6 +35,10 @@
     {
       "source": "/api/dealer-hubspot-webhook",
       "destination": "/api/dealer-door-builder-webhook?resource=hubspot"
+    },
+    {
+      "source": "/api/dealer-embed-availability",
+      "destination": "/api/dealer-marketing-context?resource=embed-availability"
     },
     {
       "source": "/(.*)",

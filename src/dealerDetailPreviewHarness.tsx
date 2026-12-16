@@ -9,6 +9,7 @@ import { AdminMarketingBannersPage } from './pages/AdminMarketingBannersPage'
 import { AdminDealersPage } from './pages/AdminDealersPage'
 import { AdminLeadsPage } from './pages/AdminLeadsPage'
 import { DealerDetailPage } from './pages/DealerDetailPage'
+import type { EmbedAvailabilityState } from './features/visualizer-install/embedAvailability'
 import type { AdminDealer } from './types/admin'
 import type { Lead } from './types/lead'
 import './App.css'
@@ -229,6 +230,27 @@ function previewStartsOnLeads() {
   return params.get('section') === 'leads' || webhookTest === 'success' || webhookTest === 'failure'
 }
 
+function installDealers(dealers: AdminDealer[]) {
+  const params = new URLSearchParams(window.location.search)
+  const install = params.get('install')
+  if (install !== 'euro-tech' && install !== 'psw') return dealers
+  const id = params.get('dealer') ?? dealer.id
+  return dealers.map((item) => item.id === id ? {
+    ...item,
+    slug: install,
+    company_name: install === 'psw' ? 'Prairie Home Alliance (TEST ONLY)' : 'Eurotech (TEST ONLY)',
+    primary_color: install === 'psw' ? '#1D4E89' : '#0B3A5B',
+    secondary_color: install === 'psw' ? '#12233D' : '#C4A35A',
+    logo_url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="140" height="36" viewBox="0 0 140 36"><rect width="140" height="36" rx="6" fill="${install === 'psw' ? '#1D4E89' : '#0B3A5B'}"/><text x="70" y="24" text-anchor="middle" fill="#ffffff" font-size="14" font-family="Arial" font-weight="700">${install === 'psw' ? 'PSW' : 'Eurotech'}</text></svg>`)}`,
+  } : item)
+}
+
+function previewAvailability(): EmbedAvailabilityState {
+  const value = new URLSearchParams(window.location.search).get('availability')
+  if (value === 'not_released' || value === 'not_verified' || value === 'released') return value
+  return 'not_released'
+}
+
 function startPath() {
   const params = new URLSearchParams(window.location.search)
   if (params.get('path') === 'dealers') return '/admin/dealers'
@@ -252,7 +274,7 @@ export function DealerDetailPreviewHarness() {
   const outcome = requested === 'failure' || requested === 'success' ? requested : null
   const detail = (
     <DealerDetailPage
-      dealers={harnessDealers}
+      dealers={installDealers(harnessDealers)}
       isLoading={false}
       error=""
       successMessage=""
@@ -264,6 +286,7 @@ export function DealerDetailPreviewHarness() {
       crmPreview={crmPreview}
       marketingPreview={marketingPreview()}
       userPreview={userPreview}
+      availabilityPreview={previewAvailability()}
     />
   )
   return (

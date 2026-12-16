@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { authorizeHgiAdmin } from './_lib/authorizeHgiAdmin.js'
+import { libraryImageUrlAllowed } from '../src/features/media-library/catalog.js'
 import { normalizePlacement } from '../src/features/marketing-banners/placement.js'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
@@ -11,6 +12,7 @@ type Body = {
   imagePath?: string
   imageWidth?: number
   imageHeight?: number
+  libraryImageUrl?: string | null
 }
 
 const imagePathPattern = /^([1-8])\/template\.(png|jpe?g|webp)$/
@@ -28,6 +30,20 @@ async function readBody(request: IncomingMessage): Promise<Body> {
   for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
   if (chunks.reduce((total, chunk) => total + chunk.length, 0) > 32_768) throw new Error('Request is too large.')
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) as Body : {}
+}
+
+async function callerIsBillingAccessManager(authorization: string | undefined): Promise<boolean | 'unavailable'> {
+  const token = authorization?.match(/^Bearer\s+(\S+)/i)?.[1]
+  const supabaseUrl = process.env.VITE_SUPABASE_URL
+  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  if (!token || !supabaseUrl || !key) return 'unavailable'
+  const client = createClient(supabaseUrl, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const { data, error } = await client.rpc('is_billing_access_manager')
+  if (error) return 'unavailable'
+  return data === true
 }
 
 function unavailable(error: { code?: string; message?: string } | null) {
@@ -65,7 +81,26 @@ export default async function handler(request: IncomingMessage, response: JsonRe
     update.placement = placement
     update.placement_verified = body.placementVerified === true
   }
-  if (body.imagePath !== undefined || body.imageWidth !== undefined || body.imageHeight !== undefined) {
+  if (body.libraryImageUrl !== undefined && body.imagePath !== undefined) {
+    return send(response, 400, { ok: false, error: 'Save a template file or a library image, not both.' })
+  }
+  if (typeof body.libraryImageUrl === 'string') {
+    // Same Super Admin rule as Main HGI branding: Home Guard admin (already checked) and billing access manager.
+    // Existing template uploads and placements stay available to any Home Guard admin.
+    const manager = await callerIsBillingAccessManager(authorization)
+    if (manager === 'unavailable') return send(response, 500, { ok: false, error: 'Unable to verify Super Admin access.' })
+    if (!manager) return send(response, 403, { ok: false, error: 'Only a Super Admin can point a banner at a library image.' })
+    if (!libraryImageUrlAllowed(body.libraryImageUrl)) {
+      return send(response, 400, { ok: false, error: 'Choose a PNG, JPEG, or WebP that is already stored in dealer logos.' })
+    }
+    if (typeof body.imageWidth !== 'number' || typeof body.imageHeight !== 'number' || body.imageWidth < 1 || body.imageHeight < 1 || body.imageWidth > 8000 || body.imageHeight > 8000) {
+      return send(response, 400, { ok: false, error: 'The library image dimensions are not valid.' })
+    }
+    update.library_image_url = body.libraryImageUrl
+    update.image_width = Math.round(body.imageWidth)
+    update.image_height = Math.round(body.imageHeight)
+  }
+  if (body.imagePath !== undefined || (body.libraryImageUrl === undefined && (body.imageWidth !== undefined || body.imageHeight !== undefined))) {
     const match = typeof body.imagePath === 'string' ? imagePathPattern.exec(body.imagePath) : null
     if (!match || Number(match[1]) !== slot) return send(response, 400, { ok: false, error: 'The template file path is not valid for this banner.' })
     if (typeof body.imageWidth !== 'number' || typeof body.imageHeight !== 'number' || body.imageWidth < 1 || body.imageHeight < 1 || body.imageWidth > 8000 || body.imageHeight > 8000) {
@@ -98,6 +133,8 @@ export default async function handler(request: IncomingMessage, response: JsonRe
       .select('slot')
       .maybeSingle()
     if (error) {
+      const missingLibraryColumn = 'library_image_url' in update && (error.code === 'PGRST204' || error.code === '42703' || /library_image_url/i.test(error.message ?? ''))
+      if (missingLibraryColumn) return send(response, 503, { ok: false, unavailable: true, error: 'A banner can reference a library image after the media library database update. The file was not copied.' })
       if (unavailable(error)) return send(response, 503, { ok: false, unavailable: true, error: 'Banner template storage is not available yet.' })
       throw error
     }
