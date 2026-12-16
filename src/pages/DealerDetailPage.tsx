@@ -1,3 +1,4 @@
+import { LeadPerfection } from '../components/LeadPerfection'
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -464,6 +465,7 @@ export function DealerDetailPage({
           </section>
         ))}
 
+        {sectionPath === 'crm' && canManageDealerCredentials && !crmPreview && dealer.id === 'f465dcd5-018b-4f48-a814-aa6072893144' && dealer.slug === 'euro-tech' && <LeadPerfection dealerId={dealer.id} />}
         {sectionPath === 'crm' && (canManageDealerCredentials ? (
           <DealerCrmIntegrations dealerId={dealer.id} preview={crmPreview} />
         ) : (
