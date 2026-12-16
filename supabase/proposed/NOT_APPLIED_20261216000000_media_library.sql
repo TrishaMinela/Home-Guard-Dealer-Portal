@@ -34,7 +34,9 @@ create table public.media_assets (
   width integer check (width is null or width between 1 and 8000),
   height integer check (height is null or height between 1 and 8000),
   owner_kind text not null check (owner_kind in ('hgi', 'dealer')),
-  dealer_id uuid references public.dealers (id) on delete cascade,
+  -- RESTRICT, like leads, CRM, and webhook rows: deleting a dealership must not silently
+  -- drop the record of files that are still in storage. Clear these rows first.
+  dealer_id uuid references public.dealers (id) on delete restrict,
   created_by uuid default auth.uid() references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -90,7 +92,7 @@ create policy "Super Admins read the media library"
 on public.media_assets
 for select
 to authenticated
-using ((select public.is_billing_access_manager()));
+using (((select public.is_home_guard_admin()) and (select public.is_billing_access_manager())));
 
 create policy "Dealer Admins read their own media library"
 on public.media_assets
@@ -102,7 +104,7 @@ create policy "Super Admins add media library files"
 on public.media_assets
 for insert
 to authenticated
-with check ((select public.is_billing_access_manager()));
+with check (((select public.is_home_guard_admin()) and (select public.is_billing_access_manager())));
 
 create policy "Dealer Admins add their own media library files"
 on public.media_assets
@@ -114,8 +116,8 @@ create policy "Super Admins update the media library"
 on public.media_assets
 for update
 to authenticated
-using ((select public.is_billing_access_manager()))
-with check ((select public.is_billing_access_manager()));
+using (((select public.is_home_guard_admin()) and (select public.is_billing_access_manager())))
+with check (((select public.is_home_guard_admin()) and (select public.is_billing_access_manager())));
 
 create policy "Dealer Admins update their own media library"
 on public.media_assets
@@ -128,7 +130,7 @@ create policy "Super Admins delete media library rows"
 on public.media_assets
 for delete
 to authenticated
-using ((select public.is_billing_access_manager()));
+using (((select public.is_home_guard_admin()) and (select public.is_billing_access_manager())));
 
 create policy "Dealer Admins delete their own media library rows"
 on public.media_assets
@@ -205,8 +207,10 @@ using (
   )
 );
 
--- A Dealer Admin may point a logo column at another file already in their own folder,
--- including a library upload. Another dealership's folder is still rejected.
+-- A Dealer Admin may also point a logo column at a library file in their own folder.
+-- Each function keeps the filenames it accepts today (read from the live functions on
+-- HGI Portal Dev on December 16, 2026). Logo 1 does not gain Logo 2 names, and Logo 2
+-- does not gain Logo 1 names. Another dealership's folder is still rejected.
 -- Same callers, same columns, same empty-string-clears behavior.
 create or replace function public.update_my_dealer_logo_assets(
   p_dealer_id uuid,
@@ -251,7 +255,7 @@ begin
     || replace(v_host, '.', '\.')
     || '/storage/v1/object/public/dealer-logos/'
     || p_dealer_id::text
-    || '/(logo(-secondary)?(-light|-black|-source|-generated-light|-generated-black)?|library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(png|jpg|jpeg|webp)(\?v=[0-9]+)?$';
+    || '/(logo(-light|-black|-source)?|library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(png|jpg|jpeg|webp)(\?v=[0-9]+)?$';
   foreach v_url in array array[p_logo_url, p_logo_source_url, p_logo_light_url, p_logo_black_url]
   loop
     if nullif(btrim(v_url), '') is null then
@@ -323,7 +327,7 @@ begin
     || replace(v_host, '.', '\.')
     || '/storage/v1/object/public/dealer-logos/'
     || p_dealer_id::text
-    || '/(logo(-secondary)?(-light|-black|-source|-generated-light|-generated-black)?|library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(png|jpg|jpeg|webp)(\?v=[0-9]+)?$';
+    || '/(logo-secondary(-light|-black|-source)?|library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(png|jpg|jpeg|webp)(\?v=[0-9]+)?$';
   foreach v_url in array array[p_logo_secondary_url, p_logo_secondary_source_url, p_logo_secondary_light_url, p_logo_secondary_black_url]
   loop
     if nullif(btrim(v_url), '') is null then
@@ -378,8 +382,9 @@ begin
 end
 $media_banners$;
 
--- If the unapplied Main HGI branding check is already installed, also allow library files under main-hgi/.
--- Existing single-file names in that folder still match. This does not add the check when it is absent.
+-- home_guard_settings_logo_files_check is installed on HGI Portal Dev. The first alternative
+-- below is that live check. The library/ alternative is the only addition. If the check is
+-- absent, this block does nothing and does not create it.
 do $media_hgi$
 begin
   if not exists (

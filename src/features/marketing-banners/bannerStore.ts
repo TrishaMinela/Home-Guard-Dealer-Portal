@@ -49,6 +49,8 @@ export async function loadMarketingBanners(): Promise<BannerLibraryData> {
     const rows = await Promise.all((data as BannerRow[]).map(async (row) => {
       let imageUrl: string | null = null
       if (row.image_path) {
+        // Private bucket. The signed link is only for this Portal session. It is not saved as a logo URL,
+        // and the bucket is not made public. A published logo has to be a public dealer-logos file.
         const signed = await supabase.storage.from('marketing-banner-templates').createSignedUrl(row.image_path, 60 * 30)
         imageUrl = signed.data?.signedUrl ?? null
       }

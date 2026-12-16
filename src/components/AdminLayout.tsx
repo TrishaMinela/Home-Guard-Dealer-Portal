@@ -379,6 +379,7 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
           <Route path="/admin/inventory/:category" element={<AdminInventoryCategoryPage />} />
           <Route path="/admin/users" element={isBillingAccessManager ? <InternalUsersPage /> : <Navigate to="/admin" replace />} />
           <Route path="/admin/branding-studio" element={isBillingAccessManager ? <AdminBrandingStudioPage /> : <Navigate to="/admin" replace />} />
+          {/* Super Admin gate matches Branding Studio. This shell is only mounted for a Home Guard admin, and the database also requires is_home_guard_admin(). */}
           <Route path="/admin/media" element={isBillingAccessManager ? <MediaLibraryPage scope={{ kind: 'super' }} dealers={adminData.dealers.map((dealer) => ({ id: dealer.id, name: dealer.company_name }))} /> : <Navigate to="/admin" replace />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
           {/* Old Settings tab link; the Studio now has its own sidebar item. */}

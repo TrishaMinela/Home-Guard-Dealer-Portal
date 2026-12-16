@@ -1,6 +1,10 @@
 -- Rollback for NOT_APPLIED_20261216000000_media_library.sql
 -- Run this file by name. Do not run supabase db push.
 --
+-- The two logo functions below are the live definitions read from HGI Portal Dev
+-- (udbcnpjtwhmjzpjjhoph) on December 16, 2026. The home_guard_settings logo check
+-- restored below is the live check from that same read.
+--
 -- Drops the media library table, its storage policies, and the optional banner column.
 -- Restores the two dealer logo save functions to the URL checks they had before this file.
 -- Does not delete dealer-logos objects, dealer rows, or banner template files.

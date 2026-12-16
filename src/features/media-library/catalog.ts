@@ -477,7 +477,7 @@ export function logoAssignmentPlan(input: {
   if (input.mode === 'main' && input.slot === 'secondary') {
     return { ok: false, message: 'The main Door Builder uses one logo.' }
   }
-  const allowed = assignmentAllowed(input)
+  const allowed = assignmentAllowed({ ...input, slot: input.slot })
   if (!allowed.ok) return allowed
   const url = input.url.trim()
   if (input.mode === 'main') return { ok: true, mode: 'main', changes: { logo_url: url } }
@@ -512,7 +512,16 @@ export function logoAssignmentPlan(input: {
   }
 }
 
-export function assignmentAllowed(input: { mode: 'admin' | 'dealer' | 'main'; dealerId: string; url: string }): { ok: true } | { ok: false; message: string } {
+const PRIMARY_LOGO_FILE = /^logo(-light|-black|-source)?\.(png|jpe?g|webp)$/i
+const SECONDARY_LOGO_FILE = /^logo-secondary(-light|-black|-source)?\.(png|jpe?g|webp)$/i
+
+/** Same names the live dealer save functions accept, plus a library upload in that folder. */
+export function dealerSlotFileAllowed(slot: 'primary' | 'secondary', relativePath: string): boolean {
+  if (LIBRARY_FILE.test(relativePath)) return true
+  return slot === 'primary' ? PRIMARY_LOGO_FILE.test(relativePath) : SECONDARY_LOGO_FILE.test(relativePath)
+}
+
+export function assignmentAllowed(input: { mode: 'admin' | 'dealer' | 'main'; dealerId: string; slot?: 'primary' | 'secondary'; url: string }): { ok: true } | { ok: false; message: string } {
   const path = dealerLogoObjectPath(input.url)
   if (!path || !isRasterPath(path)) {
     return { ok: false, message: 'Choose a PNG, JPEG, or WebP that is already stored in the Portal logo library.' }
@@ -524,6 +533,16 @@ export function assignmentAllowed(input: { mode: 'admin' | 'dealer' | 'main'; de
   }
   if (input.mode === 'dealer') {
     if (folder !== input.dealerId) return { ok: false, message: 'Choose a file from your own dealership.' }
+    const relative = path.slice(folder.length + 1)
+    const slot = input.slot ?? 'primary'
+    if (!dealerSlotFileAllowed(slot, relative)) {
+      return {
+        ok: false,
+        message: slot === 'primary'
+          ? 'Logo 1 can use this dealership\'s Logo 1 files or a Media Library upload. Logo 2 files stay on Logo 2.'
+          : 'Logo 2 can use this dealership\'s Logo 2 files or a Media Library upload. Logo 1 files stay on Logo 1.',
+      }
+    }
     return { ok: true }
   }
   if (folder !== 'main-hgi' && !UUID.test(folder)) return { ok: false, message: 'Choose a file from Portal storage.' }

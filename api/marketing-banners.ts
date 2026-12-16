@@ -32,6 +32,20 @@ async function readBody(request: IncomingMessage): Promise<Body> {
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) as Body : {}
 }
 
+async function callerIsBillingAccessManager(authorization: string | undefined): Promise<boolean | 'unavailable'> {
+  const token = authorization?.match(/^Bearer\s+(\S+)/i)?.[1]
+  const supabaseUrl = process.env.VITE_SUPABASE_URL
+  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  if (!token || !supabaseUrl || !key) return 'unavailable'
+  const client = createClient(supabaseUrl, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const { data, error } = await client.rpc('is_billing_access_manager')
+  if (error) return 'unavailable'
+  return data === true
+}
+
 function unavailable(error: { code?: string; message?: string } | null) {
   const code = error?.code ?? ''
   const message = error?.message ?? ''
@@ -71,6 +85,11 @@ export default async function handler(request: IncomingMessage, response: JsonRe
     return send(response, 400, { ok: false, error: 'Save a template file or a library image, not both.' })
   }
   if (typeof body.libraryImageUrl === 'string') {
+    // Same Super Admin rule as Main HGI branding: Home Guard admin (already checked) and billing access manager.
+    // Existing template uploads and placements stay available to any Home Guard admin.
+    const manager = await callerIsBillingAccessManager(authorization)
+    if (manager === 'unavailable') return send(response, 500, { ok: false, error: 'Unable to verify Super Admin access.' })
+    if (!manager) return send(response, 403, { ok: false, error: 'Only a Super Admin can point a banner at a library image.' })
     if (!libraryImageUrlAllowed(body.libraryImageUrl)) {
       return send(response, 400, { ok: false, error: 'Choose a PNG, JPEG, or WebP that is already stored in dealer logos.' })
     }
