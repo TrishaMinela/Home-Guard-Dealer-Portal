@@ -279,7 +279,7 @@ test('routing: one rewrite into an existing function, the function count is unch
   const vercel = JSON.parse(readFileSync('vercel.json', 'utf8')) as { rewrites: Array<{ source: string; destination: string }> }
   assert.ok(vercel.rewrites.some((rewrite) => rewrite.source === '/api/invite-link-requests' && rewrite.destination === '/api/dealer-user-access?resource=invite-requests'))
   assert.equal(vercel.rewrites.at(-1)!.source, '/(.*)', 'the SPA fallback stays last')
-  assert.equal(readdirSync('api').filter((name) => name.endsWith('.ts')).length, 13)
+  assert.equal(readdirSync('api').filter((name) => name.endsWith('.ts')).length, 12)
   const source = readFileSync('api/dealer-user-access.ts', 'utf8')
   assert.match(source, /get\('resource'\) === 'invite-requests'\) return handleInviteLinkRequests\(request, response\)/)
 })

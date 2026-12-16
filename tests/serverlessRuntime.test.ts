@@ -109,7 +109,7 @@ test('a compiled function that still imports a .ts file is missing at Node runti
 test('every serverless function loads in Node after the Vercel-style compile', () => {
   const entries = readdirSync(apiDir).filter((file) => file.endsWith('.ts')).sort()
   assert.ok(entries.length > 0)
-  assert.ok(entries.length <= 13, `${entries.length} functions`)
+  assert.ok(entries.length <= 12, `${entries.length} functions`)
   const outDir = mkdtempSync(join(root, 'node_modules/.tmp/serverless-'))
   const failures: string[] = []
   try {

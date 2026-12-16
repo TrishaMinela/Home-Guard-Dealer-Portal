@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
-import { classifyDeleteError, deleteLibraryImage, readPreparePayload } from './_lib/mediaLibraryDelete.js'
+import { classifyDeleteError, deleteLibraryImage, readPreparePayload } from './mediaLibraryDelete.js'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
 
@@ -24,7 +24,8 @@ function bearer(authorization: string | undefined): string | null {
   return authorization?.match(/^Bearer\s+(\S+)/i)?.[1] ?? null
 }
 
-export default async function handler(request: IncomingMessage, response: JsonResponse) {
+/** POST /api/media-library. Hosted inside the marketing banners function so the deployment stays within 12 functions. */
+export async function handleMediaLibraryDelete(request: IncomingMessage, response: JsonResponse) {
   if (request.method !== 'POST') return send(response, 405, { ok: false, error: 'Method not allowed.' })
   const authorization = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
   const token = bearer(authorization)

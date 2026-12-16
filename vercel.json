@@ -41,6 +41,10 @@
       "destination": "/api/dealer-marketing-context?resource=embed-availability"
     },
     {
+      "source": "/api/media-library",
+      "destination": "/api/marketing-banners?resource=media-library"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
