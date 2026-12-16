@@ -9,7 +9,7 @@ Do not reuse that ID in another project without verification.
 
 1. Euro-Tech’s **srs_id** is **710**, confirmed by Pedro at Eurotech. It is the default and the only allowed value on `lp_settings`. Do not substitute another source id. Visit tracking is optional. Pedro said to send whatever tracking the customer’s visit already has, and not to invent campaign values when it has none. `utm_content` and `utm_term` are no longer required dealer settings. The screen does not ask for them, and a save stores null rather than a placeholder. Confirm sender Home Guard Industries, website origin, ZIP/phone conventions, Comments visibility and whether another Zap already feeds LP.
 2. Review and test `supabase/proposed/NOT_APPLIED_eurotech_lp.sql` in an authorized isolated environment. Do not apply it to HGI Portal Dev as part of this change. Applying that one file later would create the LP tables and view, restrict them to Euro-Tech, default `srs_id` to 710, and leave the UTM columns null. It inserts no settings row and turns nothing on. The first Super Admin save writes the row. Confirm anonymous and authenticated users cannot access either table and service-role claims are unique. No LP password is specified. The destination is fixed in server code. Keep Supabase service keys server-only. Obtain separate migration and deployment approvals.
-3. In Dealer Details → CRM, a Super Admin saves the approved settings disabled. Saving always disables delivery. Both Portal Supabase URLs must point to the pinned project. The Builder uses SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Verify the dealer again and keep LP_DELIVERY_ENABLED unset until authorized.
+3. In Dealer Details → CRM, a Super Admin can save the source id. Saving always stores delivery as off. The screen has no control that turns delivery on, and the API refuses an enable request. Both Portal Supabase URLs must point to the pinned project. The Builder uses SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Verify the dealer again and keep LP_DELIVERY_ENABLED unset. Turning delivery on needs a separate reviewed change.
 4. Agree on an isolated synthetic test, downstream effects (including Zapier and notifications), and an unused submission UUID. Set LP_ONLY_SUBMISSION_ID to that exact lowercase UUID before enabling either switch. Confirm separate authorization for the LP record, then enable saved settings and set the Builder server flag LP_DELIVERY_ENABLED=true only for the controlled window. Send once through the normal submission path. Disable both switches immediately after. An absent, empty, malformed or different UUID blocks delivery even if both switches are enabled. There is no unrestricted mode in this implementation. A broader rollout needs a separate code review and approval. Keep the approved UUID private until the controlled submission. The UUID gates delivery and does not verify the identity of the submitter.
 
 ## Access and reconciliation
@@ -25,17 +25,34 @@ Only HTTP 2xx with exact status OK and a numeric ID in the documented lead added
 
 The full saved snapshot is formatted as indented labels. Up to 2,000 characters go in notes. Longer details up to 8,000 go in Comments with a pointer in notes. Above 8,000 read notes then Comments. Over 10,000 or an unsafe split is held as invalid. Limits use conservative UTF-16 lengths.
 
-## Tracking and consent on the LP body
+## Tracking
 
-`eurotechLpAttribution` in `api/_lib/leadPerfection.ts` is the Portal rule for Euro-Tech’s source id, visit tracking, and consent. It does not post anything. Door Builder draft #68 still builds and posts the lead. It must follow this rule and must not copy `lp_settings.utm_content` or `lp_settings.utm_term` onto the body.
+`eurotechLpAttribution` in `api/_lib/leadPerfection.ts` builds the Euro-Tech source id and visit tracking for an LP body. It does not post anything. Door Builder draft #68 posts the lead. Empty tracking keys are left off the JSON. They are not sent as null or as an empty string. Saved dealer settings are not copied in as campaign defaults.
 
-Optional keys are left out of the JSON. They are not sent as null or as an empty string. The earlier sample used null only as a placeholder, and this same note said those placeholders were not sendable. Pedro confirmed the UTM fields are optional. The public ActiveProspect field list (updated 17 February 2026) does not list the UTM names and does not tell senders to post empty placeholders. Lead Perfection’s own API help page for LeadAdd has no field documentation. Until LP says otherwise, omit a tracking or consent key when there is no real value.
+The Portal lead record has room for `utm_source`, `utm_medium`, `utm_campaign`, and `utm_content`. It does not have a `utm_term` column. Door Builder #68 remembers and forwards only `utm_content` and `utm_term`, and only when the Euro-Tech page URL actually had that value. It does not send source, medium, or campaign. A Euro-Tech quote therefore omits those three. If a stored lead already has one of the Portal fields, that real value can be included. A blank value is omitted.
 
-The five tracking names are `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, and `utm_term`. Each is included only when the visit has a non-blank value of at most 1,000 characters. The Door Builder quote payload does not capture those values today, and `leads` has no `utm_term` column. Do not add a column or a form field in this change. A later, separate change would have to store the real query-string values before they can be forwarded.
+## Quote contact checkbox
 
-The quote form’s “I agree to be contacted about this door configuration” box is checked by default, is not read by the submit code, and is about this quote. It is not marketing consent. Do not map it, or the fact that a quote was submitted, to `HasConsent`, `CallOptIn`, `TextOptIn`, `EmailOptIn`, or their dates. Those names are optional on the ActiveProspect field list (“True if the vendor has consent”, plus separate call, text, and email opt-in flags). This code includes one only when an explicit true flag is passed in, and includes a date only alongside that true flag. Nothing in the database or the form supplies that flag yet. See the proposed follow-up at the end of this note. Do not build it here.
+Door Builder is changing the “I agree to be contacted about this door configuration” box so it starts unchecked and the real answer is stored with the lead. That answer is about this quote. It is not marketing permission.
 
-Other dealers, including Prairie Home Alliance and PSW, get no LP attribution object. Their HubSpot, Zapier, email, and Supabase paths are unchanged.
+The proposed SQL adds `leads.quote_contact_consent` with no default. Null means not captured, true means checked, and false means unchecked. The file is not applied. The live lead query does not ask for the column, because asking before the column exists would break lead lists for every dealer. On an Euro-Tech lead, the detail screen shows Checked, Unchecked, or Not captured from that field when it is present, and Not captured when it is absent. Other dealers’ lead screens do not show the line.
+
+The LP body does not receive HasConsent, CallOptIn, TextOptIn, EmailOptIn, or their dates from this checkbox. Those marketing fields are not set to yes by this code.
+
+## Proposed marketing opt-in (not active)
+
+A separate marketing checkbox is only a proposal. It is not on the form, not in the database, and not in the LP body. If Euro-Tech later wants it, add an unchecked box whose words match the permission, store the answer without a default, and ask Lead Perfection for the yes token and the date format before sending it.
+
+## Other ways an Euro-Tech lead can leave the Portal
+
+This Portal code does not post to Lead Perfection. The proposed tables do not post anywhere, and delivery defaults to off. These existing paths can still carry an Euro-Tech lead. None of them were changed:
+
+- Door Builder sends every dealer’s quote, including Euro-Tech, to the Home Guard Zapier catch hook, and to that dealer’s extra Zapier hooks when those environment values exist. Euro-Tech has no AB, WDM, or UHR extra hook in that code.
+- Dealer Details → Leads can store one Zapier catch hook per dealer in `dealer_door_builder_webhooks`. If Euro-Tech has a saved row, Door Builder also posts a copy there. This review did not open the live row.
+- Dealer Details → CRM still shows the generic CRM card (including Opta) for Euro-Tech, the same as for any dealer. A saved, enabled CRM row would deliver through that existing path.
+- The direct HubSpot card and payload are limited to Prairie Home Alliance (`psw`). Euro-Tech does not get that screen.
+- Email notifications and the public lead save stay on their current paths. They do not call Lead Perfection.
+- Door Builder’s own Lead Perfection post, behind both off switches, is the only new LP route. It is in the companion draft, not in this Portal.
 
 ## Duplicate delivery
 
@@ -62,11 +79,7 @@ No network call is part of this example. Source 710 is the confirmed Euro-Tech i
 }
 ```
 
-A visit that already has tracking adds only those keys, for example `"utm_source": "google"` and `"utm_content": "ad-a"`. An explicit email opt-in, which this form does not collect, would add `"EmailOptIn": true` and, when a real date was stored, `"EmailOptInDate"`.
-
-## Proposed consent follow-up (do not build in this change)
-
-If Euro-Tech wants marketing permission on the lead, add a separate unchecked checkbox whose words match the permission, store that answer on the lead (null when the question was not answered; do not default it), and pass only a stored true value into `eurotechLpAttribution`. Ask Lead Perfection whether the JSON value is boolean true or another token, and which date format they expect, before writing the column. Do not treat `preferred_contact_method` as an opt-in.
+A Door Builder visit that has tracking adds only the fields that visit had, for example `"utm_content": "banner"`. Source, medium, and campaign stay off that message unless a stored lead already has them. Marketing opt-in fields are not in this body.
 
 ## Isolated validation and rollback
 

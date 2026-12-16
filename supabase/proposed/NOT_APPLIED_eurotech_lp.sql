@@ -5,8 +5,12 @@
 --   * allow lp_settings for Euro-Tech f465dcd5-018b-4f48-a814-aa6072893144 only
 --   * default srs_id to 710 and reject every other source id (confirmed by Pedro at Eurotech)
 --   * leave utm_content and utm_term empty (null). Blank placeholders are rejected.
---   * grant the service role the same limited rights as before. No lead row is changed.
+--   * grant the service role the same limited rights as before
+--   * add nullable leads.quote_contact_consent (no default). Null means not captured.
+--     true means the quote checkbox was checked. false means it was unchecked.
+--     This is contact about the quote. It is not marketing consent.
 -- The first Super Admin save is what writes the Euro-Tech settings row (source 710, delivery off).
+-- That save cannot turn delivery on. The enable action is refused in the API.
 begin;
 create table public.lp_settings (
   dealer_id uuid primary key references public.dealers(id)
@@ -63,4 +67,8 @@ where l.dealer_id = 'f465dcd5-018b-4f48-a814-aa6072893144'
   and l.source = 'door_builder';
 revoke all on public.lp_reconciliation from public, anon, authenticated, service_role;
 grant select on public.lp_reconciliation to service_role;
+-- Existing rows stay null (not captured). Do not default this to true or false.
+alter table public.leads add column if not exists quote_contact_consent boolean;
+comment on column public.leads.quote_contact_consent is
+  'Door Builder quote checkbox: true checked, false unchecked, null not captured. Not marketing consent.';
 commit;

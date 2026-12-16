@@ -29,7 +29,7 @@ export function LeadPerfection({ dealerId }: { dealerId: string }) {
     {error && <p role="alert">Could not verify settings. <button onClick={() => void request('read')}>Reload</button></p>}
     {settings !== undefined && !error && <>
       <DeliveryHistory dealerId={dealerId} />
-      <p>Dealer delivery is {settings?.enabled ? 'enabled' : 'disabled'}. The Builder switch and an exact approved synthetic submission ID are also required. Saving turns delivery off.</p>
+      <p className="dd-note">Lead Perfection delivery is {settings?.enabled ? 'on' : 'off'}. This screen cannot turn it on.{settings?.enabled ? ' Use Disable delivery to turn it off.' : ''}</p>
       <p className="dd-note">Euro-Tech’s Lead Perfection source number is {EUROTECH_SRS_ID}. Saving stores that number and leaves delivery off.</p>
       <p className="dd-note">Campaign tracking from the customer’s visit is sent only when that visit already has it. This page does not fill any in. Sending a quote is not permission for marketing calls, texts, or email.</p>
       <form key={settings?.updated_at ?? 'unsaved'} onSubmit={event => {
@@ -42,11 +42,7 @@ export function LeadPerfection({ dealerId }: { dealerId: string }) {
           <button>Save disabled</button>
         </fieldset>
       </form>
-      {settings && <button disabled={busy} onClick={() => {
-        if (settings.enabled) void request('disable')
-        else if (window.confirm('Enable LP for the single synthetic submission approved on the Builder server?'))
-          void request('enable', { confirm: 'ENABLE EUROTECH LP', revision: settings.updated_at })
-      }}>{settings.enabled ? 'Disable delivery' : 'Enable saved settings'}</button>}
+      {settings?.enabled && <button disabled={busy} onClick={() => void request('disable')}>Disable delivery</button>}
     </>}
   </section>
 }

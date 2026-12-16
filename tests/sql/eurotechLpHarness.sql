@@ -34,6 +34,16 @@ do $$ declare r text; t text; begin
  assert not has_column_privilege('service_role','lp_deliveries','submission_id','UPDATE');
  assert not has_column_privilege('service_role','lp_deliveries','status','INSERT');
 end $$;
+do $$ begin
+ assert (select count(*) = 8 and count(quote_contact_consent) = 0 from public.leads);
+ assert (select column_default is null from information_schema.columns
+   where table_schema = 'public' and table_name = 'leads' and column_name = 'quote_contact_consent');
+ update public.leads set quote_contact_consent = false where submission_id = md5('1')::uuid;
+ update public.leads set quote_contact_consent = true where submission_id = md5('2')::uuid;
+ assert (select quote_contact_consent is false from public.leads where submission_id = md5('1')::uuid);
+ assert (select quote_contact_consent is true from public.leads where submission_id = md5('2')::uuid);
+ assert (select quote_contact_consent is null from public.leads where submission_id = md5('3')::uuid);
+end $$;
 set role service_role;
 do $$ declare dealer uuid := 'f465dcd5-018b-4f48-a814-aa6072893144'; i int; begin
  insert into public.lp_settings(dealer_id,updated_by) values (dealer,gen_random_uuid());

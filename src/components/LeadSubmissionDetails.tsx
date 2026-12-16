@@ -4,6 +4,9 @@ import type { Lead } from '../types/lead'
 import { formatPortalDateTime } from '../utils/dateTime'
 import { leadConfigurationImages, safeHttpUrl } from '../utils/leadAssets'
 import { asRecord, configurationTypeLabels, displayValue, lockOptionLabels, read, titleCase } from '../utils/leadConfiguration'
+import { quoteContactConsentLabel } from '../utils/quoteContactConsent'
+
+const EUROTECH_DEALER_ID = 'f465dcd5-018b-4f48-a814-aa6072893144'
 
 type LeadSubmissionDetailsProps = {
   lead: Lead
@@ -108,6 +111,9 @@ export function LeadSubmissionDetails({ lead, dealerName }: LeadSubmissionDetail
         item('State', lead.state),
         item('ZIP', lead.zip),
         item('Preferred contact method', lead.preferred_contact_method, titleCase),
+        lead.dealer_id === EUROTECH_DEALER_ID
+          ? item('Quote contact checkbox', `${quoteContactConsentLabel(lead.quote_contact_consent)}. About this quote, not marketing.`)
+          : null,
         item('Comments / notes', lead.comments),
       ]} />
       <DetailSection title="Lead" items={[

@@ -22,20 +22,11 @@ type UtmField = typeof UTM_FIELDS[number]
 export type LeadTracking = Partial<Record<UtmField, string | null | undefined>>
 
 /**
- * Marketing permission the customer actually gave. A quote request is not one of these.
- * Dates are included only with the matching true flag, and only when a real date was stored.
+ * Door Builder draft #68 forwards only these two visit fields, and only when the
+ * URL actually had them. The Portal lead row can also hold utm_source, utm_medium,
+ * and utm_campaign. utm_term is not a column on leads. Empty values are omitted.
  */
-export type ExplicitConsent = {
-  hasConsent?: boolean | null
-  consentDate?: string | null
-  consentMethod?: string | null
-  callOptIn?: boolean | null
-  callOptInDate?: string | null
-  textOptIn?: boolean | null
-  textOptInDate?: string | null
-  emailOptIn?: boolean | null
-  emailOptInDate?: string | null
-}
+export const DOOR_BUILDER_UTM_FIELDS = ['utm_content', 'utm_term'] as const
 
 export type LpAttribution = {
   srs_id: number
@@ -44,15 +35,6 @@ export type LpAttribution = {
   utm_campaign?: string
   utm_content?: string
   utm_term?: string
-  HasConsent?: true
-  ConsentDate?: string
-  ConsentMethod?: string
-  CallOptIn?: true
-  CallOptInDate?: string
-  TextOptIn?: true
-  TextOptInDate?: string
-  EmailOptIn?: true
-  EmailOptInDate?: string
 }
 
 /** Blank and missing become null. A non-string or an over-long value is invalid (undefined). */
@@ -67,45 +49,17 @@ function presentText(value: unknown, limit = 1000): string | null | undefined {
 
 /**
  * Euro-Tech fields for an LP Post body. Returns null for every other dealer.
- * Optional UTM and consent keys are omitted when absent. They are never sent as
- * null, "", or a stand-in. Settings campaign columns are not read here.
+ * A tracking key is included only when that visit has a real value. Empty
+ * values are left out. They are never sent as null, "", or a stand-in.
+ * Settings campaign columns are not read here. Marketing opt-in is not sent.
  */
-export function eurotechLpAttribution(dealerId: string, tracking: LeadTracking = {}, consent?: ExplicitConsent | null): LpAttribution | null {
+export function eurotechLpAttribution(dealerId: string, tracking: LeadTracking = {}): LpAttribution | null {
   if (dealerId !== EUROTECH) return null
   const payload: LpAttribution = { srs_id: EUROTECH_SRS_ID }
   for (const key of UTM_FIELDS) {
     const value = presentText(tracking[key])
     if (value === undefined) throw Error('Invalid tracking')
     if (value) payload[key] = value
-  }
-  if (!consent) return payload
-  const dated = (flag: boolean | null | undefined, value: string | null | undefined) => {
-    if (flag !== true) return null
-    const text = presentText(value, 100)
-    if (text === undefined) throw Error('Invalid consent')
-    return text
-  }
-  if (consent.hasConsent === true) {
-    payload.HasConsent = true
-    const consentDate = dated(true, consent.consentDate)
-    const method = dated(true, consent.consentMethod)
-    if (consentDate) payload.ConsentDate = consentDate
-    if (method) payload.ConsentMethod = method
-  }
-  if (consent.callOptIn === true) {
-    payload.CallOptIn = true
-    const callDate = dated(true, consent.callOptInDate)
-    if (callDate) payload.CallOptInDate = callDate
-  }
-  if (consent.textOptIn === true) {
-    payload.TextOptIn = true
-    const textDate = dated(true, consent.textOptInDate)
-    if (textDate) payload.TextOptInDate = textDate
-  }
-  if (consent.emailOptIn === true) {
-    payload.EmailOptIn = true
-    const emailDate = dated(true, consent.emailOptInDate)
-    if (emailDate) payload.EmailOptInDate = emailDate
   }
   return payload
 }
@@ -142,11 +96,11 @@ export async function lpSettings(admin: SupabaseClient, authorization: string | 
     const result = await store.upsert({ dealer_id: EUROTECH, enabled: false, srs_id: EUROTECH_SRS_ID,
       utm_content, utm_term, ...audit })
     if (result.error) return { status: 503 }
-  } else if (body.action === 'enable' || body.action === 'disable') {
-    const enabled = body.action === 'enable'
-    if (enabled && (body.confirm !== 'ENABLE EUROTECH LP' || typeof body.revision !== 'string')) return { status: 400 }
-    let update = store.update({ enabled, ...audit }).eq('dealer_id', EUROTECH)
-    if (enabled) update = update.eq('updated_at', body.revision)
+  } else if (body.action === 'enable') {
+    // Delivery stays off. This screen and this API cannot turn it on.
+    return { status: 400 }
+  } else if (body.action === 'disable') {
+    const update = store.update({ enabled: false, ...audit }).eq('dealer_id', EUROTECH)
     const result = await update.select('dealer_id').single()
     if (result.error || !result.data) return { status: 409 }
   } else if (body.action !== 'read') return { status: 400 }

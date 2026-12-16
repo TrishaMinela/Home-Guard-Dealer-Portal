@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { EUROTECH, EUROTECH_SRS_ID, eurotechLpAttribution, lpSettings } from '../api/_lib/leadPerfection.ts'
+import { DOOR_BUILDER_UTM_FIELDS, EUROTECH, EUROTECH_SRS_ID, eurotechLpAttribution, lpSettings } from '../api/_lib/leadPerfection.ts'
+import { quoteContactConsentLabel } from '../src/utils/quoteContactConsent.ts'
 
 const actor = async () => ({ authorized: true as const, userId: 'synthetic' })
 function fixture(missing = '') {
@@ -35,14 +36,13 @@ test('LP settings fail closed and enabling is separate', async () => {
   assert.equal((await run({ action: 'save', srs_id: 1 })).status, 400)
   assert.equal((await run({ action: 'save', srs_id: EUROTECH_SRS_ID, utm_content: 'x'.repeat(1001) })).status, 400)
   assert.equal((await run({ action: 'enable' })).status, 400)
+  assert.equal((await run({ action: 'enable', revision: 'mock', confirm: 'ENABLE EUROTECH LP' })).status, 400)
   assert.equal(writes.length, 0)
   assert.equal((await run({ action: 'save', srs_id: EUROTECH_SRS_ID })).status, 200)
   assert.equal((writes[0] as { enabled: boolean; srs_id: number }).enabled, false)
   assert.equal((writes[0] as { srs_id: number }).srs_id, 710)
-  assert.equal((await run({ action: 'enable', revision: 'mock', confirm: 'ENABLE EUROTECH LP' })).status, 200)
-  assert.equal((writes[1] as { enabled: boolean }).enabled, true)
   assert.equal((await run({ action: 'disable' })).status, 200)
-  assert.equal((writes[2] as { enabled: boolean }).enabled, false)
+  assert.equal((writes[1] as { enabled: boolean }).enabled, false)
 })
 test('Euro-Tech source id is 710 and UTM values are stored only when supplied', async () => {
   const cases: { body: Parameters<typeof lpSettings>[3]; content: string | null; term: string | null }[] = [
@@ -65,39 +65,36 @@ test('Euro-Tech source id is 710 and UTM values are stored only when supplied', 
   assert.equal((await lpSettings(other.admin, 'mock', 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', { action: 'save', srs_id: 710, utm_content: 'ad-a', utm_term: 'storm door' }, actor)).status, 403)
   assert.equal(other.writes.length, 0)
 })
-test('LP attribution keeps real tracking, omits the rest, and ignores other dealers', () => {
+test('LP attribution keeps real tracking, omits empty fields, and never adds marketing consent', () => {
   assert.equal(EUROTECH_SRS_ID, 710)
+  assert.deepEqual([...DOOR_BUILDER_UTM_FIELDS], ['utm_content', 'utm_term'])
   const none = eurotechLpAttribution(EUROTECH, {})
   assert.deepEqual(none, { srs_id: 710 })
-  assert.equal(JSON.stringify(none).includes('utm_'), false)
-  assert.equal(JSON.stringify(none).includes('Consent'), false)
-  assert.equal(JSON.stringify(none).includes('OptIn'), false)
-
+  const doorBuilderOnly = eurotechLpAttribution(EUROTECH, { utm_content: ' banner ', utm_term: '   ' })
+  assert.deepEqual(doorBuilderOnly, { srs_id: 710, utm_content: 'banner' })
+  assert.equal(JSON.stringify(doorBuilderOnly).includes('utm_term'), false)
+  assert.equal(JSON.stringify(doorBuilderOnly).includes('utm_source'), false)
   const some = eurotechLpAttribution(EUROTECH, { utm_source: ' google ', utm_medium: '', utm_campaign: null, utm_term: '   ' })
   assert.deepEqual(some, { srs_id: 710, utm_source: 'google' })
-
   const all = eurotechLpAttribution(EUROTECH, {
     utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'spring', utm_content: 'ad-a', utm_term: 'storm door',
   })
   assert.deepEqual(all, {
     srs_id: 710, utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'spring', utm_content: 'ad-a', utm_term: 'storm door',
   })
-
-  const declined = eurotechLpAttribution(EUROTECH, { utm_source: 'newsletter' }, {
-    hasConsent: false, emailOptIn: false, callOptIn: false, textOptIn: false, emailOptInDate: '2026-12-16',
-  })
-  assert.deepEqual(declined, { srs_id: 710, utm_source: 'newsletter' })
-
-  const explicit = eurotechLpAttribution(EUROTECH, { utm_content: 'ad-a' }, {
-    emailOptIn: true, emailOptInDate: ' 2026-12-16 ', callOptIn: false,
-  })
-  assert.deepEqual(explicit, { srs_id: 710, utm_content: 'ad-a', EmailOptIn: true, EmailOptInDate: '2026-12-16' })
-  assert.equal('HasConsent' in (explicit ?? {}), false)
-  assert.equal('CallOptIn' in (explicit ?? {}), false)
+  for (const body of [none, doorBuilderOnly, some, all]) {
+    const json = JSON.stringify(body)
+    assert.equal(json.includes('HasConsent'), false)
+    assert.equal(json.includes('OptIn'), false)
+    assert.equal(json.includes('Consent'), false)
+  }
   assert.throws(() => eurotechLpAttribution(EUROTECH, { utm_campaign: 'x'.repeat(1001) }))
-
   const prairie = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
-  assert.equal(eurotechLpAttribution(prairie, { utm_source: 'google', utm_content: 'ad-a' }, { hasConsent: true, emailOptIn: true }), null)
+  assert.equal(eurotechLpAttribution(prairie, { utm_source: 'google', utm_content: 'ad-a', utm_term: 'storm door' }), null)
+  assert.equal(quoteContactConsentLabel(true), 'Checked')
+  assert.equal(quoteContactConsentLabel(false), 'Unchecked')
+  assert.equal(quoteContactConsentLabel(null), 'Not captured')
+  assert.equal(quoteContactConsentLabel(undefined), 'Not captured')
 })
 test('proposed Euro-Tech SQL pins source 710, allows empty tracking, and keeps one claim per submission', () => {
   const sql = readFileSync(new URL('../supabase/proposed/NOT_APPLIED_eurotech_lp.sql', import.meta.url), 'utf8')
@@ -111,7 +108,11 @@ test('proposed Euro-Tech SQL pins source 710, allows empty tracking, and keeps o
   assert.match(harness, /unique_violation/)
   assert.match(harness, /srs_id = 710/)
   assert.match(screen, /const EUROTECH_SRS_ID = 710/)
-  assert.doesNotMatch(screen, /name="utm_content"|name="utm_term"/)
+  assert.match(screen, /cannot turn it on/)
+  assert.doesNotMatch(screen, /name="utm_content"|name="utm_term"|Enable saved settings|ENABLE EUROTECH LP/)
+  const details = readFileSync(new URL('../src/components/LeadSubmissionDetails.tsx', import.meta.url), 'utf8')
+  assert.match(details, /quoteContactConsentLabel/)
+  assert.doesNotMatch(details, /HasConsent|EmailOptIn|supabase|fetch\(/)
 })
 test('Super Admin without a billing admin row can read history, other roles cannot', async () => {
   const history = { action: 'history', page: 0, filter: 'missing' }
