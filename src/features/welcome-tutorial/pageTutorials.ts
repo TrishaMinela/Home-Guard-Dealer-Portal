@@ -77,7 +77,7 @@ export const PAGE_TUTORIALS: Record<PageKey, PageTutorial> = {
       { title: 'Company Details', text: 'Name, contact, website and address. Make changes, then choose Save Company Details.', roles: DEALER_ADMIN },
       { title: 'Website Branding Studio', text: 'Open the studio to manage logos, where they appear, and your Door Builder colors with a live preview.', roles: DEALER_ADMIN },
       { title: 'Website Address', text: 'See your current Visualizer URL and request a new one. Home Guard approves requests.', roles: DEALER_ADMIN },
-      { title: 'Installation code', text: 'Copy the standalone visualizer link or the embed code for this dealership’s website. Home Guard approves which sites may frame it.', roles: DEALER_ADMIN },
+      { title: 'Installation code', text: 'Copy the standalone visualizer link or the embed code and paste the embed into this dealership’s website.', roles: DEALER_ADMIN },
       { title: 'Team Management', text: 'Invite teammates as a Dealer Admin or Dealer Member, and resend, change or remove their access, in the Team Management tab.', roles: DEALER_ADMIN, needsTeamTab: true },
     ],
   },
@@ -177,8 +177,7 @@ export const PAGE_TUTORIALS: Record<PageKey, PageTutorial> = {
     steps: [
       { title: 'Visualizer URL', text: 'See the current address and any pending request for a new one.', roles: HGI_ALL },
       { title: 'Changing it', text: 'Edit the address from Update Dealer. Existing links should stay working, so change it carefully.', roles: HGI_ALL },
-      { title: 'Installation code', text: 'Copy the standalone link or the website embed code. The embed uses this dealer’s saved branding and is not live until the Door Builder embed release.', roles: HGI_ALL },
-      { title: 'Approved websites', text: 'Record exact HTTPS websites allowed to frame this visualizer. Saving here does not turn framing on. The Door Builder enforces that list.', roles: ['super_admin'] },
+      { title: 'Installation code', text: 'Copy the standalone link or the website embed code. The embed uses this dealer’s saved branding. The page says whether the embed is on the live Door Builder.', roles: HGI_ALL },
     ],
   },
   admin_dealer_access: {

@@ -9,7 +9,6 @@ import { AdminMarketingBannersPage } from './pages/AdminMarketingBannersPage'
 import { AdminDealersPage } from './pages/AdminDealersPage'
 import { AdminLeadsPage } from './pages/AdminLeadsPage'
 import { DealerDetailPage } from './pages/DealerDetailPage'
-import type { ManagedEmbedOrigin } from './features/visualizer-install/EmbedOriginManager'
 import type { EmbedAvailabilityState } from './features/visualizer-install/embedAvailability'
 import type { AdminDealer } from './types/admin'
 import type { Lead } from './types/lead'
@@ -248,22 +247,8 @@ function installDealers(dealers: AdminDealer[]) {
 
 function previewAvailability(): EmbedAvailabilityState {
   const value = new URLSearchParams(window.location.search).get('availability')
-  if (value === 'not_deployed' || value === 'not_verified' || value === 'domain_approval_required' || value === 'available') return value
-  return 'not_deployed'
-}
-
-function previewEmbedOrigins(): ManagedEmbedOrigin[] {
-  const params = new URLSearchParams(window.location.search)
-  if (params.get('domains') !== 'example') return []
-  const install = params.get('install') === 'psw' ? 'psw' : 'euro-tech'
-  const host = install === 'psw' ? 'https://psw.example' : 'https://eurotech.example'
-  return [{
-    id: '00000000-0000-4000-8000-0000000000aa',
-    origin: host,
-    status: 'pending_release',
-    statusLabel: 'Recorded in Portal — not enforced',
-    createdAt: '2026-12-16T13:00:00.000Z',
-  }]
+  if (value === 'not_released' || value === 'not_verified' || value === 'released') return value
+  return 'not_released'
 }
 
 function startPath() {
@@ -301,7 +286,6 @@ export function DealerDetailPreviewHarness() {
       crmPreview={crmPreview}
       marketingPreview={marketingPreview()}
       userPreview={userPreview}
-      embedOriginsPreview={previewEmbedOrigins()}
       availabilityPreview={previewAvailability()}
     />
   )

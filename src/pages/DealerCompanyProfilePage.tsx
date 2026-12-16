@@ -292,7 +292,7 @@ export function DealerCompanyProfilePage({
           </form>
         )}
       </section>
-      <VisualizerInstallation dealer={dealer} canManageDomains={false} layout="dealer" />
+      <VisualizerInstallation dealer={dealer} layout="dealer" />
       </div>
     </div>
   )

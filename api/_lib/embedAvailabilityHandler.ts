@@ -37,16 +37,16 @@ type UserClient = {
  */
 export async function handleEmbedAvailability(request: IncomingMessage, response: JsonResponse) {
   if (request.method !== 'GET') {
-    return send(response, 405, { error: 'Method not allowed.', ...AVAILABILITY_COPY.not_verified, state: 'not_verified', framingOrigins: [] })
+    return send(response, 405, { error: 'Method not allowed.', ...AVAILABILITY_COPY.not_verified, state: 'not_verified' })
   }
   const slug = new URL(request.url ?? '/', 'https://portal.local').searchParams.get('dealerSlug')?.trim() ?? ''
   const authorization = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
   const token = bearer(authorization)
-  if (!token) return send(response, 401, { error: 'Authentication required.', state: 'not_verified', ...AVAILABILITY_COPY.not_verified, framingOrigins: [] })
+  if (!token) return send(response, 401, { error: 'Authentication required.', state: 'not_verified', ...AVAILABILITY_COPY.not_verified })
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
   if (!supabaseUrl || !supabaseKey) {
-    return send(response, 200, { state: 'not_verified', ...AVAILABILITY_COPY.not_verified, framingOrigins: [] })
+    return send(response, 200, { state: 'not_verified', ...AVAILABILITY_COPY.not_verified })
   }
   const client = createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -54,7 +54,7 @@ export async function handleEmbedAvailability(request: IncomingMessage, response
   }) as unknown as UserClient
   const user = await client.auth.getUser(token)
   if (user.error || !user.data.user) {
-    return send(response, 401, { error: 'Authentication required.', state: 'not_verified', ...AVAILABILITY_COPY.not_verified, framingOrigins: [] })
+    return send(response, 401, { error: 'Authentication required.', state: 'not_verified', ...AVAILABILITY_COPY.not_verified })
   }
   const admin = await client.from('home_guard_admins').select('id').eq('user_id', user.data.user.id).maybeSingle()
   let allowed = Boolean(admin.data?.id)
@@ -68,10 +68,10 @@ export async function handleEmbedAvailability(request: IncomingMessage, response
     }
   }
   if (admin.error) {
-    return send(response, 200, { state: 'not_verified', ...AVAILABILITY_COPY.not_verified, framingOrigins: [] })
+    return send(response, 200, { state: 'not_verified', ...AVAILABILITY_COPY.not_verified })
   }
   if (!allowed) {
-    return send(response, 403, { error: 'You can check only your own dealership.', state: 'not_verified', ...AVAILABILITY_COPY.not_verified, framingOrigins: [] })
+    return send(response, 403, { error: 'You can check only your own dealership.', state: 'not_verified', ...AVAILABILITY_COPY.not_verified })
   }
   const report = await probeEmbedAvailability(slug)
   return send(response, 200, report)

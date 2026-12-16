@@ -1,14 +1,12 @@
 .viz-install { min-width: 0; }
 .viz-install__body { display: grid; gap: 18px; padding: 16px; }
-.viz-install__body > section,
-.viz-install__domains { display: grid; gap: 10px; min-width: 0; }
+.viz-install__body > section { display: grid; gap: 10px; min-width: 0; }
 .viz-install h3 { margin: 0; font-size: 14px; }
 .viz-install h4 { margin: 4px 0 0; font-size: 13px; }
 .viz-install p { margin: 0; color: var(--hg-muted, #5c6b70); font-size: 13px; line-height: 1.5; }
 .viz-install__release { display: grid; gap: 4px; }
 .viz-install__release strong { color: #3f3420; font-size: 13px; }
-.viz-install__release,
-.viz-install__domains > p:first-of-type {
+.viz-install__release {
   padding: 10px 12px;
   border: 1px solid #e4d7b4;
   border-radius: 8px;
@@ -65,15 +63,6 @@
 .viz-install__guides li { display: grid; gap: 2px; }
 .viz-install__guides strong { font-size: 13px; color: #182124; }
 .viz-install__guides span { color: var(--hg-muted, #5c6b70); font-size: 13px; line-height: 1.45; }
-.viz-install__domain-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.viz-install__domain-form .filter-field { flex: 1 1 240px; min-width: 0; }
-.viz-install__domain-form input { width: 100%; min-width: 0; }
-.viz-install__origin-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.viz-install__origin-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.viz-install__origin-list code { overflow-wrap: anywhere; }
-.viz-install__status {
-  padding: 2px 8px; border-radius: 999px; background: #fff4d6; color: #5c4310; font-size: 12px; font-weight: 600;
-}
 .viz-install__ok { color: #0d5c45; }
 .viz-install__error { color: #8d1d1d; }
 .viz-install__script code { overflow-wrap: anywhere; }

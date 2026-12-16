@@ -70,8 +70,8 @@ async function shot(locator: Locator, file: string) {
   await locator.screenshot({ path: file })
 }
 
-test('super admin euro-tech visualizer tab: standalone link, embed snippet, both previews, pending domains', async () => {
-  const { page, context, blocked } = await open('dealer-detail-preview', 'install=euro-tech&section=visualizer&domains=example')
+test('super admin euro-tech visualizer tab: standalone link, embed snippet, and both previews', async () => {
+  const { page, context, blocked } = await open('dealer-detail-preview', 'install=euro-tech&section=visualizer')
   const card = install(page)
   await card.getByRole('heading', { name: 'Visualizer Installation' }).waitFor()
   const standalone = card.getByRole('region', { name: 'Standalone Link' })
@@ -96,43 +96,22 @@ test('super admin euro-tech visualizer tab: standalone link, embed snippet, both
   assert.doesNotMatch(await card.locator('[data-availability]').innerText(), /pull request|ready to copy|ready to install|\bActive\b/i)
   assert.equal(await card.getByLabel('Source brand').count(), 0)
 
-  const domains = card.getByRole('region', { name: 'Approved website domains' })
-  assert.match(await domains.innerText(), /does not update Vercel/)
-  assert.match(await domains.innerText(), /Recorded in Portal — not enforced/)
-  assert.match(await domains.innerText(), /Do not paste it over that setting/)
-  assert.match(await domains.innerText(), /Keep every dealer key/)
-  assert.doesNotMatch(await domains.innerText(), /\bActive\b/)
-  assert.doesNotMatch(await domains.locator('pre').innerText(), /\{"euro-tech"/)
-  await domains.getByLabel('Website origin').fill('https://*.euro.example')
-  await domains.getByRole('button', { name: 'Add domain' }).click()
-  await domains.getByRole('alert').waitFor()
-  assert.match(await domains.getByRole('alert').innerText(), /Wildcards are not allowed/)
-  await domains.getByLabel('Website origin').fill('https://doors.euro.example')
-  await domains.getByRole('button', { name: 'Add domain' }).click()
-  await domains.getByText('https://doors.euro.example', { exact: true }).waitFor()
-  assert.equal(await domains.locator('.viz-install__status').count(), 2)
-  assert.match(await domains.locator('pre').innerText(), /https:\/\/eurotech\.example/)
-  assert.match(await domains.locator('pre').innerText(), /https:\/\/doors\.euro\.example/)
-  await domains.getByRole('button', { name: 'Copy merge steps' }).click()
-  const copied = await page.evaluate(() => navigator.clipboard.readText())
-  assert.match(copied, /Do not paste it over that setting/)
-  assert.match(copied, /Keep every dealer key/)
-  assert.throws(() => JSON.parse(copied))
+  assert.equal(await card.getByRole('region', { name: 'Approved website domains' }).count(), 0)
+  assert.equal(await card.getByRole('button', { name: 'Add domain' }).count(), 0)
+  assert.doesNotMatch(await card.innerText(), /domain approval|HGI_EMBED_ORIGINS|approved website/i)
   assert.deepEqual(blocked, [])
 
   if (shots) {
     await shot(standalone, `${shots}/visualizer-standalone-link.png`)
     await shot(embed, `${shots}/visualizer-embed-desktop-mobile.png`)
-    await shot(domains, `${shots}/visualizer-domain-management.png`)
   }
   await context.close()
 })
 
-test('availability states are Embed not released, Domain approval required, and Embed can be installed', async () => {
+test('availability states are Embed not released, Embed can be installed, and Availability not verified', async () => {
   for (const [state, title] of [
-    ['not_deployed', 'Embed not released'],
-    ['domain_approval_required', 'Domain approval required'],
-    ['available', 'Embed can be installed'],
+    ['not_released', 'Embed not released'],
+    ['released', 'Embed can be installed'],
     ['not_verified', 'Availability not verified'],
   ] as const) {
     const opened = await open('dealer-detail-preview', `install=euro-tech&section=visualizer&availability=${state}`)
@@ -173,12 +152,12 @@ test('psw source dropdown writes each approved source and no other dealer receiv
   await other.context.close()
 })
 
-test('dealer admin can copy their own euro-tech code, members cannot open it, and non-super-admins cannot manage domains', async () => {
+test('dealer admin can copy their own euro-tech code and members cannot open it', async () => {
   const admin = await open('dealer-portal-harness', 'role=admin&fixture=euro-install&path=/company')
   const card = install(admin.page)
   await card.getByRole('heading', { name: 'Visualizer Installation' }).waitFor()
   assert.match(await card.locator('pre code').first().innerText(), /embed\/euro-tech"/)
-  assert.match(await card.innerText(), /A Super Admin records/)
+  assert.equal(await card.getByRole('button', { name: 'Add domain' }).count(), 0)
   assert.equal(await card.getByLabel('Website origin').count(), 0)
   await admin.context.close()
 
@@ -192,7 +171,7 @@ test('dealer admin can copy their own euro-tech code, members cannot open it, an
   await locked.getByRole('heading', { name: 'Visualizer Installation' }).waitFor()
   assert.match(await locked.locator('pre code').first().innerText(), /embed\/euro-tech"/)
   assert.equal(await locked.getByRole('button', { name: 'Add domain' }).count(), 0)
-  assert.match(await locked.innerText(), /A Super Admin records/)
+  assert.match(await locked.locator('pre code').first().innerText(), /embed\/euro-tech"/)
   await limited.context.close()
 })
 
@@ -213,8 +192,8 @@ test('full installation section screenshots', async () => {
     await card.screenshot({ path: `${shots}/${file}` })
     await opened.context.close()
   }
-  await capture('dealer-detail-preview', 'install=psw&section=visualizer&domains=example', 1440, 'visualizer-installation-desktop.png')
-  await capture('dealer-detail-preview', 'install=psw&section=visualizer&domains=example', 390, 'visualizer-installation-mobile.png')
+  await capture('dealer-detail-preview', 'install=psw&section=visualizer', 1440, 'visualizer-installation-desktop.png')
+  await capture('dealer-detail-preview', 'install=psw&section=visualizer', 390, 'visualizer-installation-mobile.png')
   await capture('dealer-portal-harness', 'role=admin&fixture=psw-install&path=/company', 1440, 'visualizer-installation-dealer-admin-desktop.png')
   await capture('dealer-portal-harness', 'role=admin&fixture=psw-install&path=/company', 390, 'visualizer-installation-dealer-admin-mobile.png')
 })

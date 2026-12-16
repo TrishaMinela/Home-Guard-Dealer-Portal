@@ -13,7 +13,6 @@ import { DealerCrmIntegrations } from '../components/DealerCrmIntegrations'
 import { DoorBuilderLeadWebhook } from '../components/DoorBuilderLeadWebhook'
 import { DealerHubSpotWebhook, HUBSPOT_DEALER_SLUGS } from '../components/DealerHubSpotWebhook'
 import { VisualizerInstallation } from '../features/visualizer-install/VisualizerInstallation'
-import type { ManagedEmbedOrigin } from '../features/visualizer-install/EmbedOriginManager'
 import type { EmbedAvailabilityState } from '../features/visualizer-install/embedAvailability'
 import { DealerSetupChecklist } from '../components/DealerSetupChecklist'
 import { DealerManagementHub } from '../components/DealerManagementHub'
@@ -40,8 +39,6 @@ type DealerDetailPageProps = {
   crmPreview?: ComponentProps<typeof DealerCrmIntegrations>['preview']
   marketingPreview?: DealerAccount
   userPreview?: ComponentProps<typeof DealerUserAccess>['previewUsers']
-  /** Synthetic embed domains for the dealer-detail preview. Omit on the live page. */
-  embedOriginsPreview?: ManagedEmbedOrigin[]
   availabilityPreview?: EmbedAvailabilityState
 }
 
@@ -105,7 +102,6 @@ export function DealerDetailPage({
   crmPreview,
   marketingPreview,
   userPreview,
-  embedOriginsPreview,
   availabilityPreview,
 }: DealerDetailPageProps) {
   const { dealerId } = useParams()
@@ -525,7 +521,7 @@ export function DealerDetailPage({
         </section>
         )}
         {sectionPath === 'visualizer' && (
-          <VisualizerInstallation dealer={dealer} canManageDomains={canManageDealerCredentials} previewOrigins={canManageDealerCredentials ? embedOriginsPreview : undefined} availabilityPreview={availabilityPreview} />
+          <VisualizerInstallation dealer={dealer} availabilityPreview={availabilityPreview} />
         )}
         {sectionPath === 'access' && (canManageDealerUsers ? (<>
           <InviteLinkRequestPanel onResolved={() => setAccessListVersion((version) => version + 1)} />

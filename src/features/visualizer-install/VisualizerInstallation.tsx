@@ -2,7 +2,6 @@ import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { VISUALIZER_BASE_URL } from '../../config/visualizer'
 import { supabase } from '../../lib/supabase'
 import { readableTextOn } from '../../utils/contrast'
-import { EmbedOriginManager, type ManagedEmbedOrigin } from './EmbedOriginManager'
 import { AVAILABILITY_COPY, isEmbedAvailabilityState, type EmbedAvailabilityState } from './embedAvailability'
 import {
   EMBED_INSTALL_GUIDES,
@@ -30,10 +29,6 @@ export type VisualizerInstallDealer = {
 
 type Props = {
   dealer: VisualizerInstallDealer
-  /** Super Admin only. Dealer Admins can copy code and do not see this control. */
-  canManageDomains: boolean
-  /** In-memory domains for previews. Omit on the live page so the Portal API is used. */
-  previewOrigins?: ManagedEmbedOrigin[]
   layout?: 'admin' | 'dealer'
   /** Skip the live check. Harnesses pass a state; the signed-in Portal omits this. */
   availabilityPreview?: EmbedAvailabilityState
@@ -97,12 +92,12 @@ function EmbedPreview({ dealer, src, viewport }: { dealer: VisualizerInstallDeal
   )
 }
 
-export function VisualizerInstallation({ dealer, canManageDomains, previewOrigins, layout = 'admin', availabilityPreview }: Props) {
+export function VisualizerInstallation({ dealer, layout = 'admin', availabilityPreview }: Props) {
   const sourceId = useId()
   const slug = dealer.slug.trim()
   const psw = dealerUsesPswSource(slug)
   const [source, setSource] = useState<PswSourceBrand>('peoriasiding')
-  const [availability, setAvailability] = useState(availabilityPreview ? { ...AVAILABILITY_COPY[availabilityPreview], state: availabilityPreview, framingOrigins: [] as string[] } : null)
+  const [availability, setAvailability] = useState(availabilityPreview ? { ...AVAILABILITY_COPY[availabilityPreview], state: availabilityPreview } : null)
   const [checking, setChecking] = useState(!availabilityPreview)
   useEffect(() => {
     if (availabilityPreview) return
@@ -112,7 +107,7 @@ export function VisualizerInstallation({ dealer, canManageDomains, previewOrigin
       const token = data.session?.access_token
       if (!token) throw new Error('signed out')
       const response = await fetch(`/api/dealer-embed-availability?dealerSlug=${encodeURIComponent(slug)}`, { headers: { Authorization: `Bearer ${token}` } })
-      const payload = await response.json() as { state?: EmbedAvailabilityState; title?: string; message?: string; framingOrigins?: string[] }
+      const payload = await response.json() as { state?: EmbedAvailabilityState; title?: string; message?: string }
       return payload
     })()
       .then((payload) => {
@@ -122,12 +117,11 @@ export function VisualizerInstallation({ dealer, canManageDomains, previewOrigin
           state,
           title: payload.title || AVAILABILITY_COPY[state].title,
           message: payload.message || AVAILABILITY_COPY[state].message,
-          framingOrigins: Array.isArray(payload.framingOrigins) ? payload.framingOrigins : [],
         })
       })
       .catch(() => {
         if (!current) return
-        setAvailability({ state: 'not_verified', ...AVAILABILITY_COPY.not_verified, framingOrigins: [] })
+        setAvailability({ state: 'not_verified', ...AVAILABILITY_COPY.not_verified })
       })
       .finally(() => { if (current) setChecking(false) })
     return () => { current = false }
@@ -148,7 +142,7 @@ export function VisualizerInstallation({ dealer, canManageDomains, previewOrigin
   }
 
   return (
-    <section className={`content-card viz-install${layout === 'dealer' ? ' company-profile__card' : ''}`} aria-labelledby="visualizer-installation-title" data-dealer-slug={slug} data-can-manage-domains={canManageDomains ? 'yes' : 'no'}>
+    <section className={`content-card viz-install${layout === 'dealer' ? ' company-profile__card' : ''}`} aria-labelledby="visualizer-installation-title" data-dealer-slug={slug}>
       <div className="content-card__header">
         <h2 id="visualizer-installation-title">Visualizer Installation</h2>
         <p>Share this dealer’s visualizer as a link, or embed it on a website. Branding comes from the saved Door Builder colors and logo. The standalone page is unchanged.</p>
@@ -157,7 +151,6 @@ export function VisualizerInstallation({ dealer, canManageDomains, previewOrigin
         <p className="viz-install__release" role="status" data-availability={availability?.state ?? 'checking'}>
           <strong>{checking || !availability ? 'Checking the live Door Builder…' : availability.title}</strong>
           <span>{availability?.message}</span>
-          {availability && availability.framingOrigins.length > 0 && <span>Allowed origins: {availability.framingOrigins.join(', ')}</span>}
         </p>
         {(feedback || copyError) && <p className={copyError ? 'viz-install__error' : 'viz-install__ok'} role={copyError ? 'alert' : 'status'}>{copyError || feedback}</p>}
 
@@ -210,15 +203,6 @@ export function VisualizerInstallation({ dealer, canManageDomains, previewOrigin
           </ul>
           <p>{EMBED_INSTALL_SHARED_NOTE}</p>
         </section>
-
-        {canManageDomains ? (
-          <EmbedOriginManager dealerId={dealer.id} dealerSlug={slug} previewOrigins={previewOrigins} />
-        ) : (
-          <section className="viz-install__domains" aria-labelledby="viz-domains-locked-title">
-            <h3 id="viz-domains-locked-title">Approved website domains</h3>
-            <p>A Super Admin records the exact HTTPS websites that may frame this visualizer. Dealer Admins can copy the installation code for their own dealership. Recording a domain in the Portal does not turn framing on.</p>
-          </section>
-        )}
       </div>
     </section>
   )
