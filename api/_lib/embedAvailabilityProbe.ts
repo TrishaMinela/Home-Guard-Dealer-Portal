@@ -1,5 +1,12 @@
-import { classifyEmbedAvailability, unreachableProbe, type AvailabilityReport, type HttpProbe } from '../../src/features/visualizer-install/embedAvailability.ts'
-import { DOOR_BUILDER_PRODUCTION_ORIGIN, EMBED_SCRIPT_PATH, isEmbedDealerSlug } from '../../src/features/visualizer-install/embedInstall.ts'
+import {
+  DOOR_BUILDER_PRODUCTION_ORIGIN,
+  EMBED_SCRIPT_PATH,
+  classifyEmbedAvailability,
+  isEmbedDealerSlug,
+  unreachableProbe,
+  type AvailabilityReport,
+  type HttpProbe,
+} from '../../shared/embedAvailability.js'
 
 export type AvailabilityFetch = (url: string, init: { method: 'GET'; redirect: 'manual'; signal: AbortSignal }) => Promise<{
   status: number

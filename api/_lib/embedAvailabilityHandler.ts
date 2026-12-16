@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
+import { AVAILABILITY_COPY } from '../../shared/embedAvailability.js'
 import { probeEmbedAvailability } from './embedAvailabilityProbe.js'
-import { AVAILABILITY_COPY } from '../../src/features/visualizer-install/embedAvailability.ts'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
 
