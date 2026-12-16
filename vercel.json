@@ -37,6 +37,10 @@
       "destination": "/api/dealer-door-builder-webhook?resource=hubspot"
     },
     {
+      "source": "/api/dealer-embed-origins",
+      "destination": "/api/dealer-marketing-context?resource=embed-origins"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -12,6 +12,8 @@ import { DealerDetailSectionNav } from '../components/DealerDetailSectionNav'
 import { DealerCrmIntegrations } from '../components/DealerCrmIntegrations'
 import { DoorBuilderLeadWebhook } from '../components/DoorBuilderLeadWebhook'
 import { DealerHubSpotWebhook, HUBSPOT_DEALER_SLUGS } from '../components/DealerHubSpotWebhook'
+import { VisualizerInstallation } from '../features/visualizer-install/VisualizerInstallation'
+import type { ManagedEmbedOrigin } from '../features/visualizer-install/EmbedOriginManager'
 import { DealerSetupChecklist } from '../components/DealerSetupChecklist'
 import { DealerManagementHub } from '../components/DealerManagementHub'
 import { DealerVisualizerLink } from '../components/DealerVisualizerLink'
@@ -37,6 +39,8 @@ type DealerDetailPageProps = {
   crmPreview?: ComponentProps<typeof DealerCrmIntegrations>['preview']
   marketingPreview?: DealerAccount
   userPreview?: ComponentProps<typeof DealerUserAccess>['previewUsers']
+  /** Synthetic embed domains for the dealer-detail preview. Omit on the live page. */
+  embedOriginsPreview?: ManagedEmbedOrigin[]
 }
 
 function formatDate(date: string) {
@@ -99,6 +103,7 @@ export function DealerDetailPage({
   crmPreview,
   marketingPreview,
   userPreview,
+  embedOriginsPreview,
 }: DealerDetailPageProps) {
   const { dealerId } = useParams()
   const location = useLocation()
@@ -515,6 +520,9 @@ export function DealerDetailPage({
           )}
           <p className="dd-note">Approving replaces the public Door Builder address. Rejecting leaves the current address in place. This does not change logos or lead delivery.</p>
         </section>
+        )}
+        {sectionPath === 'visualizer' && (
+          <VisualizerInstallation dealer={dealer} canManageDomains={canManageDealerCredentials} previewOrigins={canManageDealerCredentials ? embedOriginsPreview : undefined} />
         )}
         {sectionPath === 'access' && (canManageDealerUsers ? (<>
           <InviteLinkRequestPanel onResolved={() => setAccessListVersion((version) => version + 1)} />
