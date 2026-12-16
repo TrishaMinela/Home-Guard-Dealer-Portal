@@ -37,6 +37,14 @@ test('a plain 404 and a SPA 200 without embed headers are not a deployed embed',
   assert.equal(spa.state, 'not_deployed', '200 HTML alone is the standalone shell')
 })
 
+test('a private embed page with no frame-ancestors header is not an unapproved embed', () => {
+  const report = classifyEmbedAvailability(deployedScript, probe({
+    cacheControl: 'private, no-store',
+    contentSecurityPolicy: '',
+  }))
+  assert.equal(report.state, 'not_deployed')
+})
+
 test('frame-ancestors none means the route exists and the dealer is not approved', () => {
   const report = classifyEmbedAvailability(deployedScript, probe({}))
   assert.equal(report.state, 'domain_approval_required')

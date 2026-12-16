@@ -37,6 +37,7 @@ export async function probeEmbedAvailability(slug: string, fetchImpl: Availabili
   const cached = cache.get(slug)
   if (cached && now - cached.at < CACHE_MS) return cached.report
   const origin = DOOR_BUILDER_PRODUCTION_ORIGIN
+  // Only the resizing script and the embed route. Standalone /, /:slug are not requested.
   const scriptUrl = `${origin}${EMBED_SCRIPT_PATH}`
   const embedUrl = `${origin}/embed/${slug}`
   const load = async (url: string): Promise<HttpProbe> => {

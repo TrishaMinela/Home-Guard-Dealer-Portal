@@ -145,6 +145,13 @@ export function validateEmbedOrigin(input: unknown): OriginCheck {
   if (!EMBED_ORIGIN_PATTERN.test(origin)) {
     return { ok: false, message: 'Enter an exact HTTPS origin, with no path, trailing slash, or wildcard.' }
   }
+  const portMatch = origin.match(/:(\d+)$/)
+  if (portMatch) {
+    const port = Number(portMatch[1])
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      return { ok: false, message: 'Use a port from 1 to 65535. Leave off port 443.' }
+    }
+  }
   let url: URL
   try {
     url = new URL(origin)

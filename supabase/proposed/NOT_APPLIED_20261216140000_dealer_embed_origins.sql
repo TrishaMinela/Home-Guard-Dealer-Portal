@@ -28,12 +28,19 @@ create table public.dealer_embed_origins (
   created_by uuid default auth.uid() references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   constraint dealer_embed_origins_status_check check (status = 'pending_release'),
+  -- Port, when present, is 1–65535 and not the default 443. Door Builder
+  -- rejects a port above 65535 and then denies framing for the whole dealer.
+  -- Port 0 and leading zeros fail the pattern ([1-9]…).
   constraint dealer_embed_origins_origin_check check (
     char_length(origin) between 12 and 200
     and origin ~ '^https://[a-z0-9.-]+(:[1-9][0-9]{0,4})?$'
     and origin !~ ':443$'
     and origin !~ '\*'
     and origin !~ '@'
+    and (
+      origin !~ ':[0-9]+$'
+      or (substring(origin from ':([0-9]+)$'))::integer between 1 and 65535
+    )
     and split_part(substring(origin from 9), ':', 1) !~ '^\.'
     and split_part(substring(origin from 9), ':', 1) !~ '\.$'
     and split_part(substring(origin from 9), ':', 1) !~ '\.\.'

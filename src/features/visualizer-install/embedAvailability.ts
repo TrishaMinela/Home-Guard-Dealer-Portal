@@ -64,7 +64,12 @@ function scriptDeployed(probe: HttpProbe) {
   return SCRIPT_MARKERS.every((marker) => probe.body.includes(marker))
 }
 
-/** Embed document from the dedicated route, not the standalone app’s HTML shell. */
+/**
+ * Embed document from /embed/:slug only. Standalone pages are not probed.
+ * A page with no frame-ancestors header is not an unapproved embed: the embed
+ * route is recognized only when it also sends the embed cache (private, no-store).
+ * frame-ancestors 'none' on that route means deployed but not approved.
+ */
 function embedRouteDeployed(probe: HttpProbe) {
   if (!probe.reached || probe.status !== 200) return false
   if (!headerHas(probe.contentType, 'text/html')) return false

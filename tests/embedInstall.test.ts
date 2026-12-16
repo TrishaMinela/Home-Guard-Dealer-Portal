@@ -63,6 +63,7 @@ test('origin checks accept exact HTTPS origins and reject wildcards, paths, cred
   assert.equal(validateEmbedOrigin('https://www.example.com').ok, true)
   assert.equal(validateEmbedOrigin('https://eurotech.example').ok, true)
   assert.equal(validateEmbedOrigin('https://doors.example:8443').ok, true)
+  assert.equal(validateEmbedOrigin('https://doors.example:65535').ok, true)
   const rejected = [
     'http://example.com',
     'https://*.example.com',
@@ -73,6 +74,9 @@ test('origin checks accept exact HTTPS origins and reject wildcards, paths, cred
     'https://example.com#frag',
     'https://Example.com',
     'https://example.com:443',
+    'https://example.com:0',
+    'https://example.com:65536',
+    'https://example.com:99999',
     'https://.example.com',
     'https://example..com',
     '',
