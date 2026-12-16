@@ -41,6 +41,10 @@
       "destination": "/api/dealer-marketing-context?resource=embed-origins"
     },
     {
+      "source": "/api/dealer-embed-availability",
+      "destination": "/api/dealer-marketing-context?resource=embed-availability"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

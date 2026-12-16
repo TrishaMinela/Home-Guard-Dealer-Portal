@@ -92,9 +92,8 @@ test('super admin euro-tech visualizer tab: standalone link, embed snippet, both
   for (const guide of ['WordPress', 'Elementor', 'WPBakery', 'GoHighLevel']) {
     assert.match(await embed.innerText(), new RegExp(guide))
   }
-  assert.match(await card.innerText(), /not available on production/)
-  assert.match(await card.innerText(), /pull request 71/)
-  assert.doesNotMatch(await card.innerText(), /ready to copy|ready to install/i)
+  assert.match(await card.innerText(), /Embed not released/)
+  assert.doesNotMatch(await card.locator('[data-availability]').innerText(), /pull request|ready to copy|ready to install|\bActive\b/i)
   assert.equal(await card.getByLabel('Source brand').count(), 0)
 
   const domains = card.getByRole('region', { name: 'Approved website domains' })
@@ -127,6 +126,23 @@ test('super admin euro-tech visualizer tab: standalone link, embed snippet, both
     await shot(domains, `${shots}/visualizer-domain-management.png`)
   }
   await context.close()
+})
+
+test('availability states are Embed not released, Domain approval required, and Embed can be installed', async () => {
+  for (const [state, title] of [
+    ['not_deployed', 'Embed not released'],
+    ['domain_approval_required', 'Domain approval required'],
+    ['available', 'Embed can be installed'],
+    ['not_verified', 'Availability not verified'],
+  ] as const) {
+    const opened = await open('dealer-detail-preview', `install=euro-tech&section=visualizer&availability=${state}`)
+    const card = install(opened.page)
+    await card.getByRole('heading', { name: 'Visualizer Installation' }).waitFor()
+    assert.equal(await card.locator('[data-availability]').getAttribute('data-availability'), state)
+    assert.match(await card.innerText(), new RegExp(title))
+    assert.doesNotMatch(await card.innerText(), /pull request|\bActive\b/)
+    await opened.context.close()
+  }
 })
 
 test('psw source dropdown writes each approved source and no other dealer receives one', async () => {

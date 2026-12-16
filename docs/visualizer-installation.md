@@ -26,7 +26,14 @@ Saving a domain in the Portal does **not** update Vercel and does **not** change
 
 The screen does not copy a JSON object shaped like the whole variable. The Portal cannot read the live mapping, so a one-dealer object would invite someone to paste it over the setting and drop every other dealer. It copies merge steps instead: open the current value, keep every existing key, replace only this dealer’s array, save, and redeploy.
 
-The embed route itself is not on the production `visualizer` branch until PR #71 is released. The installation screen says that. Copying the snippet before that release does not show the visualizer.
+The installation screen does not name a pull request. A signed-in Home Guard admin, or a Dealer Admin checking their own slug, calls `/api/dealer-embed-availability`. That is a read-only GET, from the server, of `https://www.hgidoorbuilder.com/door-builder-v1.js` and `https://www.hgidoorbuilder.com/embed/<slug>`, with a four-second timeout and a one-minute cache. It does not read `HGI_EMBED_ORIGINS` and it does not change Vercel.
+
+- **Embed not released:** the script is not the resizing helper, or the embed URL is a 404 or the normal site HTML. A 200 page without the embed cache (`private, no-store`) and a `frame-ancestors` header is the standalone shell, not the embed.
+- **Domain approval required:** both responses are the real embed, and `frame-ancestors` is `'none'`. A blocked frame is not treated as a missing route.
+- **Embed can be installed:** both responses are the real embed, and `frame-ancestors` lists exact `https` origins. Those origins are shown. The word Active is not used.
+- **Availability not verified:** the check timed out, the network failed, or the headers could not be read.
+
+Dealer Members do not see the section and cannot check another dealership.
 
 ## Who can do what
 
@@ -98,7 +105,7 @@ Do these in order. None of them is done by this pull request.
 3. Merge Portal PR #92 and deploy the Portal. That publishes the screen. It does not set env vars and it does not enable framing.
 4. For each approved dealer, edit the current `HGI_EMBED_ORIGINS` value: keep every existing dealer key, set only that dealer’s array, save, and redeploy the Door Builder. The Portal copy is merge steps, not a replacement document.
 
-The “embed is not available” sentence is written into the screen until a later Portal change removes it. Shipping PR #71 does not rewrite that sentence by itself.
+After the embed is deployed, the screen follows the live check. It does not keep a hardcoded “not available” sentence.
 
 ## Rollback
 

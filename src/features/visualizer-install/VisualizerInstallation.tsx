@@ -1,11 +1,12 @@
-import { useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { VISUALIZER_BASE_URL } from '../../config/visualizer'
+import { supabase } from '../../lib/supabase'
 import { readableTextOn } from '../../utils/contrast'
 import { EmbedOriginManager, type ManagedEmbedOrigin } from './EmbedOriginManager'
+import { AVAILABILITY_COPY, isEmbedAvailabilityState, type EmbedAvailabilityState } from './embedAvailability'
 import {
   EMBED_INSTALL_GUIDES,
   EMBED_INSTALL_SHARED_NOTE,
-  EMBED_RELEASE_NOTICE,
   PSW_SOURCE_BRANDS,
   dealerUsesPswSource,
   embedScriptUrl,
@@ -34,6 +35,8 @@ type Props = {
   /** In-memory domains for previews. Omit on the live page so the Portal API is used. */
   previewOrigins?: ManagedEmbedOrigin[]
   layout?: 'admin' | 'dealer'
+  /** Skip the live check. Harnesses pass a state; the signed-in Portal omits this. */
+  availabilityPreview?: EmbedAvailabilityState
 }
 
 async function copyText(value: string) {
@@ -94,11 +97,41 @@ function EmbedPreview({ dealer, src, viewport }: { dealer: VisualizerInstallDeal
   )
 }
 
-export function VisualizerInstallation({ dealer, canManageDomains, previewOrigins, layout = 'admin' }: Props) {
+export function VisualizerInstallation({ dealer, canManageDomains, previewOrigins, layout = 'admin', availabilityPreview }: Props) {
   const sourceId = useId()
   const slug = dealer.slug.trim()
   const psw = dealerUsesPswSource(slug)
   const [source, setSource] = useState<PswSourceBrand>('peoriasiding')
+  const [availability, setAvailability] = useState(availabilityPreview ? { ...AVAILABILITY_COPY[availabilityPreview], state: availabilityPreview, framingOrigins: [] as string[] } : null)
+  const [checking, setChecking] = useState(!availabilityPreview)
+  useEffect(() => {
+    if (availabilityPreview) return
+    let current = true
+    void (async () => {
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) throw new Error('signed out')
+      const response = await fetch(`/api/dealer-embed-availability?dealerSlug=${encodeURIComponent(slug)}`, { headers: { Authorization: `Bearer ${token}` } })
+      const payload = await response.json() as { state?: EmbedAvailabilityState; title?: string; message?: string; framingOrigins?: string[] }
+      return payload
+    })()
+      .then((payload) => {
+        if (!current) return
+        const state = isEmbedAvailabilityState(payload.state) ? payload.state : 'not_verified'
+        setAvailability({
+          state,
+          title: payload.title || AVAILABILITY_COPY[state].title,
+          message: payload.message || AVAILABILITY_COPY[state].message,
+          framingOrigins: Array.isArray(payload.framingOrigins) ? payload.framingOrigins : [],
+        })
+      })
+      .catch(() => {
+        if (!current) return
+        setAvailability({ state: 'not_verified', ...AVAILABILITY_COPY.not_verified, framingOrigins: [] })
+      })
+      .finally(() => { if (current) setChecking(false) })
+    return () => { current = false }
+  }, [availabilityPreview, slug])
   const [feedback, setFeedback] = useState('')
   const [copyError, setCopyError] = useState('')
   const base = VISUALIZER_BASE_URL
@@ -121,7 +154,11 @@ export function VisualizerInstallation({ dealer, canManageDomains, previewOrigin
         <p>Share this dealer’s visualizer as a link, or embed it on a website. Branding comes from the saved Door Builder colors and logo. The standalone page is unchanged.</p>
       </div>
       <div className="viz-install__body">
-        <p className="viz-install__release" role="status">{EMBED_RELEASE_NOTICE}</p>
+        <p className="viz-install__release" role="status" data-availability={availability?.state ?? 'checking'}>
+          <strong>{checking || !availability ? 'Checking the live Door Builder…' : availability.title}</strong>
+          <span>{availability?.message}</span>
+          {availability && availability.framingOrigins.length > 0 && <span>Allowed origins: {availability.framingOrigins.join(', ')}</span>}
+        </p>
         {(feedback || copyError) && <p className={copyError ? 'viz-install__error' : 'viz-install__ok'} role={copyError ? 'alert' : 'status'}>{copyError || feedback}</p>}
 
         <section aria-labelledby="viz-standalone-title">

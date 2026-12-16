@@ -10,6 +10,7 @@ import { AdminDealersPage } from './pages/AdminDealersPage'
 import { AdminLeadsPage } from './pages/AdminLeadsPage'
 import { DealerDetailPage } from './pages/DealerDetailPage'
 import type { ManagedEmbedOrigin } from './features/visualizer-install/EmbedOriginManager'
+import type { EmbedAvailabilityState } from './features/visualizer-install/embedAvailability'
 import type { AdminDealer } from './types/admin'
 import type { Lead } from './types/lead'
 import './App.css'
@@ -245,6 +246,12 @@ function installDealers(dealers: AdminDealer[]) {
   } : item)
 }
 
+function previewAvailability(): EmbedAvailabilityState {
+  const value = new URLSearchParams(window.location.search).get('availability')
+  if (value === 'not_deployed' || value === 'not_verified' || value === 'domain_approval_required' || value === 'available') return value
+  return 'not_deployed'
+}
+
 function previewEmbedOrigins(): ManagedEmbedOrigin[] {
   const params = new URLSearchParams(window.location.search)
   if (params.get('domains') !== 'example') return []
@@ -295,6 +302,7 @@ export function DealerDetailPreviewHarness() {
       marketingPreview={marketingPreview()}
       userPreview={userPreview}
       embedOriginsPreview={previewEmbedOrigins()}
+      availabilityPreview={previewAvailability()}
     />
   )
   return (

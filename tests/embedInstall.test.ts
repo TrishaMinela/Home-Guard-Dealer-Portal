@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import {
-  EMBED_RELEASE_NOTICE,
   PSW_SOURCE_BRANDS,
   embedOriginsMergeInstructions,
   embedSnippet,
@@ -37,9 +36,7 @@ test('euro-tech snippet matches the embed contract and the standalone URL is unc
   assert.equal(embedSnippet('euro-tech', 'peoriasiding'), euro)
   assert.equal(embedVisualizerUrl('euro-tech', 'peoriasiding'), 'https://www.hgidoorbuilder.com/embed/euro-tech')
   assert.doesNotMatch(euro, /webhook|hubspot|zapier|secret|password|token/i)
-  assert.match(EMBED_RELEASE_NOTICE, /pull request 71/)
-  assert.match(EMBED_RELEASE_NOTICE, /not available on production/)
-  assert.doesNotMatch(EMBED_RELEASE_NOTICE, /ready to copy|ready to install/i)
+  assert.doesNotMatch(euro, /pull request|ready to copy|ready to install/i)
 })
 
 test('psw embed URLs use exactly one approved source, and other dealers ignore source', () => {
@@ -94,6 +91,8 @@ test('embed domains reuse the marketing context function instead of adding a Ver
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')) as { rewrites: { source: string; destination: string }[] }
   const rule = config.rewrites.find((item) => item.source === '/api/dealer-embed-origins')
   assert.equal(rule?.destination, '/api/dealer-marketing-context?resource=embed-origins')
+  const availability = config.rewrites.find((item) => item.source === '/api/dealer-embed-availability')
+  assert.equal(availability?.destination, '/api/dealer-marketing-context?resource=embed-availability')
   assert.ok(config.rewrites.findIndex((item) => item.source === '/api/dealer-embed-origins') < config.rewrites.findIndex((item) => item.source === '/(.*)'))
   const functions = readdirSync(new URL('../api/', import.meta.url)).filter((file) => file.endsWith('.ts'))
   assert.equal(functions.includes('dealer-embed-origins.ts'), false)

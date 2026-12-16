@@ -41,11 +41,8 @@ export const EMBED_ORIGIN_STATUS = 'pending_release' as const
 /** Portal record only. Never "Active": this app cannot read the Door Builder env. */
 export const EMBED_ORIGIN_STATUS_LABEL = 'Recorded in Portal — not enforced'
 
-export const EMBED_RELEASE_NOTICE =
-  'The standalone link is the live public Door Builder address. The embed is not available on production. Door Builder draft pull request 71 is not released, and www.hgidoorbuilder.com does not serve /embed or /door-builder-v1.js yet. The code below is the block to use after that release. Pasting it before then does not show the visualizer.'
-
 export const EMBED_ENFORCEMENT_NOTICE =
-  'Saving a domain records it in the Portal only. It does not update Vercel and it does not change the Door Builder. To enforce it, a person must edit the Door Builder server setting HGI_EMBED_ORIGINS by hand, keep every other dealer’s origins, set only this dealer’s key, and redeploy the Door Builder. Framing stays off until that redeploy. This Portal cannot read that setting, so a domain is never shown as active.'
+  'Saving a domain records it in the Portal only. It does not update Vercel and it does not change the Door Builder. To enforce it, a person must edit the Door Builder server setting HGI_EMBED_ORIGINS by hand, keep every other dealer’s origins, set only this dealer’s key, and redeploy the Door Builder. Framing stays off until that redeploy. This Portal cannot read that setting, so it never shows a domain as turned on.'
 
 export const EMBED_STORAGE_NOTICE =
   'This origin was checked, and it was not saved. The Portal table for approved domains is proposed and has not been applied, so nothing was written. Door Builder enforcement is unchanged.'
@@ -190,7 +187,7 @@ export function embedOriginsMergeInstructions(slug: string, origins: readonly st
     `3. Replace only the "${slug}" array with these exact origins:`,
     lines,
     '4. Save the whole JSON object, then redeploy the Door Builder.',
-    'Framing stays off until that redeploy finishes. This Portal never marks a domain active.',
+    'Framing stays off until that redeploy finishes. This Portal does not show a domain as turned on.',
   ].join('\n')
 }
 

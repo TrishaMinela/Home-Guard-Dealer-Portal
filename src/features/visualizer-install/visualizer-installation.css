@@ -5,6 +5,8 @@
 .viz-install h3 { margin: 0; font-size: 14px; }
 .viz-install h4 { margin: 4px 0 0; font-size: 13px; }
 .viz-install p { margin: 0; color: var(--hg-muted, #5c6b70); font-size: 13px; line-height: 1.5; }
+.viz-install__release { display: grid; gap: 4px; }
+.viz-install__release strong { color: #3f3420; font-size: 13px; }
 .viz-install__release,
 .viz-install__domains > p:first-of-type {
   padding: 10px 12px;
