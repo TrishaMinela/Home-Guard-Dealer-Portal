@@ -38,13 +38,14 @@ const EMBED_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const EMBED_ORIGIN_PATTERN = /^https:\/\/[a-z0-9.-]+(?::[1-9][0-9]{0,4})?$/
 
 export const EMBED_ORIGIN_STATUS = 'pending_release' as const
-export const EMBED_ORIGIN_STATUS_LABEL = 'Pending Door Builder release'
+/** Portal record only. Never "Active": this app cannot read the Door Builder env. */
+export const EMBED_ORIGIN_STATUS_LABEL = 'Recorded in Portal — not enforced'
 
 export const EMBED_RELEASE_NOTICE =
-  'The standalone link is this dealer’s current public Door Builder address. The embed code is ready to copy. The /embed route and /door-builder-v1.js resizing script ship in Door Builder draft pull request 71 and are not on the production visualizer until that pull request is released. Pasting the embed before that release does not show the visualizer.'
+  'The standalone link is the live public Door Builder address. The embed is not available on production. Door Builder draft pull request 71 is not released, and www.hgidoorbuilder.com does not serve /embed or /door-builder-v1.js yet. The code below is the block to use after that release. Pasting it before then does not show the visualizer.'
 
 export const EMBED_ENFORCEMENT_NOTICE =
-  'Saving a domain here records it in the Portal only. It does not update Vercel or the Door Builder. Framing stays off until this exact origin is merged into the server-only Door Builder setting HGI_EMBED_ORIGINS and that project is redeployed. The Portal cannot mark a domain active. This list stays Pending Door Builder release.'
+  'Saving a domain records it in the Portal only. It does not update Vercel and it does not change the Door Builder. To enforce it, a person must edit the Door Builder server setting HGI_EMBED_ORIGINS by hand, keep every other dealer’s origins, set only this dealer’s key, and redeploy the Door Builder. Framing stays off until that redeploy. This Portal cannot read that setting, so a domain is never shown as active.'
 
 export const EMBED_STORAGE_NOTICE =
   'This origin was checked, and it was not saved. The Portal table for approved domains is proposed and has not been applied, so nothing was written. Door Builder enforcement is unchanged.'
@@ -173,9 +174,24 @@ export function planAddEmbedOrigin(existing: readonly string[], candidate: unkno
   return parsed
 }
 
-/** One dealer's entry for HGI_EMBED_ORIGINS. This is not the whole variable. */
-export function embedOriginsEnvFragment(slug: string, origins: readonly string[]) {
-  return JSON.stringify({ [slug]: [...origins] })
+/**
+ * Instructions for a person editing HGI_EMBED_ORIGINS. This is prose, not a JSON
+ * document, so it cannot be pasted over the whole variable and drop other dealers.
+ * The Portal cannot read the live value, so it cannot build a complete mapping.
+ */
+export function embedOriginsMergeInstructions(slug: string, origins: readonly string[]) {
+  const lines = origins.length ? origins.map((origin) => `- ${origin}`).join('\n') : '- (none recorded)'
+  return [
+    'This is not the HGI_EMBED_ORIGINS value. Do not paste it over that setting.',
+    '',
+    `Manual activation for dealer "${slug}":`,
+    '1. Open the Door Builder project’s current HGI_EMBED_ORIGINS. This Portal cannot read it.',
+    '2. Keep every dealer key that is already there.',
+    `3. Replace only the "${slug}" array with these exact origins:`,
+    lines,
+    '4. Save the whole JSON object, then redeploy the Door Builder.',
+    'Framing stays off until that redeploy finishes. This Portal never marks a domain active.',
+  ].join('\n')
 }
 
 export function embedOriginStatusLabel(status: string) {

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { authorizeBillingAccessManager } from './authorizeBillingAccessManager.js'
+import { embedOriginAccess } from './dealerEmbedOrigins.js'
 import {
   EmbedOriginDuplicate,
   EmbedOriginLimit,
@@ -141,7 +142,17 @@ export async function handleDealerEmbedOrigins(request: IncomingMessage, respons
     action: body.action,
     origin: body.origin,
     originId: body.originId,
-    authorize: () => authorizeBillingAccessManager(authorization),
+    authorize: async () => {
+      // Same two facts as the table policy and the dealer screen: a Home Guard
+      // admin who is also a billing access manager (the Portal's Super Admin).
+      const access = await authorizeBillingAccessManager(authorization)
+      if (!access.authorized) return access
+      const admin = await client.from('home_guard_admins').select('id').eq('user_id', access.userId).maybeSingle()
+      if (admin.error) return { authorized: false as const, status: 500 as const, message: 'Unable to verify Super Admin access.' }
+      const decision = embedOriginAccess({ isHomeGuardAdmin: Boolean(admin.data?.id), isBillingAccessManager: true })
+      if (!decision.allowed) return { authorized: false as const, status: decision.status, message: decision.message }
+      return { authorized: true as const, userId: access.userId }
+    },
     store: createUserStore(client),
   })
   return send(response, result.status, result.body)

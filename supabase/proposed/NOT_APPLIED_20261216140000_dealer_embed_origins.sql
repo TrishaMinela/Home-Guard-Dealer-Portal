@@ -6,7 +6,10 @@
 -- visualizer embed. This does not change Door Builder framing. The Door Builder
 -- allows a parent page only when that origin is listed for the dealer slug in
 -- the server-only setting HGI_EMBED_ORIGINS, then that project is redeployed.
--- There is no "active" status. Every row stays pending_release.
+-- There is no "active" status. Every row stays pending_release, which means
+-- "recorded in the Portal, not enforced." Enforcement is HGI_EMBED_ORIGINS
+-- plus a Door Builder redeploy. Dealer foreign keys use ON DELETE RESTRICT,
+-- the same as the live webhook tables on HGI Portal Dev.
 --
 -- Additive only: two new tables, two trigger functions, and policies on those
 -- tables. No existing table, row, policy, grant, function, webhook or lead changes.
@@ -19,7 +22,7 @@ begin;
 
 create table public.dealer_embed_origins (
   id uuid primary key default gen_random_uuid(),
-  dealer_id uuid not null references public.dealers(id) on delete cascade,
+  dealer_id uuid not null references public.dealers(id) on delete restrict,
   origin text not null,
   status text not null default 'pending_release',
   created_by uuid default auth.uid() references auth.users(id) on delete set null,
@@ -43,7 +46,7 @@ create index dealer_embed_origins_dealer_idx
 
 create table public.dealer_embed_origin_audit (
   id uuid primary key default gen_random_uuid(),
-  dealer_id uuid not null references public.dealers(id) on delete cascade,
+  dealer_id uuid not null references public.dealers(id) on delete restrict,
   origin text not null,
   action text not null check (action in ('recorded', 'removed')),
   actor_user_id uuid references auth.users(id) on delete set null,

@@ -22,7 +22,9 @@ This continues Door Builder draft pull request [#71](https://github.com/TrishaMi
 | PSW source | Only slug `psw` reads `?source=`. Approved values: `peoriasiding`, `cramersiding`, `jbdsiding`, `americansidingandwindow`, `stjoesiding`, `prairiehomealliance`. Any other value, a repeated value, or any other dealer leaves the source blank. |
 | Compact embed | The embed route uses the compact finder layout from PR #71 (no site footer, content-sized height). The Portal preview draws that shape with the dealer’s saved logo and colors. It does not load the Door Builder. |
 
-Saving a domain in the Portal does **not** update Vercel and does **not** change `HGI_EMBED_ORIGINS`. Automatic sync would require a Door Builder change (that app would have to read the Portal table, or the Portal would have to write the Door Builder project’s env and redeploy). Neither exists. The Portal therefore has no “active” status. Every recorded origin stays **Pending Door Builder release** until a person merges that exact origin into `HGI_EMBED_ORIGINS` and redeploys the Door Builder.
+Saving a domain in the Portal does **not** update Vercel and does **not** change `HGI_EMBED_ORIGINS`. Automatic sync would require a Door Builder change (that app would have to read the Portal table, or the Portal would have to write the Door Builder project’s env and redeploy). Neither exists. The Portal therefore has no Active status. Every recorded origin is labeled **Recorded in Portal — not enforced**. A person turns it on by editing `HGI_EMBED_ORIGINS` by hand, keeping every other dealer’s keys, setting only this dealer’s array, and redeploying the Door Builder.
+
+The screen does not copy a JSON object shaped like the whole variable. The Portal cannot read the live mapping, so a one-dealer object would invite someone to paste it over the setting and drop every other dealer. It copies merge steps instead: open the current value, keep every existing key, replace only this dealer’s array, save, and redeploy.
 
 The embed route itself is not on the production `visualizer` branch until PR #71 is released. The installation screen says that. Copying the snippet before that release does not show the visualizer.
 
@@ -73,15 +75,9 @@ No webhook URL, credential, or HubSpot field is included.
 ## Domain approval
 
 1. Super Admin opens the dealer’s Visualizer tab and adds an exact HTTPS origin, for example `https://www.example.com`. Bare and `www` hosts are separate entries. Wildcards, paths, credentials, HTTP, and the default port are rejected.
-2. The Portal records it as **Pending Door Builder release**, if the proposed table has been applied. Until then the screen says the origin was checked and not saved.
-3. Copy the dealer’s JSON fragment. It is one key, not the whole variable. Merge it into the existing `HGI_EMBED_ORIGINS` value in the Door Builder project. Replacing the whole variable with the fragment would drop other dealers.
+2. The Portal records it as **Recorded in Portal — not enforced**, if the proposed table has been applied. Until then the screen says the origin was checked and not saved.
+3. Copy the merge steps. They are prose, not a JSON document. Open the current `HGI_EMBED_ORIGINS`, keep every dealer key, and replace only this dealer’s array with the listed origins.
 4. Redeploy the Door Builder. Framing changes only then. The Portal status does not flip to active, because this app cannot see that variable.
-
-Example fragment (not a production value):
-
-```json
-{"euro-tech":["https://eurotech.example"]}
-```
 
 ## Proposed database change (not applied)
 
@@ -95,9 +91,14 @@ The installation snippets work without the table. Only the saved domain list nee
 
 ## Deploy
 
-1. Merge this Portal pull request when it is ready. That publishes the installation screen. It does not enable framing and it does not set env vars.
-2. Release Door Builder PR #71 to the `visualizer` production branch when its own checks and origin approvals are done. Until then the embed URL is not served.
-3. After the origins for a dealer are approved, set `HGI_EMBED_ORIGINS` on the Door Builder project (server-only, per environment) and redeploy that project. Do not put webhook URLs or other secrets in that variable.
+Do these in order. None of them is done by this pull request.
+
+1. Release Door Builder PR #71 onto the production `visualizer` branch and deploy that project. Until this ships, `/embed` and `/door-builder-v1.js` stay 404 and the Portal screen says the embed is not available. Leave `HGI_EMBED_ORIGINS` unset or invalid so framing stays denied.
+2. When a Super Admin should be able to save domains, apply `NOT_APPLIED_20261216140000_dealer_embed_origins.sql` by name on HGI Portal Dev (`udbcnpjtwhmjzpjjhoph`) only. Do not run `supabase db push`. Do not apply it to `bslpxnbyndvdrarhwwac`.
+3. Merge Portal PR #92 and deploy the Portal. That publishes the screen. It does not set env vars and it does not enable framing.
+4. For each approved dealer, edit the current `HGI_EMBED_ORIGINS` value: keep every existing dealer key, set only that dealer’s array, save, and redeploy the Door Builder. The Portal copy is merge steps, not a replacement document.
+
+The “embed is not available” sentence is written into the screen until a later Portal change removes it. Shipping PR #71 does not rewrite that sentence by itself.
 
 ## Rollback
 

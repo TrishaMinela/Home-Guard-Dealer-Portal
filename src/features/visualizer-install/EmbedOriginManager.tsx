@@ -4,7 +4,7 @@ import {
   EMBED_ENFORCEMENT_NOTICE,
   EMBED_ORIGIN_STATUS_LABEL,
   EMBED_STORAGE_NOTICE,
-  embedOriginsEnvFragment,
+  embedOriginsMergeInstructions,
   planAddEmbedOrigin,
 } from './embedInstall'
 
@@ -118,7 +118,7 @@ export function EmbedOriginManager({ dealerId, dealerSlug, previewOrigins }: Pro
         createdAt: new Date(0).toISOString(),
       }])
       setDraft('')
-      setMessage(`${planned.origin} is recorded in this Portal preview as ${EMBED_ORIGIN_STATUS_LABEL}. It is not enforced on the Door Builder.`)
+      setMessage(`${planned.origin} is recorded in this Portal preview as “${EMBED_ORIGIN_STATUS_LABEL}”. Open HGI_EMBED_ORIGINS, keep every other dealer, set only this dealer’s key, and redeploy the Door Builder.`)
       return
     }
     setBusy(true)
@@ -135,7 +135,7 @@ export function EmbedOriginManager({ dealerId, dealerSlug, previewOrigins }: Pro
         return
       }
       setDraft('')
-      setMessage(`${planned.origin} is recorded in the Portal as ${EMBED_ORIGIN_STATUS_LABEL}. It is not enforced on the Door Builder.`)
+      setMessage(`${planned.origin} is recorded in the Portal as “${EMBED_ORIGIN_STATUS_LABEL}”. Open HGI_EMBED_ORIGINS, keep every other dealer, set only this dealer’s key, and redeploy the Door Builder.`)
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'That origin could not be recorded.')
     } finally {
@@ -157,7 +157,7 @@ export function EmbedOriginManager({ dealerId, dealerSlug, previewOrigins }: Pro
       setStorageReady(result.payload.storageReady === true)
       if (result.payload.origins) setOrigins(result.payload.origins)
       if (!result.ok) setError(result.payload.error || 'That origin could not be removed.')
-      else setMessage(`${row.origin} was removed from the Portal record. Door Builder enforcement is unchanged until HGI_EMBED_ORIGINS is edited and redeployed.`)
+      else setMessage(`${row.origin} was removed from the Portal record. The Door Builder still uses HGI_EMBED_ORIGINS until that setting is edited and the project is redeployed.`)
     } catch (removeError: unknown) {
       setError(removeError instanceof Error ? removeError.message : 'That origin could not be removed.')
     } finally {
@@ -165,15 +165,15 @@ export function EmbedOriginManager({ dealerId, dealerSlug, previewOrigins }: Pro
     }
   }
 
-  async function copyFragment() {
-    setError('')
-    const ok = await copyText(embedOriginsEnvFragment(dealerSlug, origins.map((row) => row.origin)))
-    setMessage(ok
-      ? 'Copied this dealer’s HGI_EMBED_ORIGINS entry. Merge that key into the existing Door Builder value. Replacing the whole variable with this fragment would drop other dealers.'
-      : 'Copying was unavailable. Select the JSON and copy it manually.')
-  }
+  const instructions = embedOriginsMergeInstructions(dealerSlug, origins.map((row) => row.origin))
 
-  const fragment = embedOriginsEnvFragment(dealerSlug, origins.map((row) => row.origin))
+  async function copyMergeSteps() {
+    setError('')
+    const ok = await copyText(instructions)
+    setMessage(ok
+      ? 'Copied the merge steps. They are not the HGI_EMBED_ORIGINS value. Keep every other dealer’s key, then redeploy the Door Builder.'
+      : 'Copying was unavailable. Select the steps and copy them manually.')
+  }
 
   return (
     <section className="viz-install__domains" aria-labelledby="viz-domains-title" data-storage-ready={storageReady ? 'yes' : 'no'}>
@@ -190,7 +190,7 @@ export function EmbedOriginManager({ dealerId, dealerSlug, previewOrigins }: Pro
         <button className="button button--primary" type="submit" disabled={busy || loading}>Add domain</button>
       </form>
       {loading ? <p>Loading recorded domains…</p> : origins.length === 0 ? (
-        <p className="viz-install__empty">No domains are recorded for this dealer. Framing stays denied until exact HTTPS origins are added to HGI_EMBED_ORIGINS.</p>
+        <p className="viz-install__empty">No domains are recorded for this dealer. Framing stays off until exact HTTPS origins are placed in HGI_EMBED_ORIGINS and the Door Builder is redeployed.</p>
       ) : (
         <ul className="viz-install__origin-list">
           {origins.map((row) => (
@@ -203,9 +203,10 @@ export function EmbedOriginManager({ dealerId, dealerSlug, previewOrigins }: Pro
         </ul>
       )}
       <div className="viz-install__fragment">
-        <p>Copy for HGI_EMBED_ORIGINS. This is only this dealer’s key.</p>
-        <pre><code>{fragment}</code></pre>
-        <button className="button button--outline" type="button" disabled={origins.length === 0} onClick={() => void copyFragment()}>Copy domain entry</button>
+        <h4>How to turn these on</h4>
+        <p>The Portal cannot see the live HGI_EMBED_ORIGINS mapping, so it does not offer a file that replaces that setting. Copy the steps and edit only this dealer’s key.</p>
+        <pre><code>{instructions}</code></pre>
+        <button className="button button--outline" type="button" disabled={origins.length === 0} onClick={() => void copyMergeSteps()}>Copy merge steps</button>
       </div>
     </section>
   )

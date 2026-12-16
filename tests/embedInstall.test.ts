@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   EMBED_RELEASE_NOTICE,
   PSW_SOURCE_BRANDS,
-  embedOriginsEnvFragment,
+  embedOriginsMergeInstructions,
   embedSnippet,
   embedVisualizerUrl,
   planAddEmbedOrigin,
@@ -38,7 +38,8 @@ test('euro-tech snippet matches the embed contract and the standalone URL is unc
   assert.equal(embedVisualizerUrl('euro-tech', 'peoriasiding'), 'https://www.hgidoorbuilder.com/embed/euro-tech')
   assert.doesNotMatch(euro, /webhook|hubspot|zapier|secret|password|token/i)
   assert.match(EMBED_RELEASE_NOTICE, /pull request 71/)
-  assert.match(EMBED_RELEASE_NOTICE, /not on the production visualizer/)
+  assert.match(EMBED_RELEASE_NOTICE, /not available on production/)
+  assert.doesNotMatch(EMBED_RELEASE_NOTICE, /ready to copy|ready to install/i)
 })
 
 test('psw embed URLs use exactly one approved source, and other dealers ignore source', () => {
@@ -99,8 +100,14 @@ test('embed domains reuse the marketing context function instead of adding a Ver
   assert.ok(functions.length <= 12, `${functions.length} Vercel functions`)
 })
 
-test('the env fragment is one dealer key and domain access is Super Admin only', () => {
-  assert.equal(embedOriginsEnvFragment('euro-tech', ['https://eurotech.example']), '{"euro-tech":["https://eurotech.example"]}')
+test('merge steps name one dealer and are not a replacement for HGI_EMBED_ORIGINS', () => {
+  const note = embedOriginsMergeInstructions('euro-tech', ['https://eurotech.example', 'https://www.eurotech.example'])
+  assert.match(note, /Do not paste it over that setting/)
+  assert.match(note, /Keep every dealer key/)
+  assert.match(note, /https:\/\/eurotech\.example/)
+  assert.match(note, /https:\/\/www\.eurotech\.example/)
+  assert.throws(() => JSON.parse(note))
+  assert.doesNotMatch(note, /\{"euro-tech"/)
   assert.deepEqual(embedOriginAccess({ isHomeGuardAdmin: true, isBillingAccessManager: true }), { allowed: true })
   for (const input of [
     { isHomeGuardAdmin: true, isBillingAccessManager: false },
@@ -130,7 +137,7 @@ test('domain saves stay pending, stay on one dealer, and do not run when storage
   assert.equal(added.body.enforcement, 'door_builder_hgi_embed_origins')
   assert.equal(added.body.origins.length, 1)
   assert.equal(added.body.origins[0]?.status, 'pending_release')
-  assert.equal(added.body.origins[0]?.statusLabel, 'Pending Door Builder release')
+  assert.equal(added.body.origins[0]?.statusLabel, 'Recorded in Portal — not enforced')
   assert.match(added.body.notice, /does not update Vercel/)
   assert.equal(JSON.stringify(added.body).includes('"active"'), false)
 

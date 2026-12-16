@@ -254,7 +254,7 @@ function previewEmbedOrigins(): ManagedEmbedOrigin[] {
     id: '00000000-0000-4000-8000-0000000000aa',
     origin: host,
     status: 'pending_release',
-    statusLabel: 'Pending Door Builder release',
+    statusLabel: 'Recorded in Portal — not enforced',
     createdAt: '2026-12-16T13:00:00.000Z',
   }]
 }

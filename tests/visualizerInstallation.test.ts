@@ -92,13 +92,18 @@ test('super admin euro-tech visualizer tab: standalone link, embed snippet, both
   for (const guide of ['WordPress', 'Elementor', 'WPBakery', 'GoHighLevel']) {
     assert.match(await embed.innerText(), new RegExp(guide))
   }
+  assert.match(await card.innerText(), /not available on production/)
   assert.match(await card.innerText(), /pull request 71/)
+  assert.doesNotMatch(await card.innerText(), /ready to copy|ready to install/i)
   assert.equal(await card.getByLabel('Source brand').count(), 0)
 
   const domains = card.getByRole('region', { name: 'Approved website domains' })
   assert.match(await domains.innerText(), /does not update Vercel/)
-  assert.match(await domains.innerText(), /Pending Door Builder release/)
+  assert.match(await domains.innerText(), /Recorded in Portal — not enforced/)
+  assert.match(await domains.innerText(), /Do not paste it over that setting/)
+  assert.match(await domains.innerText(), /Keep every dealer key/)
   assert.doesNotMatch(await domains.innerText(), /\bActive\b/)
+  assert.doesNotMatch(await domains.locator('pre').innerText(), /\{"euro-tech"/)
   await domains.getByLabel('Website origin').fill('https://*.euro.example')
   await domains.getByRole('button', { name: 'Add domain' }).click()
   await domains.getByRole('alert').waitFor()
@@ -107,7 +112,13 @@ test('super admin euro-tech visualizer tab: standalone link, embed snippet, both
   await domains.getByRole('button', { name: 'Add domain' }).click()
   await domains.getByText('https://doors.euro.example', { exact: true }).waitFor()
   assert.equal(await domains.locator('.viz-install__status').count(), 2)
-  assert.match(await domains.locator('pre').innerText(), /"euro-tech":\["https:\/\/eurotech\.example","https:\/\/doors\.euro\.example"\]/)
+  assert.match(await domains.locator('pre').innerText(), /https:\/\/eurotech\.example/)
+  assert.match(await domains.locator('pre').innerText(), /https:\/\/doors\.euro\.example/)
+  await domains.getByRole('button', { name: 'Copy merge steps' }).click()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  assert.match(copied, /Do not paste it over that setting/)
+  assert.match(copied, /Keep every dealer key/)
+  assert.throws(() => JSON.parse(copied))
   assert.deepEqual(blocked, [])
 
   if (shots) {
@@ -167,6 +178,29 @@ test('dealer admin can copy their own euro-tech code, members cannot open it, an
   assert.equal(await locked.getByRole('button', { name: 'Add domain' }).count(), 0)
   assert.match(await locked.innerText(), /A Super Admin records/)
   await limited.context.close()
+})
+
+test('full installation section screenshots', async () => {
+  if (!shots) return
+  async function capture(hash: string, query: string, width: number, file: string) {
+    const opened = await open(hash, query, width)
+    await opened.page.addStyleTag({ content: '.dealer-detail-nav, .dd-section-bar, .mobile-header, .dealer-settings-nav { position: static !important; }' })
+    const card = install(opened.page)
+    await card.getByRole('heading', { name: 'Visualizer Installation' }).waitFor()
+    // Lift the section out of the scrolling shell so the capture includes every block, not a clipped viewport.
+    await card.evaluate((element) => {
+      document.body.replaceChildren(element)
+      document.body.style.margin = '0'
+      document.body.style.background = '#f4f7f7'
+      element.style.maxWidth = '100%'
+    })
+    await card.screenshot({ path: `${shots}/${file}` })
+    await opened.context.close()
+  }
+  await capture('dealer-detail-preview', 'install=psw&section=visualizer&domains=example', 1440, 'visualizer-installation-desktop.png')
+  await capture('dealer-detail-preview', 'install=psw&section=visualizer&domains=example', 390, 'visualizer-installation-mobile.png')
+  await capture('dealer-portal-harness', 'role=admin&fixture=psw-install&path=/company', 1440, 'visualizer-installation-dealer-admin-desktop.png')
+  await capture('dealer-portal-harness', 'role=admin&fixture=psw-install&path=/company', 390, 'visualizer-installation-dealer-admin-mobile.png')
 })
 
 test('mobile width stacks the embed previews and still shows the euro-tech snippet', async () => {
