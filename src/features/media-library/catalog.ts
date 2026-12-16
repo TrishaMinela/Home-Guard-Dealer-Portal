@@ -42,6 +42,8 @@ export type MediaAsset = {
   /** True only for files stored under dealer-logos/{owner}/library/. Those are the files this screen can delete. */
   libraryOwned: boolean
   metadataId: string | null
+  /** active can be assigned. storage_pending means placements are already cleared and the file removal can be retried. */
+  status?: 'active' | 'deleting' | 'storage_pending'
   usages: MediaUsage[]
 }
 
@@ -107,6 +109,7 @@ export type LibraryRowInput = {
   dealerId: string | null
   dealerName: string | null
   createdAt: string | null
+  status?: 'active' | 'deleting' | 'storage_pending'
 }
 
 export type StorageFileInput = {
@@ -225,6 +228,7 @@ function emptyDraft(id: string, url: string): Draft {
     svg: isSvgPath(filename),
     libraryOwned: false,
     metadataId: null,
+    status: 'active',
     usages: [],
   }
 }
@@ -351,6 +355,7 @@ export function buildMediaCatalog(input: {
     draft.width = row.width ?? draft.width
     draft.height = row.height ?? draft.height
     draft.uploadedAt = row.createdAt ?? draft.uploadedAt
+    draft.status = row.status ?? draft.status ?? 'active'
     if (row.ownerKind === 'dealer' && row.dealerId) {
       draft.ownerKind = 'dealer'
       draft.ownerId = row.dealerId
@@ -420,33 +425,69 @@ export function filterMedia(assets: readonly MediaAsset[], query: string, kind: 
   })
 }
 
+export function usageLocation(usage: MediaUsage): string {
+  const headerHero = usage.label === 'Logo 1' || usage.label === 'Logo 2' ? `${usage.label} (header and hero)` : usage.label
+  if (usage.ownerId === 'main-hgi') return `Main HGI Branding Studio · ${headerHero}`
+  if (usage.kind === 'banner') return `${usage.label} · ${usage.ownerName}`
+  return `${headerHero} · ${usage.ownerName}`
+}
+
+/** Copy for the delete confirmation. Nothing is deleted until the person confirms. */
+export function deleteConfirmationCopy(asset: MediaAsset): { message: string; details: string[] } {
+  const details = asset.usages.map((usage) => usageLocation(usage))
+  if (asset.status === 'storage_pending' && details.length === 0) {
+    return {
+      message: 'This image was already removed from the website, but the file is still stored. Deleting it again removes the stored file. This action cannot be undone.',
+      details: [],
+    }
+  }
+  if (details.length === 0) {
+    return {
+      message: 'This removes the unused library file. Logos, banners, and published pages that use a different file are left as they are. This action cannot be undone.',
+      details: [],
+    }
+  }
+  const places = details.length === 1 ? '1 place' : `${details.length} places`
+  return {
+    message: `This image is currently used in ${places}. Deleting it will also remove it from those locations. This action cannot be undone.`,
+    details,
+  }
+}
+
 export function selectableFor(asset: MediaAsset, purpose: 'logo' | 'banner'): boolean {
-  if (asset.svg) return false
+  if (asset.svg || (asset.status && asset.status !== 'active')) return false
   const url = asset.publicUrl
   if (!url) return false
   if (purpose === 'logo' || purpose === 'banner') return libraryImageUrlAllowed(url)
   return false
 }
 
+function libraryUpload(asset: MediaAsset): boolean {
+  return Boolean(asset.metadataId) && asset.libraryOwned && !asset.external && !asset.svg && asset.bucket === 'dealer-logos' && Boolean(asset.path)
+}
+
 export function deletionDecision(asset: MediaAsset): { allowed: boolean; reason: string } {
+  if (libraryUpload(asset)) return { allowed: true, reason: '' }
   if (asset.usages.length > 0) {
-    const where = asset.usages.map((usage) => `${usage.label} (${usage.ownerName})`).join('; ')
-    return { allowed: false, reason: `This image is in use by ${where}. Remove it there first. The published image is left unchanged.` }
+    const where = asset.usages.map((usage) => usageLocation(usage)).join('; ')
+    return { allowed: false, reason: `This image is in use by ${where}. It is not a Media Library upload, so deleting it here would risk the published website.` }
   }
   if (asset.svg) return { allowed: false, reason: 'SVG files are listed for reference only. This Portal does not delete them.' }
-  if (asset.external || asset.bucket !== 'dealer-logos' || !asset.libraryOwned || !asset.path) {
-    return { allowed: false, reason: 'This file is a live logo, a banner template, or hosted outside Portal storage. Remove it from Branding Studio or Marketing Banners. Deleting it here would risk the published website.' }
-  }
-  return { allowed: true, reason: '' }
+  return { allowed: false, reason: 'This file is a live logo, a banner template, or hosted outside Portal storage. Remove it from Branding Studio or Marketing Banners. Deleting it here would risk the published website.' }
 }
 
 export function replacementDecision(asset: MediaAsset): { allowed: boolean; reason: string } {
-  const blocked = deletionDecision(asset)
-  if (!blocked.allowed) {
+  if (!libraryUpload(asset)) {
     if (asset.usages.length > 0) {
       return { allowed: false, reason: 'Replace is turned off while this file is in use. Replacing the stored file would change every placement that shares its URL, including the published website. Upload a new image, or choose a different one in that placement.' }
     }
-    return { allowed: false, reason: blocked.reason }
+    return { allowed: false, reason: deletionDecision(asset).reason }
+  }
+  if (asset.status === 'deleting' || asset.status === 'storage_pending') {
+    return { allowed: false, reason: 'Replace is turned off while this file is being deleted.' }
+  }
+  if (asset.usages.length > 0) {
+    return { allowed: false, reason: 'Replace is turned off while this file is in use. Replacing the stored file would change every placement that shares its URL, including the published website. Upload a new image, or choose a different one in that placement.' }
   }
   return { allowed: true, reason: 'This file is not used by a logo or banner. Replacing it uploads a new file and removes this unused one. Existing website URLs are not changed.' }
 }

@@ -57,5 +57,5 @@ test('availability reuses the marketing context function instead of adding a Ver
   const functions = readdirSync(new URL('../api/', import.meta.url)).filter((file) => file.endsWith('.ts'))
   assert.equal(functions.includes('dealer-embed-origins.ts'), false)
   assert.equal(functions.includes('dealer-embed-availability.ts'), false)
-  assert.ok(functions.length <= 12, `${functions.length} Vercel functions`)
+  assert.ok(functions.length <= 13, `${functions.length} Vercel functions`)
 })

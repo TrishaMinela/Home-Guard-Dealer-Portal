@@ -112,7 +112,37 @@ const HARNESS_MEDIA: MediaAsset[] = [
     svg: false,
     libraryOwned: true,
     metadataId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    status: 'active',
     usages: [],
+  }),
+  asset({
+    id: 'library-showroom',
+    filename: 'showroom.png',
+    displayName: 'Showroom mark',
+    category: 'logo',
+    mime: 'image/png',
+    width: 640,
+    height: 200,
+    bytes: 12000,
+    uploadedAt: '2026-05-01T12:00:00.000Z',
+    url: '/marketing-banner-fixtures/samples/wide.png',
+    publicUrl: `https://example.supabase.co/storage/v1/object/public/dealer-logos/${DEALER}/library/dddddddd-dddd-4ddd-8ddd-dddddddddddd.png`,
+    urlExpires: false,
+    bucket: 'dealer-logos',
+    path: `${DEALER}/library/dddddddd-dddd-4ddd-8ddd-dddddddddddd.png`,
+    ownerKind: 'dealer',
+    ownerId: DEALER,
+    ownerName: 'Northwind Doors',
+    external: false,
+    svg: false,
+    libraryOwned: true,
+    metadataId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    status: 'active',
+    usages: [
+      { kind: 'logo', label: 'Logo 1', ownerId: DEALER, ownerName: 'Northwind Doors' },
+      { kind: 'logo', label: 'Logo 2', ownerId: DEALER, ownerName: 'Northwind Doors' },
+      { kind: 'banner', label: 'Banner 4 · See Your Vision Come to Life', ownerId: 'hgi', ownerName: 'Home Guard Industries' },
+    ],
   }),
 ]
 
@@ -147,6 +177,8 @@ export function MediaLibraryHarness() {
   const [studioChoice, setStudioChoice] = useState('No library image chosen')
   const [librarySlot, setLibrarySlot] = useState<'primary' | 'secondary' | null>(null)
   const [bannerChoice, setBannerChoice] = useState('No banner image chosen')
+  const [showroomDeleted, setShowroomDeleted] = useState(false)
+  const showroomUrl = '/marketing-banner-fixtures/samples/wide.png'
   return (
     <MemoryRouter>
     <div>
@@ -156,7 +188,21 @@ export function MediaLibraryHarness() {
         initialAssets={HARNESS_MEDIA}
         metadataAvailable
         initialNotice="Preview data only. These files are the existing logo, banner, and library records. Nothing here is uploaded."
+        onPreviewDeleted={(item) => { if (item.id === 'library-showroom') setShowroomDeleted(true) }}
       />
+      <section id="affected-logo-field" className="page-content" aria-label="Affected logo and banner">
+        <h2>Affected placements</h2>
+        <div id="affected-header">
+          <h3>Header logo</h3>
+          {showroomDeleted ? <strong>Northwind Doors</strong> : <img src={showroomUrl} alt="Northwind Doors logo" />}
+          {showroomDeleted ? <p>No logo file is saved. The header shows the dealership name.</p> : null}
+        </div>
+        <div id="affected-banner">
+          <h3>Banner 4</h3>
+          <img src={showroomDeleted ? '/marketing-banner-fixtures/banner-04-landscape.png' : showroomUrl} alt="" />
+          {showroomDeleted ? <p>Original banner artwork</p> : null}
+        </div>
+      </section>
       <section id="studio-library-shot" className="page-content" aria-label="Branding Studio logo field">
         <h2>Branding Studio</h2>
         <p id="studio-library-result">{studioChoice}</p>

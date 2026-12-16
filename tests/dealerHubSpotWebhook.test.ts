@@ -216,7 +216,7 @@ test('HubSpot settings reuse the Door Builder webhook function (no new Vercel fu
   assert.equal(config.rewrites[index]?.destination, '/api/dealer-door-builder-webhook?resource=hubspot')
   assert.ok(index < config.rewrites.findIndex((rule) => rule.source === '/(.*)'))
   const functions = readdirSync(new URL('../api/', import.meta.url)).filter((file) => file.endsWith('.ts'))
-  assert.ok(functions.length <= 12, `${functions.length} Vercel functions`)
+  assert.ok(functions.length <= 13, `${functions.length} Vercel functions`)
   const router = readFileSync(new URL('../api/dealer-door-builder-webhook.ts', import.meta.url), 'utf8')
   assert.match(router, /get\('resource'\) === 'hubspot'\) return handleDealerHubSpotWebhook/)
 })

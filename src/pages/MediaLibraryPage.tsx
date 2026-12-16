@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PageTitleRow } from '../components/ui'
 import { deleteMediaAsset, renameMediaAsset, replaceMediaAsset, uploadMediaFiles } from '../features/media-library/actions'
-import { uploadFolderFor, type MediaAsset, type MediaCategory, type MediaLibraryScope, type MediaOwnerFilter } from '../features/media-library/catalog'
+import { uploadFolderFor, usageLocation, type MediaAsset, type MediaCategory, type MediaLibraryScope, type MediaOwnerFilter } from '../features/media-library/catalog'
 import { loadMediaCatalog } from '../features/media-library/loadCatalog'
 import { MediaLibraryView } from '../features/media-library/MediaLibraryView'
 import '../features/media-library/media-library.css'
@@ -13,13 +13,15 @@ type Props = {
   initialAssets?: MediaAsset[]
   initialNotice?: string | null
   metadataAvailable?: boolean
+  /** Preview only. The parent can clear a synthetic logo or banner that used the deleted file. */
+  onPreviewDeleted?: (asset: MediaAsset) => void
 }
 
 function scopeKey(scope: MediaLibraryScope): string {
   return scope.kind === 'dealer' ? `dealer:${scope.dealerId}` : scope.kind
 }
 
-export function MediaLibraryPage({ scope, dealers = [], initialAssets, initialNotice = null, metadataAvailable = false }: Props) {
+export function MediaLibraryPage({ scope, dealers = [], initialAssets, initialNotice = null, metadataAvailable = false, onPreviewDeleted }: Props) {
   const preview = initialAssets != null
   const [assets, setAssets] = useState<MediaAsset[] | null>(initialAssets ?? null)
   const [notice, setNotice] = useState<string | null>(initialNotice)
@@ -83,7 +85,17 @@ export function MediaLibraryPage({ scope, dealers = [], initialAssets, initialNo
   }
 
   async function onDelete(asset: MediaAsset) {
-    if (preview) return
+    if (preview) {
+      setAssets((current) => (current ?? []).filter((item) => item.id !== asset.id))
+      const places = asset.usages.map((usage) => usageLocation(usage))
+      const message = places.length
+        ? `Deleted ${asset.displayName}. It was also removed from ${places.join('; ')}.`
+        : `Deleted ${asset.displayName}.`
+      setStatus(message)
+      setError('')
+      onPreviewDeleted?.(asset)
+      return { ok: true as const, message }
+    }
     setBusy(true)
     setError('')
     const result = await deleteMediaAsset(asset)
@@ -91,6 +103,7 @@ export function MediaLibraryPage({ scope, dealers = [], initialAssets, initialNo
     if (!result.ok) setError(result.message)
     await reload()
     setBusy(false)
+    return result
   }
 
   async function onReplace(asset: MediaAsset, file: File) {
