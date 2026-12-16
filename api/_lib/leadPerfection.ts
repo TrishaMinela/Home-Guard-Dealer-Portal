@@ -2,7 +2,113 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { authorizeHgiAdmin } from './authorizeHgiAdmin.js'
 
 export const EUROTECH = 'f465dcd5-018b-4f48-a814-aa6072893144'
-export type LpBody = { action?: string; confirm?: unknown; srs_id?: unknown; utm_content?: unknown; utm_term?: unknown; revision?: unknown; page?: unknown; filter?: unknown }
+/** Confirmed by Pedro at Eurotech. Euro-Tech only; other dealers never use this id. */
+export const EUROTECH_SRS_ID = 710
+
+export type LpBody = {
+  action?: string
+  confirm?: unknown
+  srs_id?: unknown
+  utm_content?: unknown
+  utm_term?: unknown
+  revision?: unknown
+  page?: unknown
+  filter?: unknown
+}
+
+const UTM_FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const
+type UtmField = typeof UTM_FIELDS[number]
+
+export type LeadTracking = Partial<Record<UtmField, string | null | undefined>>
+
+/**
+ * Marketing permission the customer actually gave. A quote request is not one of these.
+ * Dates are included only with the matching true flag, and only when a real date was stored.
+ */
+export type ExplicitConsent = {
+  hasConsent?: boolean | null
+  consentDate?: string | null
+  consentMethod?: string | null
+  callOptIn?: boolean | null
+  callOptInDate?: string | null
+  textOptIn?: boolean | null
+  textOptInDate?: string | null
+  emailOptIn?: boolean | null
+  emailOptInDate?: string | null
+}
+
+export type LpAttribution = {
+  srs_id: number
+  utm_source?: string
+  utm_medium?: string
+  utm_campaign?: string
+  utm_content?: string
+  utm_term?: string
+  HasConsent?: true
+  ConsentDate?: string
+  ConsentMethod?: string
+  CallOptIn?: true
+  CallOptInDate?: string
+  TextOptIn?: true
+  TextOptInDate?: string
+  EmailOptIn?: true
+  EmailOptInDate?: string
+}
+
+/** Blank and missing become null. A non-string or an over-long value is invalid (undefined). */
+function presentText(value: unknown, limit = 1000): string | null | undefined {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (trimmed.length > limit) return undefined
+  return trimmed
+}
+
+/**
+ * Euro-Tech fields for an LP Post body. Returns null for every other dealer.
+ * Optional UTM and consent keys are omitted when absent. They are never sent as
+ * null, "", or a stand-in. Settings campaign columns are not read here.
+ */
+export function eurotechLpAttribution(dealerId: string, tracking: LeadTracking = {}, consent?: ExplicitConsent | null): LpAttribution | null {
+  if (dealerId !== EUROTECH) return null
+  const payload: LpAttribution = { srs_id: EUROTECH_SRS_ID }
+  for (const key of UTM_FIELDS) {
+    const value = presentText(tracking[key])
+    if (value === undefined) throw Error('Invalid tracking')
+    if (value) payload[key] = value
+  }
+  if (!consent) return payload
+  const dated = (flag: boolean | null | undefined, value: string | null | undefined) => {
+    if (flag !== true) return null
+    const text = presentText(value, 100)
+    if (text === undefined) throw Error('Invalid consent')
+    return text
+  }
+  if (consent.hasConsent === true) {
+    payload.HasConsent = true
+    const consentDate = dated(true, consent.consentDate)
+    const method = dated(true, consent.consentMethod)
+    if (consentDate) payload.ConsentDate = consentDate
+    if (method) payload.ConsentMethod = method
+  }
+  if (consent.callOptIn === true) {
+    payload.CallOptIn = true
+    const callDate = dated(true, consent.callOptInDate)
+    if (callDate) payload.CallOptInDate = callDate
+  }
+  if (consent.textOptIn === true) {
+    payload.TextOptIn = true
+    const textDate = dated(true, consent.textOptInDate)
+    if (textDate) payload.TextOptInDate = textDate
+  }
+  if (consent.emailOptIn === true) {
+    payload.EmailOptIn = true
+    const emailDate = dated(true, consent.emailOptInDate)
+    if (emailDate) payload.EmailOptInDate = emailDate
+  }
+  return payload
+}
 
 export async function lpSettings(admin: SupabaseClient, authorization: string | undefined, dealerId: string,
   body: LpBody, authorize = authorizeHgiAdmin) {
@@ -29,12 +135,12 @@ export async function lpSettings(admin: SupabaseClient, authorization: string | 
   const audit = { updated_by: actor.userId, updated_at: new Date().toISOString() }
   const store = admin.from('lp_settings')
   if (body.action === 'save') {
-    const { srs_id, utm_content, utm_term } = body
-    if (typeof srs_id !== 'number' || !Number.isInteger(srs_id) || srs_id < 1 || srs_id > 2147483647 ||
-      typeof utm_content !== 'string' || !utm_content.trim() || utm_content.length > 1000 ||
-      typeof utm_term !== 'string' || !utm_term.trim() || utm_term.length > 1000) return { status: 400 }
-    const result = await store.upsert({ dealer_id: EUROTECH, enabled: false, srs_id,
-      utm_content: utm_content.trim(), utm_term: utm_term.trim(), ...audit })
+    if (body.srs_id !== undefined && body.srs_id !== EUROTECH_SRS_ID) return { status: 400 }
+    const utm_content = presentText(body.utm_content)
+    const utm_term = presentText(body.utm_term)
+    if (utm_content === undefined || utm_term === undefined) return { status: 400 }
+    const result = await store.upsert({ dealer_id: EUROTECH, enabled: false, srs_id: EUROTECH_SRS_ID,
+      utm_content, utm_term, ...audit })
     if (result.error) return { status: 503 }
   } else if (body.action === 'enable' || body.action === 'disable') {
     const enabled = body.action === 'enable'

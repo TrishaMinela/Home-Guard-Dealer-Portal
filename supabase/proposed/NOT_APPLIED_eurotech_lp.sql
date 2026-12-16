@@ -1,12 +1,20 @@
--- Review only. No seed or automatic delivery.
+-- NOT APPLIED. Do not run this file against HGI Portal Dev (udbcnpjtwhmjzpjjhoph)
+-- or any hosted project as part of this change. No row is inserted and delivery stays off.
+-- Applying it later, after a separate approval, would only:
+--   * create lp_settings, lp_deliveries, lp_guard_claim, and lp_reconciliation
+--   * allow lp_settings for Euro-Tech f465dcd5-018b-4f48-a814-aa6072893144 only
+--   * default srs_id to 710 and reject every other source id (confirmed by Pedro at Eurotech)
+--   * leave utm_content and utm_term empty (null). Blank placeholders are rejected.
+--   * grant the service role the same limited rights as before. No lead row is changed.
+-- The first Super Admin save is what writes the Euro-Tech settings row (source 710, delivery off).
 begin;
 create table public.lp_settings (
   dealer_id uuid primary key references public.dealers(id)
     check (dealer_id = 'f465dcd5-018b-4f48-a814-aa6072893144'),
   enabled boolean not null default false,
-  srs_id integer not null check (srs_id > 0),
-  utm_content text not null check (length(utm_content) <= 1000 and utm_content ~ '[^[:space:]]'),
-  utm_term text not null check (length(utm_term) <= 1000 and utm_term ~ '[^[:space:]]'),
+  srs_id integer not null default 710 check (srs_id = 710),
+  utm_content text check (utm_content is null or (length(utm_content) between 1 and 1000 and utm_content ~ '[^[:space:]]')),
+  utm_term text check (utm_term is null or (length(utm_term) between 1 and 1000 and utm_term ~ '[^[:space:]]')),
   updated_by uuid not null,
   updated_at timestamptz not null default now()
 );

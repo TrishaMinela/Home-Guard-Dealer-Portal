@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-type Settings = { enabled: boolean; srs_id: number; utm_content: string; utm_term: string; updated_at: string }
+const EUROTECH_SRS_ID = 710
+type Settings = { enabled: boolean; updated_at: string }
 
 export function LeadPerfection({ dealerId }: { dealerId: string }) {
   const [settings, setSettings] = useState<Settings | null>()
@@ -29,16 +30,15 @@ export function LeadPerfection({ dealerId }: { dealerId: string }) {
     {settings !== undefined && !error && <>
       <DeliveryHistory dealerId={dealerId} />
       <p>Dealer delivery is {settings?.enabled ? 'enabled' : 'disabled'}. The Builder switch and an exact approved synthetic submission ID are also required. Saving turns delivery off.</p>
-      <form key={settings?.updated_at} onSubmit={event => {
+      <p className="dd-note">Euro-Tech’s Lead Perfection source number is {EUROTECH_SRS_ID}. Saving stores that number and leaves delivery off.</p>
+      <p className="dd-note">Campaign tracking from the customer’s visit is sent only when that visit already has it. This page does not fill any in. Sending a quote is not permission for marketing calls, texts, or email.</p>
+      <form key={settings?.updated_at ?? 'unsaved'} onSubmit={event => {
         event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        void request('save', { srs_id: Number(data.get('srs_id')), utm_content: data.get('utm_content'), utm_term: data.get('utm_term') })
+        void request('save', { srs_id: EUROTECH_SRS_ID })
       }}>
         <fieldset disabled={busy}>
-          <legend>Approved LP source and campaign values</legend>
-          <label>Source ID (srs_id) <input required name="srs_id" type="number" min="1" max="2147483647" defaultValue={settings?.srs_id} /></label>
-          {(['utm_content', 'utm_term'] as const).map(name =>
-            <label key={name}>{name} <input required name={name} maxLength={1000} defaultValue={settings?.[name]} /></label>)}
+          <legend>Euro-Tech Lead Perfection source</legend>
+          <p>Source ID (srs_id): <strong>{EUROTECH_SRS_ID}</strong></p>
           <button>Save disabled</button>
         </fieldset>
       </form>

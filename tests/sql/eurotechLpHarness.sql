@@ -36,11 +36,15 @@ do $$ declare r text; t text; begin
 end $$;
 set role service_role;
 do $$ declare dealer uuid := 'f465dcd5-018b-4f48-a814-aa6072893144'; i int; begin
- insert into public.lp_settings(dealer_id,srs_id,utm_content,utm_term,updated_by) values (dealer,1,'fixture','fixture',gen_random_uuid());
- assert (select not enabled from public.lp_settings);
+ insert into public.lp_settings(dealer_id,updated_by) values (dealer,gen_random_uuid());
+ assert (select srs_id = 710 and utm_content is null and utm_term is null and not enabled from public.lp_settings);
  begin update public.lp_settings set srs_id = 0; raise exception 'bad source accepted'; exception when check_violation then null; end;
+ begin update public.lp_settings set srs_id = 1; raise exception 'other source accepted'; exception when check_violation then null; end;
  begin update public.lp_settings set utm_content = repeat('a',1001); raise exception 'overflow'; exception when check_violation then null; end;
+ begin update public.lp_settings set utm_content = ''; raise exception 'empty'; exception when check_violation then null; end;
  begin update public.lp_settings set utm_term = E'\t'; raise exception 'blank'; exception when check_violation then null; end;
+ update public.lp_settings set utm_content = 'ad-a', utm_term = null;
+ assert (select utm_content = 'ad-a' and utm_term is null and srs_id = 710 from public.lp_settings);
  begin update public.lp_settings set dealer_id = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'; raise exception 'wrong dealer'; exception when check_violation then null; end;
  for i in 7..9 loop
   begin insert into public.lp_deliveries(dealer_id,submission_id) values(dealer,md5(i::text)::uuid);

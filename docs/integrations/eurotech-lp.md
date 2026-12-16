@@ -7,8 +7,8 @@ Do not reuse that ID in another project without verification.
 
 ## Before requesting a test
 
-1. Obtain the integer **srs_id** from Euro-Tech or LP. The attached field table marks **utm_content** and **utm_term** required (1,000 each), while the UTM narrative says none are required. Get written confirmation for g234 and approved campaign values for submissions without tracking. Both fields are mandatory here and are fixed dealer values, not browser attribution. Do not use dummy values. Confirm sender Home Guard Industries, website origin, ZIP/phone conventions, Comments visibility and whether another Zap already feeds LP.
-2. Review and test `supabase/proposed/NOT_APPLIED_eurotech_lp.sql` in an authorized isolated environment. Confirm anonymous and authenticated users cannot access either table and service-role claims are unique. The database holds campaign metadata and sanitized outcomes only. No LP password is specified. The destination is fixed in server code. Keep Supabase service keys server-only. Obtain separate migration and deployment approvals.
+1. Euro-Tech’s **srs_id** is **710**, confirmed by Pedro at Eurotech. It is the default and the only allowed value on `lp_settings`. Do not substitute another source id. Visit tracking is optional. Pedro said to send whatever tracking the customer’s visit already has, and not to invent campaign values when it has none. `utm_content` and `utm_term` are no longer required dealer settings. The screen does not ask for them, and a save stores null rather than a placeholder. Confirm sender Home Guard Industries, website origin, ZIP/phone conventions, Comments visibility and whether another Zap already feeds LP.
+2. Review and test `supabase/proposed/NOT_APPLIED_eurotech_lp.sql` in an authorized isolated environment. Do not apply it to HGI Portal Dev as part of this change. Applying that one file later would create the LP tables and view, restrict them to Euro-Tech, default `srs_id` to 710, and leave the UTM columns null. It inserts no settings row and turns nothing on. The first Super Admin save writes the row. Confirm anonymous and authenticated users cannot access either table and service-role claims are unique. No LP password is specified. The destination is fixed in server code. Keep Supabase service keys server-only. Obtain separate migration and deployment approvals.
 3. In Dealer Details → CRM, a Super Admin saves the approved settings disabled. Saving always disables delivery. Both Portal Supabase URLs must point to the pinned project. The Builder uses SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Verify the dealer again and keep LP_DELIVERY_ENABLED unset until authorized.
 4. Agree on an isolated synthetic test, downstream effects (including Zapier and notifications), and an unused submission UUID. Set LP_ONLY_SUBMISSION_ID to that exact lowercase UUID before enabling either switch. Confirm separate authorization for the LP record, then enable saved settings and set the Builder server flag LP_DELIVERY_ENABLED=true only for the controlled window. Send once through the normal submission path. Disable both switches immediately after. An absent, empty, malformed or different UUID blocks delivery even if both switches are enabled. There is no unrestricted mode in this implementation. A broader rollout needs a separate code review and approval. Keep the approved UUID private until the controlled submission. The UUID gates delivery and does not verify the identity of the submitter.
 
@@ -25,9 +25,27 @@ Only HTTP 2xx with exact status OK and a numeric ID in the documented lead added
 
 The full saved snapshot is formatted as indented labels. Up to 2,000 characters go in notes. Longer details up to 8,000 go in Comments with a pointer in notes. Above 8,000 read notes then Comments. Over 10,000 or an unsafe split is held as invalid. Limits use conservative UTF-16 lengths.
 
+## Tracking and consent on the LP body
+
+`eurotechLpAttribution` in `api/_lib/leadPerfection.ts` is the Portal rule for Euro-Tech’s source id, visit tracking, and consent. It does not post anything. Door Builder draft #68 still builds and posts the lead. It must follow this rule and must not copy `lp_settings.utm_content` or `lp_settings.utm_term` onto the body.
+
+Optional keys are left out of the JSON. They are not sent as null or as an empty string. The earlier sample used null only as a placeholder, and this same note said those placeholders were not sendable. Pedro confirmed the UTM fields are optional. The public ActiveProspect field list (updated 17 February 2026) does not list the UTM names and does not tell senders to post empty placeholders. Lead Perfection’s own API help page for LeadAdd has no field documentation. Until LP says otherwise, omit a tracking or consent key when there is no real value.
+
+The five tracking names are `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, and `utm_term`. Each is included only when the visit has a non-blank value of at most 1,000 characters. The Door Builder quote payload does not capture those values today, and `leads` has no `utm_term` column. Do not add a column or a form field in this change. A later, separate change would have to store the real query-string values before they can be forwarded.
+
+The quote form’s “I agree to be contacted about this door configuration” box is checked by default, is not read by the submit code, and is about this quote. It is not marketing consent. Do not map it, or the fact that a quote was submitted, to `HasConsent`, `CallOptIn`, `TextOptIn`, `EmailOptIn`, or their dates. Those names are optional on the ActiveProspect field list (“True if the vendor has consent”, plus separate call, text, and email opt-in flags). This code includes one only when an explicit true flag is passed in, and includes a date only alongside that true flag. Nothing in the database or the form supplies that flag yet. See the proposed follow-up at the end of this note. Do not build it here.
+
+Other dealers, including Prairie Home Alliance and PSW, get no LP attribution object. Their HubSpot, Zapier, email, and Supabase paths are unchanged.
+
+## Duplicate delivery
+
+One `lp_deliveries` row per `submission_id` is the lock. The primary key rejects a second claim. The Builder inserts that claim before the LP POST and treats HTTP 409 as a duplicate, so it does not post again. The trigger refuses to reopen a claim that has already left `pending`. There is no automatic retry. The service role cannot delete a claim. Supabase also ignores a second insert of the same lead `submission_id`, so a repeated save does not schedule another LP post.
+
+Gaps that remain: LP itself does not deduplicate, so a second successful POST would create a second LP lead. If the worker stops after LP accepts and before the outcome is saved, the claim stays `pending` and is not retried. If settings cannot be read before the claim is inserted, the lead is saved and the history shows `missing`, with no automatic catch-up. `LP_ONLY_SUBMISSION_ID` only allows one approved test id; it is not the duplicate lock. Zapier is separate and is not changed by this work.
+
 ## Synthetic shape only
 
-Null placeholders deliberately make this unsendable. The PDF requires an integer source ID.
+No network call is part of this example. Source 710 is the confirmed Euro-Tech id. Tracking keys that the visit does not have are absent, not null.
 
 ```json
 {
@@ -37,14 +55,18 @@ Null placeholders deliberately make this unsendable. The PDF requires an integer
   "phone1": "2025550142",
   "zip": "01234",
   "sender": "Home Guard Industries",
-  "srs_id": null,
+  "srs_id": 710,
   "LogNumber": "d13fe431-0f98-4ea0-a969-965542d163f6",
   "WebsiteOrigin": "https://www.hgidoorbuilder.com/",
-  "notes": "Customer comments: Call Friday\nDoor configuration:\ndoor style: Oak\nhardware:\n  finish: Black",
-  "utm_content": null,
-  "utm_term": null
+  "notes": "Customer comments: Call Friday\nDoor configuration:\ndoor style: Oak\nhardware:\n  finish: Black"
 }
 ```
+
+A visit that already has tracking adds only those keys, for example `"utm_source": "google"` and `"utm_content": "ad-a"`. An explicit email opt-in, which this form does not collect, would add `"EmailOptIn": true` and, when a real date was stored, `"EmailOptInDate"`.
+
+## Proposed consent follow-up (do not build in this change)
+
+If Euro-Tech wants marketing permission on the lead, add a separate unchecked checkbox whose words match the permission, store that answer on the lead (null when the question was not answered; do not default it), and pass only a stored true value into `eurotechLpAttribution`. Ask Lead Perfection whether the JSON value is boolean true or another token, and which date format they expect, before writing the column. Do not treat `preferred_contact_method` as an opt-in.
 
 ## Isolated validation and rollback
 
