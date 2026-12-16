@@ -20,8 +20,6 @@ export type Lead = {
   utm_medium: string | null
   utm_campaign: string | null
   utm_content: string | null
-  /** Euro-Tech quote checkbox. Absent or null means the answer was not stored. Not marketing consent. */
-  quote_contact_consent?: boolean | null
   door_configuration: {
     schemaVersion?: number
     configuration?: Record<string, unknown>

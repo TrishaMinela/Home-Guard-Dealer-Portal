@@ -10,5 +10,4 @@ drop view public.lp_reconciliation;
 drop table public.lp_deliveries;
 drop function public.lp_guard_claim();
 drop table public.lp_settings;
-alter table public.leads drop column if exists quote_contact_consent;
 commit;

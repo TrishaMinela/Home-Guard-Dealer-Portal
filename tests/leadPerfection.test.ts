@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DOOR_BUILDER_UTM_FIELDS, EUROTECH, EUROTECH_SRS_ID, eurotechLpAttribution, lpSettings } from '../api/_lib/leadPerfection.ts'
-import { quoteContactConsentLabel } from '../src/utils/quoteContactConsent.ts'
+import { CONTACT_CONSENT_WORDING, readQuoteContactConsent } from '../src/utils/quoteContactConsent.ts'
 
 const actor = async () => ({ authorized: true as const, userId: 'synthetic' })
 function fixture(missing = '') {
@@ -91,10 +91,19 @@ test('LP attribution keeps real tracking, omits empty fields, and never adds mar
   assert.throws(() => eurotechLpAttribution(EUROTECH, { utm_campaign: 'x'.repeat(1001) }))
   const prairie = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
   assert.equal(eurotechLpAttribution(prairie, { utm_source: 'google', utm_content: 'ad-a', utm_term: 'storm door' }), null)
-  assert.equal(quoteContactConsentLabel(true), 'Checked')
-  assert.equal(quoteContactConsentLabel(false), 'Unchecked')
-  assert.equal(quoteContactConsentLabel(null), 'Not captured')
-  assert.equal(quoteContactConsentLabel(undefined), 'Not captured')
+  const recordedAt = '2026-12-16T20:40:00.000Z'
+  const stored = (accepted: boolean) => ({
+    schemaVersion: 1,
+    configuration: { finish: { id: 'paint-white', finishType: 'paint' } },
+    contactConsent: { accepted, wording: CONTACT_CONSENT_WORDING, recordedAt },
+  })
+  assert.equal(readQuoteContactConsent(stored(true)).status, 'Checked')
+  assert.equal(readQuoteContactConsent(stored(false)).status, 'Unchecked')
+  assert.equal(readQuoteContactConsent(stored(true)).wording, CONTACT_CONSENT_WORDING)
+  assert.equal(readQuoteContactConsent({ schemaVersion: 1, configuration: { finish: { id: 'paint-white' } } }).status, 'Not captured')
+  assert.equal(readQuoteContactConsent(null).status, 'Not captured')
+  assert.equal(readQuoteContactConsent({ contactConsent: { accepted: 'yes', wording: CONTACT_CONSENT_WORDING, recordedAt } }).status, 'Not captured')
+  assert.equal(readQuoteContactConsent({ contactConsent: { accepted: true } }).wording, null)
 })
 test('proposed Euro-Tech SQL pins source 710, allows empty tracking, and keeps one claim per submission', () => {
   const sql = readFileSync(new URL('../supabase/proposed/NOT_APPLIED_eurotech_lp.sql', import.meta.url), 'utf8')
@@ -111,8 +120,13 @@ test('proposed Euro-Tech SQL pins source 710, allows empty tracking, and keeps o
   assert.match(screen, /cannot turn it on/)
   assert.doesNotMatch(screen, /name="utm_content"|name="utm_term"|Enable saved settings|ENABLE EUROTECH LP/)
   const details = readFileSync(new URL('../src/components/LeadSubmissionDetails.tsx', import.meta.url), 'utf8')
-  assert.match(details, /quoteContactConsentLabel/)
-  assert.doesNotMatch(details, /HasConsent|EmailOptIn|supabase|fetch\(/)
+  assert.match(details, /readQuoteContactConsent/)
+  assert.doesNotMatch(details, /HasConsent|EmailOptIn|quote_contact_consent|supabase|fetch\(/)
+  const leadsHook = readFileSync(new URL('../src/hooks/useLeads.ts', import.meta.url), 'utf8')
+  const adminHook = readFileSync(new URL('../src/hooks/useAdminData.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(leadsHook, /quote_contact_consent/)
+  assert.doesNotMatch(adminHook, /quote_contact_consent/)
+  assert.doesNotMatch(sql, /quote_contact_consent/)
 })
 test('Super Admin without a billing admin row can read history, other roles cannot', async () => {
   const history = { action: 'history', page: 0, filter: 'missing' }

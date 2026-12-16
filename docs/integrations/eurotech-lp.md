@@ -33,11 +33,32 @@ The Portal lead record has room for `utm_source`, `utm_medium`, `utm_campaign`, 
 
 ## Quote contact checkbox
 
-Door Builder is changing the “I agree to be contacted about this door configuration” box so it starts unchecked and the real answer is stored with the lead. That answer is about this quote. It is not marketing permission.
+Door Builder draft #68, commit `cc4c10d`, stores the quote checkbox inside the lead’s `door_configuration` JSON. It does not add a column. The key is `contactConsent`, next to `configuration`:
 
-The proposed SQL adds `leads.quote_contact_consent` with no default. Null means not captured, true means checked, and false means unchecked. The file is not applied. The live lead query does not ask for the column, because asking before the column exists would break lead lists for every dealer. On an Euro-Tech lead, the detail screen shows Checked, Unchecked, or Not captured from that field when it is present, and Not captured when it is absent. Other dealers’ lead screens do not show the line.
+```json
+{
+  "schemaVersion": 1,
+  "configuration": {},
+  "contactConsent": {
+    "accepted": true,
+    "wording": "I agree to be contacted about this door configuration.",
+    "recordedAt": "2026-12-16T20:40:00.000Z"
+  }
+}
+```
 
-The LP body does not receive HasConsent, CallOptIn, TextOptIn, EmailOptIn, or their dates from this checkbox. Those marketing fields are not set to yes by this code.
+`accepted` is the real checkbox state. `wording` is the sentence the customer saw. `recordedAt` is the server time. When there is no answer, Door Builder leaves `contactConsent` out. It does not store null. Older leads may have no `schemaVersion` wrapper. The Portal reads the key for Euro-Tech leads only. Checked and Unchecked need all three fields. A missing key, an older configuration, a null configuration, or a malformed value shows Not captured, and the wording and time stay hidden. Other dealers’ lead screens do not show the line. The lead list query does not ask for a new column.
+
+This checkbox is about the quote. It is not marketing permission. The LP body does not receive HasConsent, CallOptIn, TextOptIn, EmailOptIn, or their dates. Those fields are not set to yes.
+
+## Zapier routes to check before any Lead Perfection test
+
+Two existing Zapier routes can also receive an Euro-Tech quote. Neither was changed.
+
+1. The shared Home Guard Zapier hook. Door Builder sends every dealer’s quote there, including Euro-Tech.
+2. Euro-Tech’s own Door Builder hook in `dealer_door_builder_webhooks`. It is verified, the host is `hooks.zapier.com`, and it had 2 successful test deliveries on 16 December 2026.
+
+Before direct Lead Perfection delivery is turned on, someone must confirm in Zapier that neither Zap creates a Lead Perfection record, and decide whether to keep the email notification Zap.
 
 ## Proposed marketing opt-in (not active)
 
@@ -48,7 +69,7 @@ A separate marketing checkbox is only a proposal. It is not on the form, not in 
 This Portal code does not post to Lead Perfection. The proposed tables do not post anywhere, and delivery defaults to off. These existing paths can still carry an Euro-Tech lead. None of them were changed:
 
 - Door Builder sends every dealer’s quote, including Euro-Tech, to the Home Guard Zapier catch hook, and to that dealer’s extra Zapier hooks when those environment values exist. Euro-Tech has no AB, WDM, or UHR extra hook in that code.
-- Dealer Details → Leads can store one Zapier catch hook per dealer in `dealer_door_builder_webhooks`. If Euro-Tech has a saved row, Door Builder also posts a copy there. This review did not open the live row.
+- Euro-Tech’s saved Door Builder hook in `dealer_door_builder_webhooks` is the second Zapier route. See the section above. It was not changed.
 - Dealer Details → CRM still shows the generic CRM card (including Opta) for Euro-Tech, the same as for any dealer. A saved, enabled CRM row would deliver through that existing path.
 - The direct HubSpot card and payload are limited to Prairie Home Alliance (`psw`). Euro-Tech does not get that screen.
 - Email notifications and the public lead save stay on their current paths. They do not call Lead Perfection.
