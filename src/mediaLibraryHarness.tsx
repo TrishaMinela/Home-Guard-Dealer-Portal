@@ -219,14 +219,18 @@ export function MediaLibraryHarness() {
           secondaryLink=""
           uploading={false}
           removalNotice=""
+          extensionsSupported={false}
+          placementVariants={{ inner1: null, inner2: null, footer1: null, footer2: null }}
+          placementWidths={{ home1: null, home2: null, inner1: null, inner2: null, footer1: null, footer2: null }}
+          onPlacementVariant={() => undefined}
+          onPlacementWidth={() => undefined}
           actions={{
             uploadPrimary: () => undefined,
             uploadSecondary: () => undefined,
-            generatePrimary: () => undefined,
-            generateSecondary: () => undefined,
+            uploadVariant: () => undefined,
+            removeVariant: () => undefined,
             removePrimary: () => undefined,
             removeSecondary: () => undefined,
-            removeCustomWhite: () => undefined,
             restoreOriginal: () => undefined,
             chooseFromLibrary: (slot) => { setLibrarySlot(slot); setStudioChoice(`Choose from Media Library opened for ${slot === 'primary' ? 'Logo 1' : 'Logo 2'}`) },
           }}

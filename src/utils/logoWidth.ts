@@ -9,7 +9,7 @@
  * location's max height, so it keeps its aspect ratio and is never stretched or cropped.
  */
 
-export type LogoWidthArea = 'header' | 'hero'
+export type LogoWidthArea = 'header' | 'hero' | 'footer'
 
 export const LOGO_WIDTH_LIMITS = { min: 16, max: 720 } as const
 
@@ -20,10 +20,11 @@ export const LOGO_WIDTH_LIMITS = { min: 16, max: 720 } as const
 export const LOGO_BOX: Record<LogoWidthArea, { single: { width: number; height: number }; pair: { width: number; height: number } }> = {
   header: { single: { width: 330, height: 72 }, pair: { width: 320, height: 72 } },
   hero: { single: { width: 560, height: 165 }, pair: { width: 294, height: 140 } },
+  footer: { single: { width: 220, height: 56 }, pair: { width: 160, height: 48 } },
 }
 
 /** Smallest slider value offered for a location. Tall logos may go lower if that is all that fits. */
-export const LOGO_WIDTH_SLIDER_MIN: Record<LogoWidthArea, number> = { header: 40, hero: 60 }
+export const LOGO_WIDTH_SLIDER_MIN: Record<LogoWidthArea, number> = { header: 40, hero: 60, footer: 40 }
 
 /**
  * How much smaller each location gets on narrower screens, as a share of the desktop width.
@@ -40,6 +41,10 @@ export const LOGO_WIDTH_STEPS: Record<LogoWidthArea, Record<'single' | 'pair', A
   hero: {
     single: [{ maxViewport: 700, scale: 360 / 560 }],
     pair: [{ maxViewport: 700, scale: 280 / 340 }, { maxViewport: 560, scale: 180 / 340 }],
+  },
+  footer: {
+    single: [{ maxViewport: 900, scale: 160 / 220 }, { maxViewport: 560, scale: 120 / 220 }],
+    pair: [{ maxViewport: 900, scale: 120 / 160 }, { maxViewport: 560, scale: 96 / 160 }],
   },
 }
 
@@ -62,7 +67,9 @@ function box(area: LogoWidthArea, pair: boolean) {
 export function largestLogoWidth(area: LogoWidthArea, pair: boolean, natural: LogoNaturalSize | null): number {
   const limit = box(area, pair)
   if (!natural || natural.width <= 0 || natural.height <= 0) return limit.width
-  return Math.max(LOGO_WIDTH_LIMITS.min, Math.min(limit.width, Math.round(limit.height * (natural.width / natural.height))))
+  const fit = Math.min(limit.width, Math.round(limit.height * (natural.width / natural.height)))
+  // Never offer a width above the file's own pixel width. Enlarging a small logo only blurs it.
+  return Math.max(LOGO_WIDTH_LIMITS.min, Math.min(fit, natural.width))
 }
 
 /** Slider range for a logo in a location. Never wider than the location, never taller than it. */

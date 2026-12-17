@@ -93,7 +93,7 @@ test('the studio has only Logos and Colors, and opening it writes nothing', asyn
   const { page, context, writes } = await open('dual')
   const pills = page.getByRole('group', { name: 'Branding categories' }).getByRole('button')
   assert.deepEqual(await pills.allTextContents(), ['Logos', 'Colors'])
-  for (const heading of ['Logo Placement', 'Logo']) {
+  for (const heading of ['Logo Placement', 'Logo files']) {
     await page.getByRole('heading', { name: heading, exact: true }).waitFor()
   }
   assert.equal(await page.getByRole('heading', { name: 'Where your logos appear' }).count(), 0, 'the old summary row is gone')
@@ -143,9 +143,10 @@ test('every Original, White and Black choice is selectable in Header and in Hero
       await pick(page, 'Logo 2', variant)
       assert.deepEqual(await checked(page, 'Logo 2'), [variant])
     }
-    // Logo 2 has no black file, so Black offers Generate instead of a dead option.
+    // Logo 2 has no black file, so Black asks for an upload and is not a selectable radio.
     assert.equal(await picker(page, 'Logo 2').locator('input[value="black"]').count(), 0)
-    assert.equal(await picker(page, 'Logo 2').getByRole('button', { name: 'Generate' }).count(), 1)
+    assert.equal(await picker(page, 'Logo 2').getByText('Upload this logo first.').count(), 1)
+    assert.equal(await page.getByRole('button', { name: 'Generate' }).count(), 0)
   }
   assert.equal(writes.length, 0, 'nothing publishes before Save Changes')
   await context.close()

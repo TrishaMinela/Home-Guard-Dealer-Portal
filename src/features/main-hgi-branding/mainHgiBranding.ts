@@ -19,6 +19,7 @@ export const MAIN_HGI_BRANDING_KEYS = [
   'logo_generated_light_url', 'logo_generated_light_usable', 'logo_generated_black_url', 'logo_generated_black_usable',
   'logo_header_variant', 'logo_pages_variant', 'logo_placement', 'logo_display',
   'logo_header_width', 'logo_hero_width', 'logo_header_choice', 'logo_hero_choice',
+  'logo_home_width', 'logo_inner_variant', 'logo_inner_width', 'logo_footer_variant', 'logo_footer_width',
   'primary_color', 'secondary_color', 'door_builder_appearance',
 ] as const
 export type MainHgiBrandingKey = typeof MAIN_HGI_BRANDING_KEYS[number]
@@ -106,6 +107,12 @@ export function mainHgiDealer(row: MainHgiSettingsRow): AdminDealer {
     logo_hero_width: width(row.logo_hero_width),
     logo_secondary_header_width: null,
     logo_secondary_hero_width: null,
+    logo_home_width: width(row.logo_home_width),
+    logo_inner_variant: variant(row.logo_inner_variant),
+    logo_inner_width: width(row.logo_inner_width),
+    logo_footer_variant: variant(row.logo_footer_variant),
+    logo_footer_width: width(row.logo_footer_width),
+    logo_placement_extensions_supported: 'logo_home_width' in row,
     logo_header_choice: choice(row.logo_header_choice),
     logo_hero_choice: choice(row.logo_hero_choice),
     logo_widths_supported: mainHgiBrandingReady(row),

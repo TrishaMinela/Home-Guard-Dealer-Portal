@@ -48,7 +48,7 @@ test('logo choices stay available on dark and light headers when the file is tra
   const darkLowOriginal = logoVariantOffers(false, { original: transparentLowContrast, white: 'missing', black: transparentInk })
   assert.equal(darkLowOriginal.original.enabled, true)
   assert.equal(darkLowOriginal.white.enabled, false)
-  assert.match(darkLowOriginal.white.reason ?? '', /Generate it first/)
+  assert.match(darkLowOriginal.white.reason ?? '', /Upload that logo first/)
   assert.equal(darkLowOriginal.black.enabled, true)
 
   const light = logoVariantOffers(true, { original: transparentLowContrast, white: transparentInk, black: transparentInk })

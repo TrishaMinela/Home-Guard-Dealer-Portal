@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { AdminDealer } from '../types/admin'
-import { dealerHeroShowsLogo, dealerLogoLocations, doorBuilderLocationPreview, isLightBrandColor, type DoorBuilderLocationPreview, type DoorBuilderPreviewSurface } from '../utils/dealerLogoVariants'
+import { dealerHeroShowsLogo, dealerLogoLocations, doorBuilderLocationPreview, isLightBrandColor, normalizeLogoVariant, resolveVariantLogoUrl, type DoorBuilderLocationPreview, type DoorBuilderPreviewSurface } from '../utils/dealerLogoVariants'
 import { fontStacks } from '../utils/dealerTypography'
 import { logoWebsiteHref } from '../utils/logoWebsiteUrl'
 import { logoWidthAttributes, type LogoWidthArea } from '../utils/logoWidth'
@@ -21,7 +21,7 @@ import '../styles/logoWidth.css'
 import '../styles/doorBuilderPreview.css'
 import '../styles/dealerAppearance.css'
 
-type PreviewSurface = 'homepage' | 'builder' | 'find' | 'visualizer'
+type PreviewSurface = 'homepage' | 'builder' | 'find' | 'visualizer' | 'footer'
 
 type Props = {
   dealer: AdminDealer
@@ -37,7 +37,7 @@ type Props = {
 const DESKTOP_WIDTH = 1280
 const MOBILE_WIDTH = 390
 
-const SURFACE_LOGO: Record<PreviewSurface, DoorBuilderPreviewSurface> = {
+const SURFACE_LOGO: Record<Exclude<PreviewSurface, 'footer'>, DoorBuilderPreviewSurface> = {
   homepage: 'home-header',
   builder: 'page-header',
   find: 'find-my-door',
@@ -119,9 +119,11 @@ function LogoPair({
 function LocationLogos({ logos, dealer, area, fallbackName = false }: { logos: DoorBuilderLocationPreview; dealer: AdminDealer; area: LogoWidthArea; fallbackName?: boolean }) {
   if (!logos.urls.length) return fallbackName || logos.showsName ? <strong>{dealer.company_name}</strong> : null
   const href = (slot: LogoSlotName) => slot === 'primary' ? logoWebsiteHref(dealer.logo_website_url, dealer.website) : logoWebsiteHref(dealer.logo_secondary_website_url)
-  const width = (slot: LogoSlotName) => area === 'hero'
-    ? (slot === 'primary' ? dealer.logo_hero_width : dealer.logo_secondary_hero_width)
-    : (slot === 'primary' ? dealer.logo_header_width : dealer.logo_secondary_header_width)
+  const width = (slot: LogoSlotName) => {
+    if (area === 'hero') return slot === 'primary' ? dealer.logo_hero_width : dealer.logo_secondary_hero_width
+    if (area === 'footer') return slot === 'primary' ? dealer.logo_footer_width : dealer.logo_secondary_footer_width
+    return slot === 'primary' ? dealer.logo_header_width : dealer.logo_secondary_header_width
+  }
   const [first, second = null] = logos.slots
   return (
     <LogoPair
@@ -212,7 +214,23 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
     ...(bodyFont ? { '--db-preview-body-font': bodyFont } : {}),
     ...(dealer.body_font_size ? { '--db-preview-body-size': `${dealer.body_font_size}px` } : {}),
   } as CSSProperties
-  const logos = doorBuilderLocationPreview(dealer, SURFACE_LOGO[surface])
+  const headerWidthDealer = surface === 'homepage'
+    ? dealer
+    : {
+        ...dealer,
+        logo_header_width: dealer.logo_inner_width ?? dealer.logo_header_width,
+        logo_secondary_header_width: dealer.logo_secondary_inner_width ?? dealer.logo_secondary_header_width,
+        logo_home_width: null,
+        logo_secondary_home_width: null,
+      }
+  const homeHeaderDealer = {
+    ...dealer,
+    logo_header_width: dealer.logo_home_width ?? dealer.logo_header_width,
+    logo_secondary_header_width: dealer.logo_secondary_home_width ?? dealer.logo_secondary_header_width,
+  }
+  const logos = surface === 'footer' ? { urls: [], slots: [], showsName: false } : doorBuilderLocationPreview(surface === 'homepage' ? homeHeaderDealer : headerWidthDealer, SURFACE_LOGO[surface])
+  const footerVariant = normalizeLogoVariant(dealer.logo_footer_variant)
+  const footerLogoUrl = footerVariant ? resolveVariantLogoUrl(dealer, footerVariant) : null
   const heroLogos = surface === 'homepage' ? doorBuilderLocationPreview(dealer, 'home-hero') : null
   const logoInHero = surface === 'homepage' && dealerHeroShowsLogo(dealer)
   // A saved Header choice of None leaves Find My Door without a dealer logo or name, as on the live site.
@@ -235,7 +253,8 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
       const visible = inStudio ? (shell?.clientHeight ?? 0) - reserved : (shell?.clientHeight ?? frame.clientHeight)
       const nextScale = available > 0 ? available / designWidth : 1
       const page = stage.querySelector<HTMLElement>('.db-appearance-preview')
-      if (page && nextScale > 0 && visible > 0) page.style.minHeight = `${Math.ceil(visible / nextScale)}px`
+      if (page && surface === 'footer') page.style.minHeight = ''
+      else if (page && nextScale > 0 && visible > 0) page.style.minHeight = `${Math.ceil(visible / nextScale)}px`
       setScale(nextScale)
       setScaledHeight(Math.ceil(stage.offsetHeight * nextScale))
     }
@@ -273,10 +292,10 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
               data-preview-page={surface}
               style={style}
             >
-              {surface !== 'find' && (
+              {surface !== 'find' && surface !== 'footer' && (
               <header aria-label={surface === 'homepage' ? 'Homepage header' : 'Door Builder header'}>
                 <div className="dealer-header-brand">
-                  <LocationLogos logos={logos} dealer={dealer} area="header" />
+                  <LocationLogos logos={logos} dealer={surface === 'homepage' ? homeHeaderDealer : headerWidthDealer} area="header" />
                 </div>
                 <div className="dealer-header-actions">
                   {surface !== 'homepage' && <button className="home-return" type="button" aria-label="Home"><HomeIcon /><span>Home</span></button>}
@@ -314,7 +333,7 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                 <div className="db-find find-my-door-app dealer-cobranded" data-appearance-mode={appearanceModeValue} style={style}>
                   <header className="find-my-door-header">
                     <div className="brand">
-                      <LocationLogos logos={logos} dealer={dealer} area="header" fallbackName={!logoHeaderOff} />
+                      <LocationLogos logos={logos} dealer={headerWidthDealer} area="header" fallbackName={!logoHeaderOff} />
                       <span className="app-name"><strong>HGI Door Finder</strong></span>
                     </div>
                     <a className="home-return find-my-door-builder-link" href="#builder" onClick={stop}>Door Builder</a>
@@ -442,9 +461,17 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                   <small>Built with <span aria-hidden="true">♥</span> by <a href="https://schoolradius.co/" onClick={stop}>School Radius</a></small>
                 </div>
                 <div className="site-footer-branding">
+                  {!mainHgi && footerVariant && !footerLogoUrl ? <p className="studio-note">Upload a {footerVariant} logo before it can show in the footer. Another logo was not substituted.</p> : null}
+                  {!mainHgi && footerLogoUrl ? (
+                    <span className="dealer-brand-mark dealer-footer-logo">
+                      <img src={footerLogoUrl} alt={`${dealer.company_name} logo`} {...logoWidthAttributes('footer', dealer.logo_footer_width)} />
+                    </span>
+                  ) : null}
                   <div className={`hgi-attribution${mainHgi ? ' hgi-attribution--main' : ''}`}>
                     {!mainHgi && <span>Door Builder & Visualizer provided by</span>}
-                    <img src={footerIsLight ? '/appearance-preview/hgi-logo-black.webp' : '/appearance-preview/hgi-logo-white.png'} alt="Home Guard Industries" />
+                    {mainHgi && footerVariant && !footerLogoUrl ? <p>Upload a {footerVariant} logo to use it in the footer.</p> : (
+                      <img src={mainHgi && footerLogoUrl ? footerLogoUrl : (footerIsLight ? '/appearance-preview/hgi-logo-black.webp' : '/appearance-preview/hgi-logo-white.png')} alt={dealer.company_name || 'Home Guard Industries'} {...(mainHgi && footerLogoUrl ? logoWidthAttributes('footer', dealer.logo_footer_width) : {})} />
+                    )}
                   </div>
                 </div>
                 <div className="site-footer-contact">
@@ -463,6 +490,8 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
           ? (shown?.headerBackground
             ? 'Find My Door is using the header color from this draft. Other pages can use a different header. Nothing is published until you save.'
             : 'Find My Door keeps a black header and accent line until a header color is saved. Homepage and Door Builder use the brand header. This preview does not change the live site.')
+          : surface === 'footer'
+            ? 'The footer logo uses only the variant you choose. Nothing is published until you save.'
           : surface === 'homepage'
             ? 'The homepage header is shorter and has no color bar. The logo is in the header or above the headline, the same way the live site does it. Nothing is published until you save.'
             : 'The Door Builder and the visualizer share this header. It is 94px tall on desktop, with the brand colors and a color bar. Nothing is published until you save.'}

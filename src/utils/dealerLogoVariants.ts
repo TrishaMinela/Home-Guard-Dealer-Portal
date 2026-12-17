@@ -257,7 +257,7 @@ export type LogoInkStatus = { transparent: boolean; contrasts: boolean; contrast
 export type LogoVariantOffer = { enabled: boolean; reason: string | null; note?: string }
 
 const solidBackground = 'This file has a solid background box around it. You can still use it; a transparent PNG usually looks cleaner.'
-const unreadableGenerated = 'Generate it first. A generated file can be chosen once it is marked usable.'
+const unreadableGenerated = 'Upload that logo first. A missing file cannot be selected.'
 
 /**
  * A variation is selectable exactly when its file exists (and, for a generated file, is marked usable, which is what
