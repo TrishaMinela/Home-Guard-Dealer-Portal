@@ -103,7 +103,8 @@ test('in-use files cannot be deleted or replaced, and an unused library file can
   assert.equal(replacementDecision(logo).allowed, false)
   assert.match(replacementDecision(logo).reason, /published website/)
   assert.equal(deletionDecision(banner).allowed, false)
-  assert.equal(deletionDecision(promo).allowed, false, 'the promo is the artwork for banner 3')
+  assert.equal(deletionDecision(promo).allowed, true, 'a library upload can be deleted even when a banner uses it')
+  assert.equal(replacementDecision(promo).allowed, false, 'replacing an in-use file would change every placement')
   const unused = { ...promo, usages: [], displayName: 'Unused' }
   assert.equal(deletionDecision(unused).allowed, true)
   assert.equal(replacementDecision(unused).allowed, true)

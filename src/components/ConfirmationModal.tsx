@@ -6,6 +6,7 @@ type Props = {
   title: string
   message: string
   target?: string
+  details?: readonly string[]
   confirmLabel: string
   confirmingLabel?: string
   cancelLabel?: string
@@ -23,6 +24,7 @@ export function ConfirmationModal({
   title,
   message,
   target,
+  details = [],
   confirmLabel,
   confirmingLabel = 'Working…',
   cancelLabel = 'Cancel',
@@ -60,6 +62,11 @@ export function ConfirmationModal({
     >
       <div className="confirmation-dialog__copy">
         <p id={messageId}>{message}</p>
+        {details.length > 0 ? (
+          <ul className="confirmation-dialog__details">
+            {details.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        ) : null}
         {target && <p className="confirmation-dialog__target">{target}</p>}
         {error && <p className="message message--error confirmation-dialog__error" role="alert">{error}</p>}
       </div>

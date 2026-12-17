@@ -2,6 +2,7 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import { ConfirmationModal } from '../../components/ConfirmationModal'
 import { SearchField } from '../../components/ui'
 import {
+  deleteConfirmationCopy,
   deletionDecision,
   filterMedia,
   formatBytes,
@@ -34,7 +35,7 @@ type Props = {
   busy?: boolean
   onUpload?: (files: File[], category: MediaCategory) => void
   onRename?: (asset: MediaAsset, name: string) => void
-  onDelete?: (asset: MediaAsset) => void
+  onDelete?: (asset: MediaAsset) => void | Promise<{ ok: boolean; message: string } | void>
   onReplace?: (asset: MediaAsset, file: File) => void
   onSelected?: (asset: MediaAsset | null) => void
   onOwnerChange?: (owner: MediaOwnerFilter) => void
@@ -76,6 +77,8 @@ export function MediaLibraryView({
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({})
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [confirmError, setConfirmError] = useState('')
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [copied, setCopied] = useState('')
   const [category, setCategory] = useState<MediaCategory>('other')
 
@@ -84,13 +87,33 @@ export function MediaLibraryView({
   const size = selected ? measured[selected.id] : undefined
   const removal = selected ? deletionDecision(selected) : null
   const replacement = selected ? replacementDecision(selected) : null
+  const confirmation = selected ? deleteConfirmationCopy(selected) : null
   const pickerBlocked = mode === 'picker' && selected ? !selectableFor(selected, purpose) : false
 
   function choose(asset: MediaAsset) {
     setSelectedId(asset.id)
     setNameDraft(null)
     setCopied('')
+    setConfirmError('')
     onSelected?.(asset)
+  }
+
+  async function confirmDelete() {
+    if (!selected || !onDelete || confirmingDelete) return
+    setConfirmingDelete(true)
+    setConfirmError('')
+    try {
+      const result = await onDelete(selected)
+      if (result && result.ok === false) {
+        setConfirmError(result.message)
+        return
+      }
+      setConfirming(false)
+    } catch {
+      setConfirmError('The image could not be deleted. Nothing was changed.')
+    } finally {
+      setConfirmingDelete(false)
+    }
   }
 
   async function copyUrl(asset: MediaAsset) {
@@ -241,7 +264,7 @@ export function MediaLibraryView({
                       Replace image
                       <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={!replacement?.allowed || busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) onReplace?.(selected, file) }} />
                     </label>
-                    <button type="button" className="button button--outline" disabled={!removal?.allowed || busy} onClick={() => setConfirming(true)}>Delete</button>
+                    <button type="button" className="button button--outline" disabled={!removal?.allowed || busy} onClick={() => { setConfirmError(''); setConfirming(true) }}>Delete</button>
                   </>
                 ) : null}
               </div>
@@ -254,13 +277,15 @@ export function MediaLibraryView({
       <ConfirmationModal
         open={confirming && Boolean(selected)}
         title="Delete this image?"
-        message="This removes the unused library file. Logos, banners, and published website images that use a different file are left as they are."
+        message={confirmation?.message ?? ''}
+        details={confirmation?.details}
         target={selected?.displayName}
-        confirmLabel="Delete image"
+        confirmLabel="Delete Image"
         destructive
-        isConfirming={busy}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => { if (selected) onDelete?.(selected); setConfirming(false) }}
+        isConfirming={confirmingDelete || busy}
+        error={confirmError}
+        onCancel={() => { if (!confirmingDelete) { setConfirming(false); setConfirmError('') } }}
+        onConfirm={() => { void confirmDelete() }}
       />
     </div>
   )

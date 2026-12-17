@@ -121,6 +121,8 @@ input:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgba(13,102
   border-radius: var(--radius-control); color: var(--color-ink) !important; background: var(--color-canvas); font-size: 13px; font-weight: 700;
 }
 .confirmation-dialog__error { color: var(--color-error) !important; }
+.confirmation-dialog__details { margin: 0; padding-left: 18px; color: var(--color-ink); line-height: 1.5; }
+.confirmation-dialog__details li { margin: 4px 0; }
 .dealer-password-field { display: grid; gap: 7px; color: var(--color-text); font-size: 12px; font-weight: 700; }
 .dealer-password-field input { width: 100%; min-height: 44px; }
 .dealer-admin-marketing { margin-top: 20px; padding: 0; scroll-margin-top: 22px; }

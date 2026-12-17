@@ -99,21 +99,28 @@ export async function renameMediaAsset(asset: MediaAsset, displayName: string): 
 
 export async function deleteMediaAsset(asset: MediaAsset): Promise<MediaActionResult> {
   const decision = deletionDecision(asset)
-  if (!decision.allowed || !asset.path) return { ok: false, message: decision.reason }
+  if (!decision.allowed || !asset.metadataId) return { ok: false, message: decision.reason || 'This image cannot be deleted.' }
   const supabase = await client()
-  const removed = await supabase.storage.from('dealer-logos').remove([asset.path])
-  if (removed.error) {
-    return {
-      ok: false,
-      message: /in use/i.test(removed.error.message)
-        ? 'This image is in use and cannot be deleted. It is still in storage.'
-        : 'The file could not be deleted. It is still in storage.',
-    }
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) return { ok: false, message: 'Sign in again to delete this image. Nothing was changed.' }
+  let response: Response
+  try {
+    response = await fetch('/api/media-library', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assetId: asset.metadataId }),
+    })
+  } catch {
+    return { ok: false, message: 'The image could not be deleted. Nothing was changed.' }
   }
-  if (asset.metadataId) {
-    await supabase.from('media_assets').delete().eq('id', asset.metadataId)
-  }
-  return { ok: true, message: 'Deleted the unused library file.' }
+  const contentType = response.headers.get('content-type') ?? ''
+  const payload = contentType.includes('application/json')
+    ? await response.json() as { ok?: boolean; message?: string; error?: string }
+    : {}
+  const message = payload.message || payload.error || 'The image could not be deleted. Nothing was changed.'
+  if (!response.ok || payload.ok !== true) return { ok: false, message }
+  return { ok: true, message }
 }
 
 export async function replaceMediaAsset(asset: MediaAsset, file: File): Promise<MediaActionResult> {

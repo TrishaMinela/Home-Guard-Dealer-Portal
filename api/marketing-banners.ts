@@ -53,6 +53,13 @@ function unavailable(error: { code?: string; message?: string } | null) {
 }
 
 export default async function handler(request: IncomingMessage, response: JsonResponse) {
+  // Same Vercel function as banner saves. The public path is /api/media-library.
+  // Loaded only for that path. The plan allows 12 serverless functions, so this is not its own file.
+  const resource = new URL(request.url ?? '/', 'https://portal.local').searchParams.get('resource')
+  if (resource === 'media-library') {
+    const { handleMediaLibraryDelete } = await import('./_lib/mediaLibraryDeleteHandler.js')
+    return handleMediaLibraryDelete(request, response)
+  }
   if (request.method !== 'POST') return send(response, 405, { ok: false, error: 'Method not allowed.' })
   const authorization = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
   const access = await authorizeHgiAdmin(authorization)

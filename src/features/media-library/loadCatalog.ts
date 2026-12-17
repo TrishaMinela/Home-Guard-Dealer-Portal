@@ -117,7 +117,10 @@ async function selectBanners(): Promise<BannerReferenceInput[]> {
 
 async function selectLibraryRows(): Promise<{ rows: LibraryRowInput[]; available: boolean }> {
   const supabase = await client()
-  const result = await supabase.from('media_assets').select('id, bucket, object_path, public_url, display_name, filename, category, mime_type, byte_size, width, height, owner_kind, dealer_id, created_at')
+  const columns = 'id, bucket, object_path, public_url, display_name, filename, category, mime_type, byte_size, width, height, owner_kind, dealer_id, created_at'
+  let result = await supabase.from('media_assets').select(`${columns}, status`)
+  const statusMissing = result.error && (result.error.code === '42703' || result.error.code === 'PGRST204' || /status/i.test(result.error.message ?? ''))
+  if (statusMissing) result = await supabase.from('media_assets').select(columns)
   if (result.error) return { rows: [], available: !missingRelation(result.error) }
   const rows = (result.data ?? []) as Array<Record<string, unknown>>
   return {
@@ -142,6 +145,7 @@ async function selectLibraryRows(): Promise<{ rows: LibraryRowInput[]; available
         dealerId: typeof row.dealer_id === 'string' ? row.dealer_id : null,
         dealerName: null,
         createdAt: typeof row.created_at === 'string' ? row.created_at : null,
+        status: row.status === 'deleting' || row.status === 'storage_pending' || row.status === 'active' ? row.status : 'active',
       }]
     }),
   }
