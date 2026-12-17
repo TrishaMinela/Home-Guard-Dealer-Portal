@@ -489,6 +489,13 @@ dialog h2 { font-family: var(--hg-font); letter-spacing: -.01em; }
   .portal-shell .menu-button { width: 36px; height: 36px; border-color: var(--hg-border); border-radius: var(--hg-radius-sm); }
   .portal-shell .menu-button span { width: 16px; height: 1.5px; }
   .portal-shell .sidebar { width: min(288px, calc(100vw - 48px)); }
+  /* The rail is light. The old close mark was white and disappeared on it. */
+  .portal-shell .sidebar-close {
+    width: 36px; height: 36px; display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--hg-border); border-radius: var(--hg-radius-sm);
+    color: var(--hg-ink); background: var(--hg-panel); font-size: 22px; line-height: 1;
+  }
+  .portal-shell .sidebar-close:focus-visible { outline: 2px solid var(--hg-teal); outline-offset: 2px; }
   .portal-shell:not(.portal-shell--admin) .notification-launcher { top: 8px; left: auto; right: 12px; }
   .portal-shell:not(.portal-shell--admin) .notification-bell { width: 36px; height: 36px; }
   .portal-shell:not(.portal-shell--admin) .notification-drawer { left: auto; right: 0; top: 46px; }
