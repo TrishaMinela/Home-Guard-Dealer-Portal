@@ -233,8 +233,6 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
   const footerLogoUrl = footerVariant ? resolveVariantLogoUrl(dealer, footerVariant) : null
   const partnerVariant = dealer.logo_display === 'dual' ? normalizeLogoVariant(dealer.logo_secondary_footer_variant) : null
   const partnerUrl = partnerVariant ? resolveVariantLogoUrl(secondaryLogoSource(dealer), partnerVariant) : null
-  const footerPhone = (!mainHgi && dealer.phone?.trim()) || '1-800-525-1885'
-  const footerWebsite = (!mainHgi && logoWebsiteHref(dealer.website)) || 'https://homeguardindustries.com'
   const heroLogos = surface === 'homepage' ? doorBuilderLocationPreview(dealer, 'home-hero') : null
   const logoInHero = surface === 'homepage' && dealerHeroShowsLogo(dealer)
   // A saved Header choice of None leaves Find My Door without a dealer logo or name, as on the live site.
@@ -482,10 +480,10 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                   </div>
                 </div>
                 <div className="site-footer-contact">
-                  <a href={`tel:${footerPhone.replace(/[^+0-9]/g, '')}`} onClick={stop}><PhoneIcon /><span>{footerPhone}</span></a>
+                  <a href="tel:+18005251885" onClick={stop}><PhoneIcon /><span>1-800-525-1885</span></a>
                   {mainHgi && <a href="mailto:getintouch@homeguardindustries.com" onClick={stop}><MailIcon /><span>getintouch@homeguardindustries.com</span></a>}
                   {mainHgi && <a href="https://www.google.com/maps/search/?api=1&query=13101+Main+Street+Grabill+IN+46741" onClick={stop}><PinIcon /><span>13101 Main Street, Grabill, IN 46741</span></a>}
-                  <a href={footerWebsite} onClick={stop}><GlobeIcon /><span>{new URL(footerWebsite).hostname.replace(/^www\./, '')}</span></a>
+                  <a href="https://homeguardindustries.com" onClick={stop}><GlobeIcon /><span>homeguardindustries.com</span></a>
                 </div>
               </footer>
             </div>

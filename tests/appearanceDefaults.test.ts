@@ -456,7 +456,7 @@ test('the branding studio fits the preview and settings at every requested width
       const save = document.querySelector<HTMLElement>(narrow ? '.branding-studio__sheet-actions .button--primary' : '.branding-studio__actions .button--primary')
       const saveBox = save?.getBoundingClientRect()
       const saveTarget = saveBox ? document.elementFromPoint(saveBox.left + saveBox.width / 2, saveBox.top + saveBox.height / 2) : null
-      const upload = document.querySelector('.studio-slot__replace, .studio-tile--add')?.getBoundingClientRect()
+      const upload = document.querySelector('.studio-upload, .studio-slot__replace, .studio-tile--add')?.getBoundingClientRect()
       return {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         preview: preview ? Math.round(preview.width) : 0,
