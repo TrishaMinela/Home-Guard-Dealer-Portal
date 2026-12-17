@@ -23,6 +23,7 @@ import { AdminMarketingBannersPage } from '../pages/AdminMarketingBannersPage'
 import { MediaLibraryPage } from '../pages/MediaLibraryPage'
 import type { AdminDealer } from '../types/admin'
 import { adminAccountInitial, adminRoleLabel } from './adminAccount'
+import { MobileBackLink } from './MobileBackLink'
 import { NavIcon } from './NavIcon'
 import { NotificationLauncher, type PortalNotification } from './NotificationLauncher'
 import { useInviteLinkRequests } from '../features/invite-requests/useInviteLinkRequests'
@@ -224,13 +225,6 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
     <WelcomeTutorialProvider role={adminTutorialRole(isBillingAccessManager, isInternalBillingAdmin)} userId={userId} persistence={tutorial}>
     <div className="portal-shell portal-shell--admin">
       <header className="admin-topbar">
-        <div className="admin-brand admin-brand--bar">
-          <div className="brand-mark brand-mark--admin" aria-hidden="true">HG</div>
-          <div className="admin-brand__copy">
-            <span className="admin-brand__product">Dealer Portal</span>
-            <span className="admin-brand__org">Home Guard</span>
-          </div>
-        </div>
         <button
           ref={menuButtonRef}
           className="admin-menu"
@@ -242,6 +236,14 @@ export function AdminLayout({ email, displayName = '', isInternalBillingAdmin, i
         >
           <span /><span /><span />
         </button>
+        <MobileBackLink canViewBilling={isInternalBillingAdmin} />
+        <div className="admin-brand admin-brand--bar">
+          <div className="brand-mark brand-mark--admin" aria-hidden="true">HG</div>
+          <div className="admin-brand__copy">
+            <span className="admin-brand__product">Dealer Portal</span>
+            <span className="admin-brand__org">Home Guard</span>
+          </div>
+        </div>
       </header>
 
       {drawerOpen && (
