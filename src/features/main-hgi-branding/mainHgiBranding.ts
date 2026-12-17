@@ -52,8 +52,8 @@ const choice = (value: unknown) => (value === 'primary' || value === 'none' ? va
 
 /**
  * Main HGI colors as the shared dealer code expects them. Header and Footer are always explicit (saved, or today's
- * built-in white header / near-black footer), and the "secondary" color is the Header color: the shared code picks the
- * automatic logo color (black on a light header, white on a dark one) from it. Same rule as the Door Builder's
+ * built-in white header / near-black footer), and the "secondary" color is the Header color: logo choices are independent
+ * of the header color. Same rule as the Door Builder's
  * server/mainHgiBranding.ts, so the Studio preview and the live root always choose the same logo file.
  */
 export function mainHgiColors(appearanceInput: DoorBuilderAppearance | null | undefined, primary: string | null, secondary: string | null) {
@@ -121,8 +121,7 @@ export function mainHgiDealer(row: MainHgiSettingsRow): AdminDealer {
 }
 
 /**
- * For the preview only: the draft colors applied the same way as on the live root (header color drives the automatic
- * logo color), and with no uploaded logo the built-in HGI logos, as the root site shows them.
+ * For the preview only: the draft colors applied the same way as on the live root with independent logo choices, and with no uploaded logo the built-in HGI logos, as the root site shows them.
  */
 export function mainHgiPreviewDealer(input: AdminDealer, draftAppearance?: DoorBuilderAppearance | null): AdminDealer {
   const dealer = draftAppearance === undefined ? input : { ...input, secondary_color: mainHgiColors(draftAppearance, input.primary_color, input.secondary_color).secondary_color }
@@ -130,8 +129,8 @@ export function mainHgiPreviewDealer(input: AdminDealer, draftAppearance?: DoorB
   return {
     ...dealer,
     logo_url: MAIN_HGI_DEFAULT_LOGOS.original,
-    logo_light_url: MAIN_HGI_DEFAULT_LOGOS.white,
-    logo_black_url: MAIN_HGI_DEFAULT_LOGOS.black,
+    logo_light_url: dealer.logo_light_url ?? MAIN_HGI_DEFAULT_LOGOS.white,
+    logo_black_url: dealer.logo_black_url ?? MAIN_HGI_DEFAULT_LOGOS.black,
     logo_generated_light_usable: true,
   }
 }

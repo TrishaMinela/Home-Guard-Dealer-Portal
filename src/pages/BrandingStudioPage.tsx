@@ -23,7 +23,7 @@ import type { AdminDealer } from '../types/admin'
 import { ACCENT_KEY, DOOR_BUILDER_PRIMARY_FALLBACK, accentMatchesButton, dealerAccent, normalizeHexColor, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, mergeAppearanceSave, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
 import { normalizeLogoWebsiteUrl } from '../utils/logoWebsiteUrl'
 import { inspectLogoUpload } from '../features/branding-studio/logoFileRules'
-import { dealerForLogoPreview, placementSaveFields, placementSettingsChanged, savedPlacementVariants, savedPlacementWidths, type LogoPreviewContext, type PlacementVariants, type PlacementWidths } from '../features/branding-studio/logoPlacements'
+import { dealerForLogoPreview, preserveInnerColors, placementSaveFields, placementSettingsChanged, savedPlacementVariants, savedPlacementWidths, type LogoPreviewContext, type PlacementVariants, type PlacementWidths } from '../features/branding-studio/logoPlacements'
 import { logoVariantSavePlan, normalizeLogoDisplay, type DealerLogoDisplay, type DealerLogoVariant } from '../utils/dealerLogoVariants'
 import { dealerTypographyValues, typographyPayload, type DealerTypographyValues } from '../utils/dealerTypography'
 import { unsavedProfileClickFromEvent, unsavedProfileNavigationKind } from '../utils/unsavedProfileNavigation'
@@ -232,8 +232,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     || linkChanged(primaryLinkDraft, dealer.logo_website_url)
     || linkChanged(secondaryLinkDraft, dealer.logo_secondary_website_url)
   const locationsEdited = widthsSupported && locationsDraft != null && !sameLocations(locationsDraft, savedLocations)
-  // A saved Both / No Logo record is rewritten as Header when the dealer saves anything on this page (or picks a placement).
-  const fallbackApplies = widthsSupported && saved.fallback != null && (locationsDraft != null || otherDirty)
+  // Preserve legacy locations when saving unrelated colors, files, or sizes.
+  const fallbackApplies = widthsSupported && saved.fallback != null && locationsDraft != null
   const pendingLocations = locationsEdited || fallbackApplies ? locations : null
   const dirty = otherDirty || pendingLocations != null
   // Header/Hero logo choices (once their columns exist) also write the closest old spot and Logo 2 display,
@@ -277,10 +277,12 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const naturalSecondary = useLogoNaturalSize(dealer.logo_secondary_url)
   const shownLocations = previewSource === 'saved' && canCompareSaved ? simplePlacement(dealer, logoFiles).locations : locations
   const shownPlacement = placementOf(shownLocations)
+  const dimensionWidths = previewSource === 'saved' && canCompareSaved ? savedWidths : widths
+  const dimensionPlacements = previewSource === 'saved' && canCompareSaved ? savedPlacementWidthValues : placementWidths
   const previewDims = logoDimensions(
     shownPlacement,
     shownLocations[shownPlacement],
-    previewSource === 'saved' && canCompareSaved ? savedWidths : widths,
+    { ...dimensionWidths, header1: dimensionPlacements.home1 ?? dimensionWidths.header1, header2: dimensionPlacements.home2 ?? dimensionWidths.header2 },
     { primary: naturalPrimary, secondary: naturalSecondary },
     logoFiles,
     mobile ? 390 : undefined,
@@ -423,7 +425,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         }) ?? {}),
         ...(extensionFields ?? {}),
       }
-      const layoutChanges = Object.keys(changes).length ? changes : null
+      const layoutChanges = Object.keys(changes).length
+        ? { ...changes, ...(extensionsSupported && dealer.logo_header_choice !== 'none' ? preserveInnerColors(dealer, changes, display === 'dual') : {}) }
+        : null
       if (layoutChanges) tasks.push({ id: 'logo-layout', label: 'Logo settings', run: async () => { current = await saveLayout(current, layoutChanges) } })
     } else {
       // Before the logo layout database update: the existing functions, exactly as today.

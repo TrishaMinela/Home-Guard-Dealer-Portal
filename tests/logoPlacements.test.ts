@@ -1,7 +1,8 @@
+import { doorBuilderLocationPreview } from '../src/utils/dealerLogoVariants.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { logoFileRule } from '../src/features/branding-studio/logoFileRules.ts'
-import { dealerForLogoPreview, placementSaveFields, portalLogoPlacements, savedPlacementVariants, savedPlacementWidths } from '../src/features/branding-studio/logoPlacements.ts'
+import { dealerForLogoPreview, preserveInnerColors, placementSaveFields, portalLogoPlacements, savedPlacementVariants, savedPlacementWidths } from '../src/features/branding-studio/logoPlacements.ts'
 import type { AdminDealer } from '../src/types/admin.ts'
 
 const dealer = {
@@ -73,4 +74,21 @@ test('svg uploads are refused and png, jpeg, and webp are accepted', () => {
   assert.equal(logoFileRule({ type: 'image/webp', size: 100, name: 'logo.webp' }).ok, true)
   assert.equal(logoFileRule({ type: 'image/gif', size: 100, name: 'logo.gif' }).ok, false)
   assert.equal(logoFileRule({ type: 'image/png', size: 6 * 1024 * 1024, name: 'logo.png' }).ok, false)
+})
+
+test('homepage color changes preserve inherited inner settings and respect explicit edits', () => {
+  const changes = { logo_pages_variant: 'black' }
+  assert.deepEqual(preserveInnerColors(dealer, changes, false), { logo_inner_variant: 'white' })
+  assert.deepEqual(preserveInnerColors({ ...dealer, logo_pages_variant: null }, changes, false), { logo_inner_variant: 'original' })
+  assert.deepEqual(preserveInnerColors(dealer, { ...changes, logo_inner_variant: 'original' }, false), {})
+  assert.deepEqual(preserveInnerColors(dealer, { logo_footer_width: 80 }, false), {})
+  assert.deepEqual(preserveInnerColors({ ...dealer, logo_inner_variant: 'black' }, changes, false), {})
+})
+
+test('inner headers can be selected independently of a hero-only homepage', () => {
+  const hero = { ...dealer, logo_header_choice: 'none', logo_hero_choice: 'primary', logo_inner_variant: 'original' }
+  assert.deepEqual(doorBuilderLocationPreview(hero, 'home-header').urls, [])
+  assert.deepEqual(doorBuilderLocationPreview(hero, 'page-header').urls, [dealer.logo_url])
+  assert.deepEqual(doorBuilderLocationPreview({ ...hero, logo_inner_variant: null }, 'page-header').urls, [])
+  assert.deepEqual(doorBuilderLocationPreview({ ...hero, logo_inner_variant: 'black' }, 'page-header').urls, [])
 })

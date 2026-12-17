@@ -203,6 +203,7 @@ alter table public.dealers
   drop column if exists logo_footer_width,
   drop column if exists logo_secondary_footer_width;
 
+alter table public.home_guard_settings drop constraint if exists main_hgi_logo_placements_check;
 alter table public.home_guard_settings
   drop column if exists logo_home_width,
   drop column if exists logo_inner_variant,

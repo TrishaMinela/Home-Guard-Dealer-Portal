@@ -1,14 +1,12 @@
 -- =============================================================================
 -- NOT APPLIED. Rollback for NOT_APPLIED_20261217190000_tag_exteriors_profile.sql
--- Restores the TAG Exteriors row to the December 17, 2026 snapshot:
---   company_name "Tag Exterior", phone null, zip null.
--- Logo files and logo columns are not changed.
--- =============================================================================
-
+-- Verified on HGI Portal Dev. Website, phone and ZIP are already correct.
+-- Recheck this exact row before approval. Do not overwrite subsequent edits.
 update public.dealers
-set company_name = 'Tag Exterior',
-    phone = null,
-    zip = null,
-    updated_at = now()
+set company_name = 'Tag Exterior', updated_at = now()
 where id = '63a30db7-9ac6-4d73-87bb-ed2e1906467b'
-  and slug = 'tag-exteriors';
+  and slug = 'tag-exteriors'
+  and company_name = 'TAG Exteriors'
+  and website = 'https://tagexteriors.com/'
+  and phone = '(317) 757-5005'
+  and zip = '46227';

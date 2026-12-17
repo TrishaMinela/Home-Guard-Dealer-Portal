@@ -319,8 +319,8 @@ export function StudioLogoManager(props: Props) {
       {fallback ? (
         <p className="studio-note studio-note--fallback" role="note" id="studio-logo-fallback">
           {fallback === 'both'
-            ? 'Your website currently shows the logo in both the header and the hero. It is shown here as Header. Save Changes to switch to Header, or choose Hero first.'
-            : 'Your website currently shows no logo. It is shown here as Header. Save Changes to show it in the Header, or choose Hero first.'}
+            ? 'Your website currently shows the logo in both the header and the hero. It is shown here as Header. Choose Header or Hero and save to change this placement.'
+            : 'Your website currently shows no logo. It is shown here as Header. Choose Header or Hero and save to show the logo.'}
         </p>
       ) : null}
 

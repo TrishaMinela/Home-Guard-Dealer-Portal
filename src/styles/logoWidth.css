@@ -26,14 +26,12 @@
 @media (max-width: 900px) {
   .dealer-brand-mark img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.666667; }
   .dealer-brand-mark--pair img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.6875; }
+  .dealer-brand-mark img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.727273; }
+  .dealer-brand-mark--pair img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.75; }
 }
 @media (max-width: 700px) {
   .dealer-brand-mark img[data-logo-area="hero"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.642857; }
   .dealer-brand-mark--pair img[data-logo-area="hero"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.823529; }
-}
-@media (max-width: 900px) {
-  .dealer-brand-mark img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.727273; }
-  .dealer-brand-mark--pair img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.75; }
 }
 @media (max-width: 560px) {
   .dealer-brand-mark img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.469697; }

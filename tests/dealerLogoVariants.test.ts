@@ -132,7 +132,7 @@ test('null logo variants keep the Door Builder legacy choice and the Portal does
   assert.equal(resolveVariantLogoUrl(dealer, null), null)
   assert.equal(resolveLightLogoUrl(dealer), null)
   assert.equal(doorBuilderLegacyLightLogo(dealer), 'https://cdn.example/generated.png')
-  assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'dark-header'), 'https://cdn.example/generated.png')
+  assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'dark-header'), 'https://cdn.example/original.png')
   assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'light-surface'), 'https://cdn.example/original.png')
   assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'hero'), 'https://cdn.example/original.png')
   assert.equal(doorBuilderLegacyLightLogo({ ...dealer, logo_generated_light_usable: false }), null)

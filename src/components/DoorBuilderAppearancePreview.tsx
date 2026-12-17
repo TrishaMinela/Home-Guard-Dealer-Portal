@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { AdminDealer } from '../types/admin'
-import { dealerHeroShowsLogo, dealerLogoLocations, doorBuilderLocationPreview, isLightBrandColor, normalizeLogoVariant, resolveVariantLogoUrl, type DoorBuilderLocationPreview, type DoorBuilderPreviewSurface } from '../utils/dealerLogoVariants'
+import { dealerHeroShowsLogo, dealerLogoLocations, doorBuilderLocationPreview, isLightBrandColor, normalizeLogoVariant, resolveVariantLogoUrl, secondaryLogoSource, type DoorBuilderLocationPreview, type DoorBuilderPreviewSurface } from '../utils/dealerLogoVariants'
 import { fontStacks } from '../utils/dealerTypography'
 import { logoWebsiteHref } from '../utils/logoWebsiteUrl'
 import { logoWidthAttributes, type LogoWidthArea } from '../utils/logoWidth'
@@ -231,6 +231,10 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
   const logos = surface === 'footer' ? { urls: [], slots: [], showsName: false } : doorBuilderLocationPreview(surface === 'homepage' ? homeHeaderDealer : headerWidthDealer, SURFACE_LOGO[surface])
   const footerVariant = normalizeLogoVariant(dealer.logo_footer_variant)
   const footerLogoUrl = footerVariant ? resolveVariantLogoUrl(dealer, footerVariant) : null
+  const partnerVariant = dealer.logo_display === 'dual' ? normalizeLogoVariant(dealer.logo_secondary_footer_variant) : null
+  const partnerUrl = partnerVariant ? resolveVariantLogoUrl(secondaryLogoSource(dealer), partnerVariant) : null
+  const footerPhone = (!mainHgi && dealer.phone?.trim()) || '1-800-525-1885'
+  const footerWebsite = (!mainHgi && logoWebsiteHref(dealer.website)) || 'https://homeguardindustries.com'
   const heroLogos = surface === 'homepage' ? doorBuilderLocationPreview(dealer, 'home-hero') : null
   const logoInHero = surface === 'homepage' && dealerHeroShowsLogo(dealer)
   // A saved Header choice of None leaves Find My Door without a dealer logo or name, as on the live site.
@@ -462,12 +466,15 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                 </div>
                 <div className="site-footer-branding">
                   {!mainHgi && footerVariant && !footerLogoUrl ? <p className="studio-note">Upload a {footerVariant} logo before it can show in the footer. Another logo was not substituted.</p> : null}
-                  {!mainHgi && footerLogoUrl ? (
-                    <span className="dealer-brand-mark dealer-footer-logo">
-                      <img src={footerLogoUrl} alt={`${dealer.company_name} logo`} {...logoWidthAttributes('footer', dealer.logo_footer_width)} />
+                  {!mainHgi && (footerLogoUrl || partnerUrl) ? (
+                    <span className="dealer-footer-logo">
+                      <LogoPair area="footer" companyName={dealer.company_name} primaryHref={null} secondaryHref={null}
+                        primaryUrl={footerLogoUrl ?? partnerUrl} secondaryUrl={footerLogoUrl ? partnerUrl : null}
+                        primaryIsPartner={!footerLogoUrl} primaryWidth={footerLogoUrl ? dealer.logo_footer_width : dealer.logo_secondary_footer_width}
+                        secondaryWidth={dealer.logo_secondary_footer_width} />
                     </span>
                   ) : null}
-                  <div className={`hgi-attribution${mainHgi ? ' hgi-attribution--main' : ''}`}>
+                  <div className={`hgi-attribution${mainHgi ? ' hgi-attribution--main' : ''}${mainHgi && footerLogoUrl ? ' dealer-brand-mark' : ''}`}>
                     {!mainHgi && <span>Door Builder & Visualizer provided by</span>}
                     {mainHgi && footerVariant && !footerLogoUrl ? <p>Upload a {footerVariant} logo to use it in the footer.</p> : (
                       <img src={mainHgi && footerLogoUrl ? footerLogoUrl : (footerIsLight ? '/appearance-preview/hgi-logo-black.webp' : '/appearance-preview/hgi-logo-white.png')} alt={dealer.company_name || 'Home Guard Industries'} {...(mainHgi && footerLogoUrl ? logoWidthAttributes('footer', dealer.logo_footer_width) : {})} />
@@ -475,10 +482,10 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                   </div>
                 </div>
                 <div className="site-footer-contact">
-                  <a href="tel:+18005251885" onClick={stop}><PhoneIcon /><span>1-800-525-1885</span></a>
+                  <a href={`tel:${footerPhone.replace(/[^+0-9]/g, '')}`} onClick={stop}><PhoneIcon /><span>{footerPhone}</span></a>
                   {mainHgi && <a href="mailto:getintouch@homeguardindustries.com" onClick={stop}><MailIcon /><span>getintouch@homeguardindustries.com</span></a>}
                   {mainHgi && <a href="https://www.google.com/maps/search/?api=1&query=13101+Main+Street+Grabill+IN+46741" onClick={stop}><PinIcon /><span>13101 Main Street, Grabill, IN 46741</span></a>}
-                  <a href="https://homeguardindustries.com" onClick={stop}><GlobeIcon /><span>homeguardindustries.com</span></a>
+                  <a href={footerWebsite} onClick={stop}><GlobeIcon /><span>{new URL(footerWebsite).hostname.replace(/^www\./, '')}</span></a>
                 </div>
               </footer>
             </div>

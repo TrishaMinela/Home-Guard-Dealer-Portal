@@ -6,7 +6,7 @@
 --
 -- Adds independent Homepage, inner-page header, and footer logo settings.
 -- Every new column is nullable and has no default, so existing rows are unchanged.
--- Null keeps the live logo exactly as it is today:
+-- Null inherits saved settings. Unset headers use Original regardless of background.
 --   logo_home_width null          homepage header still uses logo_header_width
 --   logo_inner_variant null       inner pages still use logo_pages_variant
 --   logo_inner_width null         inner pages still use logo_header_width
@@ -70,6 +70,15 @@ alter table public.home_guard_settings
   add column if not exists logo_inner_width smallint null,
   add column if not exists logo_footer_variant text null,
   add column if not exists logo_footer_width smallint null;
+
+alter table public.home_guard_settings drop constraint if exists main_hgi_logo_placements_check;
+alter table public.home_guard_settings add constraint main_hgi_logo_placements_check check (
+  (logo_home_width is null or logo_home_width between 16 and 720)
+  and (logo_inner_width is null or logo_inner_width between 16 and 720)
+  and (logo_footer_width is null or logo_footer_width between 16 and 720)
+  and (logo_inner_variant is null or logo_inner_variant in ('original', 'white', 'black'))
+  and (logo_footer_variant is null or logo_footer_variant in ('original', 'white', 'black'))
+);
 
 -- Replaces update_my_dealer_logo_layout so the new keys can be saved. Keys that are not sent stay as they are.
 -- The previous body is restored by the rollback file.

@@ -15,7 +15,7 @@ import { normalizeLogoWidth, type LogoWidthArea } from '../../utils/logoWidth.ts
  * - Homepage header color stays logo_pages_variant. Homepage hero color stays logo_header_variant.
  *   Homepage hero size stays logo_hero_width. The hero is not the inner-page header.
  * - Inner-page header color: logo_inner_variant (Logo 2: logo_secondary_inner_variant).
- *   Null means inner pages keep using logo_pages_variant, including the legacy automatic file.
+ *   Null means inner pages keep using logo_pages_variant, or Original if unset.
  *   A saved value is used exactly. A missing file is not replaced with another variant.
  * - Inner-page header size: logo_inner_width (Logo 2: logo_secondary_inner_width).
  *   Null means inner pages keep using logo_header_width.
@@ -113,6 +113,21 @@ export function placementSaveFields(savedVariants: PlacementVariants, draftVaria
     width('footer2', 'logo_secondary_footer_width')
   }
   return Object.keys(fields).length ? fields : null
+}
+
+// When an old row still shares the homepage color, preserve its current inner header
+// before writing a new homepage color. Never derive a choice from the background.
+export function preserveInnerColors(saved: PlacementDealer, changes: Record<string, unknown>, dual: boolean) {
+  const keep: Record<string, DealerLogoVariant> = {}
+  if (!saved.logo_inner_variant && !('logo_inner_variant' in changes) && 'logo_pages_variant' in changes
+      && changes.logo_pages_variant !== (saved.logo_pages_variant ?? null)) {
+    keep.logo_inner_variant = normalizeLogoVariant(saved.logo_pages_variant) ?? 'original'
+  }
+  if (dual && !saved.logo_secondary_inner_variant && !('logo_secondary_inner_variant' in changes)
+      && 'logo_secondary_pages_variant' in changes && changes.logo_secondary_pages_variant !== (saved.logo_secondary_pages_variant ?? null)) {
+    keep.logo_secondary_inner_variant = normalizeLogoVariant(saved.logo_secondary_pages_variant ?? saved.logo_inner_variant ?? saved.logo_pages_variant) ?? 'original'
+  }
+  return keep
 }
 
 export function emptyPlacementVariants(): PlacementVariants {
