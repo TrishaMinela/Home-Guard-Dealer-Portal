@@ -10,6 +10,7 @@ import { DealerSettingsPage } from '../pages/DealerSettingsPage'
 import { DealerTeamPage } from '../pages/DealerTeamPage'
 import { MediaLibraryPage } from '../pages/MediaLibraryPage'
 import type { DealerAccount } from '../types/account'
+import { MobileBackLink } from './MobileBackLink'
 import { NavIcon } from './NavIcon'
 import { WelcomeTutorialProvider, type TutorialPersistence } from './WelcomeTutorial'
 import { NotificationLauncher, type PortalNotification } from './NotificationLauncher'
@@ -76,10 +77,6 @@ export function PortalLayout({
     <WelcomeTutorialProvider role={dealerRole} userId={userId} persistence={tutorial}>
     <div className="portal-shell">
       <header className="mobile-header mobile-header--admin">
-        <div className="brand-lockup brand-lockup--compact">
-          <div className="brand-mark brand-mark--admin" aria-hidden="true">HG</div>
-          <span className="brand-name">Home Guard Dealer Portal</span>
-        </div>
         <button
           className="menu-button"
           type="button"
@@ -91,6 +88,11 @@ export function PortalLayout({
           <span />
           <span />
         </button>
+        <MobileBackLink />
+        <div className="brand-lockup brand-lockup--compact">
+          <div className="brand-mark brand-mark--admin" aria-hidden="true">HG</div>
+          <span className="brand-name">Home Guard Dealer Portal</span>
+        </div>
       </header>
 
       <button

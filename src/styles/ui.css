@@ -473,25 +473,32 @@ dialog h2 { font-family: var(--hg-font); letter-spacing: -.01em; }
 }
 @media (max-width: 960px) {
   .portal-shell--admin .portal-main { margin-left: 0; }
-  .portal-shell .admin-topbar { min-height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--hg-border); background: rgba(255,255,255,.96); }
+  .portal-shell .admin-topbar { justify-content: flex-start; gap: 8px; min-height: 52px; padding: 0 60px 0 12px; border-bottom: 1px solid var(--hg-border); background: rgba(255,255,255,.96); }
   .portal-shell .admin-sidebar { width: min(288px, calc(100vw - 48px)); }
-  .portal-shell--admin ~ .notification-launcher, .portal-shell--admin .notification-launcher { top: 8px; left: auto; right: 60px; }
+  .portal-shell--admin ~ .notification-launcher, .portal-shell--admin .notification-launcher { top: 8px; left: auto; right: 12px; }
   .portal-shell--admin .notification-bell { width: 36px; height: 36px; }
-  .portal-shell--admin .notification-drawer { left: auto; right: -44px; top: 46px; }
+  .portal-shell--admin .notification-drawer { left: auto; right: 0; top: 46px; }
   .portal-shell .admin-menu { width: 36px; height: 36px; border-color: var(--hg-border); }
   .portal-shell .page-content { padding: 16px 16px 32px; }
 }
 @media (max-width: 760px) {
   .portal-shell:not(.portal-shell--admin) .portal-main { margin-left: 0; }
-  .portal-shell .mobile-header { min-height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--hg-border); background: rgba(255,255,255,.96); }
+  .portal-shell .mobile-header { justify-content: flex-start; gap: 8px; min-height: 52px; padding: 0 60px 0 12px; border-bottom: 1px solid var(--hg-border); background: rgba(255,255,255,.96); }
   .portal-shell .mobile-header .brand-mark { width: 28px; height: 28px; border-radius: 7px; font-size: 10px; box-shadow: none; }
   .portal-shell .mobile-header .brand-name { color: var(--hg-ink); font-size: 13.5px; font-weight: 600; }
   .portal-shell .menu-button { width: 36px; height: 36px; border-color: var(--hg-border); border-radius: var(--hg-radius-sm); }
   .portal-shell .menu-button span { width: 16px; height: 1.5px; }
   .portal-shell .sidebar { width: min(288px, calc(100vw - 48px)); }
-  .portal-shell:not(.portal-shell--admin) .notification-launcher { top: 8px; left: auto; right: 60px; }
+  /* The rail is light. The old close mark was white and disappeared on it. */
+  .portal-shell .sidebar-close {
+    width: 36px; height: 36px; display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--hg-border); border-radius: var(--hg-radius-sm);
+    color: var(--hg-ink); background: var(--hg-panel); font-size: 22px; line-height: 1;
+  }
+  .portal-shell .sidebar-close:focus-visible { outline: 2px solid var(--hg-teal); outline-offset: 2px; }
+  .portal-shell:not(.portal-shell--admin) .notification-launcher { top: 8px; left: auto; right: 12px; }
   .portal-shell:not(.portal-shell--admin) .notification-bell { width: 36px; height: 36px; }
-  .portal-shell:not(.portal-shell--admin) .notification-drawer { left: auto; right: -44px; top: 46px; }
+  .portal-shell:not(.portal-shell--admin) .notification-drawer { left: auto; right: 0; top: 46px; }
   .portal-shell .page-content { padding: 16px 14px 28px; }
   .portal-shell .page-header, .ui-page-header { margin-bottom: 14px; padding-bottom: 12px; }
   .portal-shell .page-header h1, .ui-page-header h1 { font-size: 18px; }
@@ -748,3 +755,18 @@ dialog h2 { font-family: var(--hg-font); letter-spacing: -.01em; }
 .branding-studio__pills button { color: var(--hg-ink); background: var(--hg-hover); }
 .branding-studio__pills button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--hg-teal) 35%, transparent); background: var(--hg-teal-50); color: var(--hg-teal-700); font-weight: 600; }
 .branding-studio__pills button:focus-visible { outline: 2px solid var(--hg-teal); outline-offset: 2px; }
+
+/* Only inside the two existing mobile toolbars, which are hidden on desktop. */
+@media (max-width: 960px) {
+  .portal-shell :is(.mobile-header, .admin-topbar) > :is(button, .mobile-back) { flex: none; }
+  .portal-shell .mobile-back {
+    display: inline-grid; place-items: center; width: 36px; height: 36px;
+    color: var(--hg-ink); border: 1px solid var(--hg-border); border-radius: var(--hg-radius-sm);
+  }
+  .portal-shell .mobile-back:focus-visible { outline: 2px solid #0d666c; outline-offset: 2px; }
+  .portal-shell :is(.mobile-header, .admin-topbar) > :is(.brand-lockup, .admin-brand) { min-width: 0; }
+  .portal-shell .mobile-header .brand-name { white-space: normal; line-height: 1.15; }
+}
+@media (max-width: 400px) {
+  .portal-shell :is(.mobile-header, .admin-topbar):has(.mobile-back) .brand-mark { display: none; }
+}
