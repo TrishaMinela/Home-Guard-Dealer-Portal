@@ -29,6 +29,37 @@ function borderStats(data: Uint8ClampedArray, width: number, height: number) {
   return { border, borderCount, transparentBorder }
 }
 
+/**
+ * Crop fully transparent margins. Pixel size of the remaining artwork is unchanged:
+ * nothing is resampled or enlarged. Returns the same buffer when there is no empty margin.
+ */
+export function trimTransparentPixels(data: Uint8ClampedArray, width: number, height: number) {
+  if (width < 2 || height < 2 || data.length < width * height * 4) return null
+  let minX = width
+  let minY = height
+  let maxX = -1
+  let maxY = -1
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[((y * width) + x) * 4 + 3] === 0) continue
+      if (x < minX) minX = x
+      if (y < minY) minY = y
+      if (x > maxX) maxX = x
+      if (y > maxY) maxY = y
+    }
+  }
+  if (maxX < 0 || maxY < 0) return null
+  const cropWidth = maxX - minX + 1
+  const cropHeight = maxY - minY + 1
+  if (cropWidth === width && cropHeight === height) return { pixels: data, width, height }
+  const pixels = new Uint8ClampedArray(cropWidth * cropHeight * 4)
+  for (let y = 0; y < cropHeight; y += 1) {
+    const source = (((y + minY) * width) + minX) * 4
+    pixels.set(data.subarray(source, source + cropWidth * 4), y * cropWidth * 4)
+  }
+  return { pixels, width: cropWidth, height: cropHeight }
+}
+
 /** True when the outer edge is already transparent, matching the removal refusal. */
 export function hasTransparentEdge(data: Uint8ClampedArray, width: number, height: number) {
   if (width < 2 || height < 2 || data.length < width * height * 4) return false

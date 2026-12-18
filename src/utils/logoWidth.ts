@@ -2,11 +2,11 @@
  * Optional dealer logo widths, shared by the Portal draft preview and the live Door Builder.
  * Keep this file identical in both repos (src/utils/logoWidth.ts), next to src/styles/logoWidth.css.
  *
- * A saved width is the DESKTOP width in CSS px for one logo in one location (header or hero).
+ * A saved width is the DESKTOP width in CSS px for one logo in one location (header, hero, or footer).
  * Null means automatic: the size each site shows today, untouched.
  * Smaller screens scale the width by the same ratio the existing layout already shrinks
- * (see LOGO_WIDTH_STEPS and logoWidth.css), and the logo never grows taller than its
- * location's max height, so it keeps its aspect ratio and is never stretched or cropped.
+ * (see LOGO_WIDTH_STEPS and logoWidth.css). A saved width is not capped by the old location
+ * max-height. Height stays auto, so the file's aspect ratio is kept and the logo is never stretched.
  */
 
 export type LogoWidthArea = 'header' | 'hero' | 'footer'
@@ -25,6 +25,13 @@ export const LOGO_BOX: Record<LogoWidthArea, { single: { width: number; height: 
 
 /** Smallest slider value offered for a location. Tall logos may go lower if that is all that fits. */
 export const LOGO_WIDTH_SLIDER_MIN: Record<LogoWidthArea, number> = { header: 40, hero: 60, footer: 40 }
+
+/**
+ * Largest slider value for a location, in CSS px. Homepage (header and hero), inner pages (header),
+ * and the footer all reach the database maximum. The manual pixel input uses the same ceiling.
+ * A file narrower than this stops at its own pixel width so it is not enlarged.
+ */
+export const LOGO_WIDTH_SLIDER_MAX: Record<LogoWidthArea, number> = { header: 720, hero: 720, footer: 720 }
 
 /**
  * How much smaller each location gets on narrower screens, as a share of the desktop width.
@@ -63,16 +70,15 @@ function box(area: LogoWidthArea, pair: boolean) {
   return pair ? LOGO_BOX[area].pair : LOGO_BOX[area].single
 }
 
-/** The widest a logo can be shown in a location on desktop without growing taller than the location. */
-export function largestLogoWidth(area: LogoWidthArea, pair: boolean, natural: LogoNaturalSize | null): number {
-  const limit = box(area, pair)
-  if (!natural || natural.width <= 0 || natural.height <= 0) return limit.width
-  const fit = Math.min(limit.width, Math.round(limit.height * (natural.width / natural.height)))
+/** The widest slider value for a logo. Stops at the database maximum and at the file's own pixel width. */
+export function largestLogoWidth(area: LogoWidthArea, _pair: boolean, natural: LogoNaturalSize | null): number {
+  const ceiling = LOGO_WIDTH_SLIDER_MAX[area]
+  if (!natural || natural.width <= 0 || natural.height <= 0) return ceiling
   // Never offer a width above the file's own pixel width. Enlarging a small logo only blurs it.
-  return Math.max(LOGO_WIDTH_LIMITS.min, Math.min(fit, natural.width))
+  return Math.max(LOGO_WIDTH_LIMITS.min, Math.min(ceiling, natural.width))
 }
 
-/** Slider range for a logo in a location. Never wider than the location, never taller than it. */
+/** Slider range for one logo. The max is 720 or the file's pixel width, whichever is smaller. */
 export function logoWidthRange(area: LogoWidthArea, pair: boolean, natural: LogoNaturalSize | null) {
   const max = largestLogoWidth(area, pair, natural)
   const min = Math.min(LOGO_WIDTH_SLIDER_MIN[area], max)

@@ -57,9 +57,10 @@ test('unset widths add nothing to the logo, so the current size stays exactly as
   assert.equal(normalizeLogoWidth(16), 16)
   assert.equal(normalizeLogoWidth(720), 720)
   assert.equal(normalizeLogoWidth(721), null)
-  // Range keeps the logo inside its location: never wider, never taller.
-  assert.deepEqual(logoWidthRange('hero', false, { width: 1500, height: 470 }), { min: 60, max: 527 })
-  assert.deepEqual(logoWidthRange('header', false, { width: 800, height: 800 }), { min: 40, max: 72 })
+  // Slider reaches the database maximum, and stops at the file's own pixel width.
+  assert.deepEqual(logoWidthRange('hero', false, { width: 1500, height: 470 }), { min: 60, max: 720 })
+  assert.deepEqual(logoWidthRange('header', false, { width: 800, height: 800 }), { min: 40, max: 720 })
+  assert.deepEqual(logoWidthRange('footer', false, { width: 200, height: 80 }), { min: 40, max: 200 })
   assert.equal(automaticLogoWidth('hero', false, { width: 1500, height: 470 }), 527)
   assert.equal(automaticLogoWidth('header', false, { width: 120, height: 40 }), 120)
 })
@@ -156,10 +157,12 @@ test('a PSW-like large hero logo can be made smaller without a new file, and the
   assert.equal(await page.locator(heroNumber).inputValue(), '240')
   assert.equal((await heroLogo(page)).width, 240)
 
-  // Out-of-range typing settles on the largest size that fits, never stretching the logo.
+  // Out-of-range typing settles on 720, the database maximum, and the preview shows that width.
   await page.locator(heroNumber).fill('9999')
   await page.locator(heroNumber).blur()
-  assert.equal(await page.locator(heroNumber).inputValue(), '527')
+  assert.equal(await page.locator(heroNumber).inputValue(), '720')
+  assert.equal((await heroLogo(page)).width, 720)
+  assert.ok(Math.abs((await heroLogo(page)).width / (await heroLogo(page)).height - (await heroLogo(page)).ratio) < 0.04, 'shape is kept at 720')
 
   await page.locator(heroNumber).fill('300')
   await save(page).click()

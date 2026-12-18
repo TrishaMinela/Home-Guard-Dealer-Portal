@@ -1139,6 +1139,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             onWidth={setWidth}
             onPrimaryLink={setPrimaryLinkDraft}
             onSecondaryLink={setSecondaryLinkDraft}
+            placementView={previewContext}
+            onPlacementView={setPreviewContext}
           />
         </>
       )}

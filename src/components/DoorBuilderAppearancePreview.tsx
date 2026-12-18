@@ -156,6 +156,16 @@ function MailIcon() {
   return <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="m4.5 7 7.5 6 7.5-6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
 }
 
+function siteHost(url: string | null | undefined) {
+  const value = url?.trim()
+  if (!value) return null
+  try {
+    return new URL(value).hostname.replace(/^www\./, '') || null
+  } catch {
+    return value.replace(/^https?:\/\//, '').replace(/\/$/, '') || null
+  }
+}
+
 function PinIcon() {
   return <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="12" cy="10" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
 }
@@ -480,10 +490,10 @@ export function DoorBuilderAppearancePreview({ dealer, appearance, surface: surf
                   </div>
                 </div>
                 <div className="site-footer-contact">
-                  <a href="tel:+18005251885" onClick={stop}><PhoneIcon /><span>1-800-525-1885</span></a>
+                  {mainHgi ? <a href="tel:+18005251885" onClick={stop}><PhoneIcon /><span>1-800-525-1885</span></a> : dealer.phone ? <a href={`tel:${dealer.phone.replace(/[^\d+]/g, '')}`} onClick={stop}><PhoneIcon /><span>{dealer.phone}</span></a> : null}
                   {mainHgi && <a href="mailto:getintouch@homeguardindustries.com" onClick={stop}><MailIcon /><span>getintouch@homeguardindustries.com</span></a>}
                   {mainHgi && <a href="https://www.google.com/maps/search/?api=1&query=13101+Main+Street+Grabill+IN+46741" onClick={stop}><PinIcon /><span>13101 Main Street, Grabill, IN 46741</span></a>}
-                  <a href="https://homeguardindustries.com" onClick={stop}><GlobeIcon /><span>homeguardindustries.com</span></a>
+                  {mainHgi ? <a href="https://homeguardindustries.com" onClick={stop}><GlobeIcon /><span>homeguardindustries.com</span></a> : siteHost(dealer.website) ? <a href={dealer.website ?? undefined} onClick={stop}><GlobeIcon /><span>{siteHost(dealer.website)}</span></a> : null}
                 </div>
               </footer>
             </div>
