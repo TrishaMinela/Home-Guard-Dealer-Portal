@@ -46,7 +46,7 @@ export type AdminDealer = {
   logo_secondary_inner_variant?: 'original' | 'black' | 'white' | null
   logo_inner_width?: number | null
   logo_secondary_inner_width?: number | null
-  /** Footer logo. Null keeps the Home Guard mark and does not choose a dealer variant. */
+  /** Stored footer logo from an older studio. Left unchanged and not shown in the footer. */
   logo_footer_variant?: 'original' | 'black' | 'white' | null
   logo_secondary_footer_variant?: 'original' | 'black' | 'white' | null
   logo_footer_width?: number | null

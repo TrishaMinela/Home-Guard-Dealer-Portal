@@ -450,3 +450,90 @@ test('responsive: 1440, 1024, 768, 390 and 375 have no sideways scroll, nothing 
     await context.close()
   }
 })
+
+test('logo settings are Homepage and Inner pages only; a saved footer logo is not shown or saved', async () => {
+  const { page, context, writes } = await open('fixture=tag-like')
+  const tabs = page.locator('.studio-place-tabs button')
+  assert.deepEqual(await tabs.allInnerTexts(), ['Homepage', 'Inner pages'])
+  assert.equal(await page.locator('#studio-footer-title, #studio-primary-footer-width-range, #studio-primary-footer-width-number').count(), 0)
+  await tabs.nth(1).click()
+  await page.locator('.db-appearance-preview[data-preview-page="builder"] > header img').first().waitFor()
+  const desktop = await page.evaluate(() => {
+    const header = document.querySelector<HTMLElement>('.db-appearance-preview[data-preview-page="builder"] > header')!
+    const logo = header.querySelector('img')!
+    const actions = header.querySelector<HTMLElement>('.dealer-header-actions')!
+    const step = document.querySelector<HTMLElement>('.db-appearance-preview .stepper button')!
+    const toggle = document.querySelector<HTMLElement>('.db-appearance-preview .preview-toolbar .preview-view-toggle')!
+    const box = (el: HTMLElement) => el.getBoundingClientRect()
+    const logoBox = box(logo)
+    const actionsBox = box(actions)
+    const headerBox = box(header)
+    return {
+      logoLeft: logoBox.left,
+      stepLeft: box(step).left,
+      actionsRight: actionsBox.right,
+      toggleRight: box(toggle).right,
+      logoMid: (logoBox.top + logoBox.bottom) / 2,
+      actionsMid: (actionsBox.top + actionsBox.bottom) / 2,
+      headerMid: (headerBox.top + headerBox.bottom) / 2,
+    }
+  })
+  assert.ok(Math.abs(desktop.logoLeft - desktop.stepLeft) <= 2, `logo left ${desktop.logoLeft} vs Door step ${desktop.stepLeft}`)
+  assert.ok(Math.abs(desktop.actionsRight - desktop.toggleRight) <= 2, `header buttons ${desktop.actionsRight} vs view controls ${desktop.toggleRight}`)
+  assert.ok(Math.abs(desktop.logoMid - desktop.headerMid) <= 4 && Math.abs(desktop.actionsMid - desktop.headerMid) <= 4, `vertical center ${JSON.stringify(desktop)}`)
+  await page.locator('.branding-studio__toggles').getByRole('button', { name: 'Footer', exact: true }).click()
+  await page.locator('.db-appearance-preview[data-preview-page="footer"] .shared-site-footer').waitFor()
+  const footer = await page.locator('.db-appearance-preview[data-preview-page="footer"] .shared-site-footer').evaluate((element) => ({
+    dealerLogo: element.querySelectorAll('.dealer-footer-logo').length,
+    mark: element.querySelector('.hgi-attribution img')?.getAttribute('src') ?? '',
+    attribution: (element.querySelector('.hgi-attribution span')?.textContent ?? '').trim(),
+    contacts: [...element.querySelectorAll('.site-footer-contact span')].map((node) => (node.textContent ?? '').trim()),
+    buttons: [...element.querySelectorAll('.site-footer-actions button')].map((node) => (node.textContent ?? '').trim()),
+  }))
+  assert.equal(footer.dealerLogo, 0)
+  assert.equal(footer.mark, '/appearance-preview/hgi-logo-white.png')
+  assert.match(footer.attribution, /provided by/)
+  assert.deepEqual(footer.contacts, ['(260) 555-0148', 'tagexteriors.example'])
+  assert.deepEqual(footer.buttons, ['Feedback', 'Dealer Mode'])
+  assert.equal(await page.locator('.studio-place-tabs button', { hasText: 'Footer' }).count(), 0)
+  assert.equal(await page.locator('.studio-place-tabs button[aria-pressed="true"]').innerText(), 'Inner pages')
+  await page.locator('#studio-primary-inner-width-number').fill('200')
+  await page.locator('#studio-primary-inner-width-number').press('Enter')
+  await save(page).click()
+  await page.getByText(/Changes saved\./).waitFor()
+  const payload = JSON.stringify(writes)
+  assert.equal(payload.includes('logo_footer'), false, payload)
+  assert.match(payload, /logo_inner_width/)
+  await context.close()
+
+  const phone = await open('fixture=tag-like', { width: 390, sheet: false })
+  await phone.page.locator('.branding-studio__toggles').getByRole('button', { name: 'Inner pages', exact: true }).click()
+  await phone.page.locator('.db-appearance-preview[data-preview-page="builder"] > header img').first().waitFor()
+  const mobile = await phone.page.evaluate(() => {
+    const header = document.querySelector<HTMLElement>('.db-appearance-preview[data-preview-page="builder"] > header')!
+    const logo = header.querySelector('img')!
+    const actions = header.querySelector<HTMLElement>('.dealer-header-actions')!
+    const step = document.querySelector<HTMLElement>('.db-appearance-preview .stepper button')!
+    const box = (el: HTMLElement) => el.getBoundingClientRect()
+    const logoBox = box(logo)
+    const actionsBox = box(actions)
+    const headerBox = box(header)
+    return {
+      logoLeft: logoBox.left,
+      stepLeft: box(step).left,
+      actionsRight: actionsBox.right,
+      headerRight: headerBox.right,
+      logoMid: (logoBox.top + logoBox.bottom) / 2,
+      actionsMid: (actionsBox.top + actionsBox.bottom) / 2,
+      headerMid: (headerBox.top + headerBox.bottom) / 2,
+      dealerLogo: document.querySelectorAll('.dealer-footer-logo').length,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }
+  })
+  assert.ok(Math.abs(mobile.logoLeft - mobile.stepLeft) <= 2, `phone logo ${mobile.logoLeft} vs Door step ${mobile.stepLeft}`)
+  assert.ok(mobile.actionsRight <= mobile.headerRight + 1 && mobile.headerRight - mobile.actionsRight <= 16, `phone buttons stay inside the header ${JSON.stringify(mobile)}`)
+  assert.ok(Math.abs(mobile.logoMid - mobile.headerMid) <= 6 && Math.abs(mobile.actionsMid - mobile.headerMid) <= 6, `phone vertical center ${JSON.stringify(mobile)}`)
+  assert.equal(mobile.dealerLogo, 0)
+  assert.ok(mobile.overflow <= 1, `phone overflow ${mobile.overflow}`)
+  await phone.context.close()
+})

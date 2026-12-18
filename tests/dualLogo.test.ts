@@ -137,7 +137,7 @@ test('dual logo migration is additive and marketing banners stay on the first lo
   assert.match(migration, /Rollback:/)
   assert.doesNotMatch(banners, /logo_secondary_/)
   assert.match(studio, /name="studio-logo-choice"/)
-  assert.match(studio, /Marketing banners do not use these choices/)
+  assert.match(studio, /Marketing banners keep using Logo 1/)
 })
 
 test('dual logo choices save together and a failure restores the saved choices', () => {

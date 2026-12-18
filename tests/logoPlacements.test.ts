@@ -2,7 +2,7 @@ import { doorBuilderLocationPreview } from '../src/utils/dealerLogoVariants.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { logoFileRule } from '../src/features/branding-studio/logoFileRules.ts'
-import { dealerForLogoPreview, preserveInnerColors, placementSaveFields, portalLogoPlacements, savedPlacementVariants, savedPlacementWidths } from '../src/features/branding-studio/logoPlacements.ts'
+import { dealerForLogoPreview, placementSettingsChanged, preserveInnerColors, placementSaveFields, portalLogoPlacements, savedPlacementVariants, savedPlacementWidths } from '../src/features/branding-studio/logoPlacements.ts'
 import type { AdminDealer } from '../src/types/admin.ts'
 
 const dealer = {
@@ -32,6 +32,28 @@ test('a homepage width edit does not copy onto the inner-page header', () => {
   const home = dealerForLogoPreview(draft, dealer, 'homepage')
   assert.equal(home.logo_home_width, 140)
   assert.equal(home.logo_pages_variant, 'black')
+})
+
+test('stored footer logo settings are ignored and are not written back', () => {
+  const savedVariants = savedPlacementVariants({ ...dealer, logo_footer_variant: 'black', logo_secondary_footer_variant: 'white' })
+  const savedWidths = savedPlacementWidths({ ...dealer, logo_footer_width: 180, logo_secondary_footer_width: 90 })
+  const footerOnly = placementSaveFields(
+    savedVariants,
+    { ...savedVariants, footer1: 'original', footer2: null },
+    savedWidths,
+    { ...savedWidths, footer1: 80, footer2: 40 },
+    true,
+  )
+  assert.equal(footerOnly, null)
+  assert.equal(placementSettingsChanged(savedVariants, { ...savedVariants, footer1: 'original' }, savedWidths, { ...savedWidths, footer1: 80 }, true), false)
+  const withInner = placementSaveFields(
+    savedVariants,
+    { ...savedVariants, inner1: 'original', footer1: 'white' },
+    savedWidths,
+    { ...savedWidths, inner1: 120, footer1: 64 },
+    false,
+  )
+  assert.deepEqual(withInner, { logo_inner_variant: 'original', logo_inner_width: 120 })
 })
 
 test('an explicit inner choice is saved on its own columns and does not rewrite the homepage', () => {

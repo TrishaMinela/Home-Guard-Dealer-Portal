@@ -190,6 +190,20 @@ const fixtures: Record<string, Partial<DealerAccount>> = {
     logo_header_choice: 'none',
     logo_hero_choice: 'primary',
   },
+  // Synthetic stand-in for a dealer that already saved a footer logo. The studio leaves those columns alone.
+  'tag-like': {
+    company_name: 'TAG Exteriors (TEST ONLY)',
+    slug: 'tag-exteriors-test',
+    phone: '(260) 555-0148',
+    website: 'https://tagexteriors.example/',
+    logo_website_url: 'https://tagexteriors.example/',
+    primary_color: '#1f4d3a',
+    secondary_color: '#102418',
+    logo_footer_variant: 'original',
+    logo_footer_width: 220,
+    logo_placement_extensions_supported: true,
+    door_builder_appearance: { footerBackground: '#102418', headerBackground: '#102418' },
+  },
   // No logo in the Header or the Hero.
   none: {
     company_name: 'Prairie Sample Windows (TEST ONLY)',

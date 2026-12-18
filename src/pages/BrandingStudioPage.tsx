@@ -5,7 +5,7 @@ import { DoorBuilderAppearancePreview } from '../components/DoorBuilderAppearanc
 import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSettings'
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
-import { StudioLogoManager } from '../components/StudioLogoManager'
+import { StudioLogoManager, type LogoSettingsView } from '../components/StudioLogoManager'
 import { logoAssignmentPlan, type MediaLibraryScope } from '../features/media-library/catalog'
 import { MediaLibraryPicker } from '../features/media-library/MediaLibraryPicker'
 import type { MediaAsset } from '../features/media-library/catalog'
@@ -186,6 +186,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const [librarySlot, setLibrarySlot] = useState<'primary' | 'secondary' | null>(null)
   const [uploading, setUploading] = useState(false)
   const [previewContext, setPreviewContext] = useState<LogoPreviewContext>('homepage')
+  const [logoSettingsView, setLogoSettingsView] = useState<LogoSettingsView>('homepage')
   const [placementVariantDraft, setPlacementVariantDraft] = useState<PlacementVariants | null>(null)
   const [placementWidthDraft, setPlacementWidthDraft] = useState<PlacementWidths | null>(null)
   const [primaryLinkDraft, setPrimaryLinkDraft] = useState<string | null>(null)
@@ -467,7 +468,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     }
     const placementPending = placementSettingsChanged(savedPlacementVariantValues, placementVariantDraft, savedPlacementWidthValues, placementWidthDraft, display === 'dual')
     if (!extensionsSupported && placementPending && tasks.length === 0) {
-      setError('Homepage, inner-page, and footer logo settings preview here. Inner-page and footer choices are stored after the database update is applied.')
+      setError('Homepage and inner-page logo settings preview here. Inner-page choices are stored after the database update is applied.')
       return
     }
     const result = await runBrandingSave(tasks)
@@ -488,7 +489,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         setPlacementWidthDraft(null)
       }
       setMessage(!extensionsSupported && placementPending
-        ? 'Saved changes that are already in the database. Inner-page and footer logo settings stay in this preview until the database update is applied.'
+        ? 'Saved changes that are already in the database. Inner-page logo settings stay in this preview until the database update is applied.'
         : pendingLocations ? `Changes saved. Logo placement: ${LOGO_PLACEMENT_LABEL[placementOf(pendingLocations)]}.` : 'Changes saved.')
       setSaveAlert('')
     } else {
@@ -1099,6 +1100,11 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     setUploading(false)
   }
 
+  function showPreview(context: LogoPreviewContext) {
+    setPreviewContext(context)
+    if (context !== 'footer') setLogoSettingsView(context)
+  }
+
   const editor = (
     <>
       {panel === 'logos' && (
@@ -1139,8 +1145,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             onWidth={setWidth}
             onPrimaryLink={setPrimaryLinkDraft}
             onSecondaryLink={setSecondaryLinkDraft}
-            placementView={previewContext}
-            onPlacementView={setPreviewContext}
+            placementView={logoSettingsView}
+            onPlacementView={showPreview}
           />
         </>
       )}
@@ -1200,9 +1206,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             <div className="branding-studio__preview-bar">
               <strong>Website Preview</strong>
               <div className="branding-studio__toggles" role="group" aria-label="Preview page">
-                <button type="button" aria-pressed={previewContext === 'homepage'} onClick={() => setPreviewContext('homepage')}>Homepage</button>
-                <button type="button" aria-pressed={previewContext === 'inner'} onClick={() => setPreviewContext('inner')}>Inner pages</button>
-                <button type="button" aria-pressed={previewContext === 'footer'} onClick={() => setPreviewContext('footer')}>Footer</button>
+                <button type="button" aria-pressed={previewContext === 'homepage'} onClick={() => showPreview('homepage')}>Homepage</button>
+                <button type="button" aria-pressed={previewContext === 'inner'} onClick={() => showPreview('inner')}>Inner pages</button>
+                <button type="button" aria-pressed={previewContext === 'footer'} onClick={() => showPreview('footer')}>Footer</button>
               </div>
               <div className="branding-studio__toggles" role="group" aria-label="Preview width">
                 <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
@@ -1223,7 +1229,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
               <p className="branding-studio__dims" aria-live="polite">Inner-page header logo{shownPreviewDealer.logo_inner_width ? `: ${shownPreviewDealer.logo_inner_width} px` : ' uses the saved header size until you set one'}{mobile ? ' on a phone' : ' on desktop'}. Homepage edits do not change this size.</p>
             ) : null}
             {panel === 'logos' && previewContext === 'footer' ? (
-              <p className="branding-studio__dims" aria-live="polite">Footer logo{shownPreviewDealer.logo_footer_variant ? `: ${shownPreviewDealer.logo_footer_variant}${shownPreviewDealer.logo_footer_width ? `, ${shownPreviewDealer.logo_footer_width} px` : ''}` : ' keeps the Home Guard mark until you choose Original, White, or Black'}{mobile ? ' on a phone' : ' on desktop'}.</p>
+              <p className="branding-studio__dims" aria-live="polite">Footer color, the Home Guard mark, and contact details{mobile ? ' on a phone' : ' on desktop'}.</p>
             ) : null}
           </div>
         </section>
