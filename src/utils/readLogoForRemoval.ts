@@ -1,4 +1,4 @@
-import { assessBackgroundRemoval, sampleLogoInk, type LogoInkSample } from './logoBackground'
+import { assessBackgroundRemoval, sampleLogoInk, trimTransparentPixels, type LogoInkSample } from './logoBackground'
 
 export async function readLogoForRemoval(file: File): Promise<{ confident: boolean; reason: string; png: Blob | null }> {
   if (file.type === 'image/svg+xml') {
@@ -15,8 +15,13 @@ export async function readLogoForRemoval(file: File): Promise<{ confident: boole
   const image = context.getImageData(0, 0, canvas.width, canvas.height)
   const result = assessBackgroundRemoval(image.data, canvas.width, canvas.height)
   if (!result.confident) return { confident: false, reason: result.reason, png: null }
-  const copy = new Uint8ClampedArray(result.pixels)
-  context.putImageData(new ImageData(copy, result.width, result.height), 0, 0)
+  const trimmed = trimTransparentPixels(result.pixels, result.width, result.height)
+  const pixels = trimmed?.pixels ?? result.pixels
+  const width = trimmed?.width ?? result.width
+  const height = trimmed?.height ?? result.height
+  canvas.width = width
+  canvas.height = height
+  context.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0)
   const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   return { confident: true, reason: result.reason, png }
 }

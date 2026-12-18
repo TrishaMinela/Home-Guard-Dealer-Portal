@@ -78,7 +78,7 @@ const footer = (page: Page): Promise<FooterPaint> => page.locator('.db-appearanc
 })
 
 function assertReadable(paint: FooterPaint, expectedText: string, label: string) {
-  assert.ok(paint.items.length >= 5, `${label}: footer text found`)
+  assert.ok(paint.items.length >= 4, `${label}: footer text found`)
   for (const item of paint.items) {
     assert.equal(item.text, expectedText, `${label}: ${item.label}`)
     assert.ok(item.ratio >= 4.5, `${label}: ${item.label} ${item.ratio.toFixed(2)}:1 on ${paint.background}`)
@@ -150,7 +150,7 @@ test('Main HGI Branding Studio: the footer matches the live root (white text, ye
   await context.close()
 })
 
-test('dealer Branding Studio: the footer shows the HGI phone and website, readable on light and dark footer colors', async () => {
+test('dealer Branding Studio: the footer shows the dealer website, readable on light and dark footer colors', async () => {
   const writes: string[] = []
   const context = await browser!.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   await guard(context, writes)
@@ -165,7 +165,7 @@ test('dealer Branding Studio: the footer shows the HGI phone and website, readab
     await width(page, name)
     const saved = await footer(page)
     assert.equal(saved.background, '#8ebb53')
-    assert.deepEqual(saved.contacts, ['1-800-525-1885', 'homeguardindustries.com'], `dealer ${name}: the same two contact details as a live dealer link`)
+    assert.deepEqual(saved.contacts, ['diligentexteriorremodeling.com'], `dealer ${name}: the dealer's own website, not the Home Guard phone`)
     assertReadable(saved, '#000000', `dealer ${name} saved`)
   }
   for (const [fill, text, label] of [['#0b3d20', '#ffffff', 'dark-green'], ['#fff9c4', '#000000', 'pale-yellow']] as const) {

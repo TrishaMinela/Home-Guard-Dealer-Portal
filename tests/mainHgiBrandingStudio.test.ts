@@ -243,6 +243,7 @@ test('5. Original / White / Black: the logo color choice is offered, previewed a
   const { page, context } = await open(1440, backend)
   await studioReady(page)
   await uploadLogo(page)
+  await page.locator('details.studio-files').evaluate((element) => { (element as HTMLDetailsElement).open = true })
   const fileIn = (name: string) => page.locator('article.studio-upload', { has: page.getByRole('heading', { name, exact: true }) }).locator('input[type=file]')
   await fileIn('White Logo').setInputFiles(logoFile.pathname)
   await page.getByText('Logo file saved immediately.').waitFor()

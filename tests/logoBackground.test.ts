@@ -3,12 +3,34 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import sharp from 'sharp'
 import { generateWhiteLogo } from '../api/_lib/dealerLightLogo.ts'
-import { assessBackgroundRemoval, sampleLogoInk } from '../src/utils/logoBackground.ts'
+import { assessBackgroundRemoval, sampleLogoInk, trimTransparentPixels } from '../src/utils/logoBackground.ts'
 
 async function raw(input: Buffer) {
   const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   return { data: new Uint8ClampedArray(data), width: info.width, height: info.height }
 }
+
+test('transparent margins are cropped without resampling the artwork', () => {
+  const width = 10
+  const height = 8
+  const data = new Uint8ClampedArray(width * height * 4)
+  const paint = (x: number, y: number) => {
+    const offset = ((y * width) + x) * 4
+    data[offset] = 20
+    data[offset + 1] = 40
+    data[offset + 2] = 60
+    data[offset + 3] = 255
+  }
+  paint(2, 3)
+  paint(5, 6)
+  const trimmed = trimTransparentPixels(data, width, height)
+  assert.ok(trimmed)
+  assert.equal(trimmed.width, 4)
+  assert.equal(trimmed.height, 4)
+  assert.equal(trimmed.pixels.length, 4 * 4 * 4)
+  assert.equal(trimmed.pixels[3], 255)
+  assert.equal(trimTransparentPixels(trimmed.pixels, trimmed.width, trimmed.height)?.width, 4)
+})
 
 test('flat white background is removed and enclosed white lettering stays', async () => {
   const source = await sharp({

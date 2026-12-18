@@ -249,6 +249,63 @@
 .db-appearance-preview.is-mobile .db-visualizer__card { padding: 28px 18px 40px; }
 .db-appearance-preview.is-mobile .db-visualizer__card h1 { font-size: 28px; }
 
+/* A saved width is the rendered width. Automatic logos (no data-logo-width) keep the caps above.
+   Height stays auto so the file is never stretched. The header and footer grow instead of clipping. */
+.db-appearance-preview :is(.dealer-brand-mark, .dealer-logo-link, .logo-pair, .hgi-attribution, .dealer-footer-logo) img[data-logo-area][data-logo-width] {
+  width: calc(var(--logo-w) * var(--logo-w-scale, 1)) !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain;
+  image-rendering: auto;
+  background: transparent;
+}
+.db-appearance-preview .dealer-logo-link:has(> img[data-logo-width]),
+.db-appearance-preview .dealer-brand-mark:has(> img[data-logo-width]) {
+  max-width: none !important;
+}
+.db-appearance-preview .logo-pair:has(img[data-logo-width]) {
+  --logo-pair-max-height: none;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  height: auto;
+}
+.db-appearance-preview .logo-pair:has(img[data-logo-width]) > :is(.dealer-logo-link, img, .logo-pair__link) {
+  max-width: none !important;
+  flex: 0 0 auto;
+}
+.db-appearance-preview.dealer-cobranded > header:has(img[data-logo-width]),
+.db-appearance-preview.is-mobile > header:has(img[data-logo-width]) {
+  height: auto;
+  min-height: 64px;
+  overflow: visible;
+  align-items: center;
+}
+.db-appearance-preview.is-mobile > header:has(img[data-logo-width]) {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  min-height: 60px;
+}
+.db-appearance-preview.is-mobile > header:has(img[data-logo-width]) .dealer-header-actions { margin-left: auto; }
+.db-appearance-preview .site-footer-branding {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.db-appearance-preview .dealer-footer-logo { display: flex; justify-content: center; max-width: 100%; margin: 0; }
+.db-appearance-preview .shared-site-footer:has(img[data-logo-width]) {
+  height: auto;
+  min-height: 0;
+  align-items: center;
+}
+.db-appearance-preview .hgi-attribution img:not([data-logo-width]) { max-width: 190px; max-height: 58px; }
+
 /* Automatic text contrast (same rule as the live Door Builder; the colors come from brandingPreviewContrast.ts).
    Buttons keep their background and get black or white text. Text drawn in the Button or Accent color turns black
    when it would be too faint on the surface behind it. Decorative marks (underlines, borders, step bars) keep the color. */
