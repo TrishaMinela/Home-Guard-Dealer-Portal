@@ -152,7 +152,7 @@ test('the 5-step banner is gone; the studio keeps every control and offers the â
   for (const name of ['Logos', 'Colors', 'Desktop', 'Mobile', 'Discard Changes', 'Save Changes']) {
     assert.ok(await page.getByRole('button', { name, exact: true }).count() > 0, name)
   }
-  await page.getByText('Replace logo', { exact: true }).first().waitFor()
+  await page.getByLabel('Replace Logo').first().waitFor()
   await page.getByRole('button', { name: 'Colors', exact: true }).first().click()
   await page.getByLabel('Header color').waitFor()
   // An existing account never sees the tutorial by itself; the studio's â“˜ opens its own page tutorial.

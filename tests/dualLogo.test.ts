@@ -198,8 +198,8 @@ test('dual logo choices save together and a failure restores the saved choices',
 
 test('second logo generation uses its own file and does not replace the first logo', () => {
   const api = readFileSync('api/dealer-light-logo.ts', 'utf8')
-  assert.match(api, /logo-secondary-generated-light\.png/)
-  assert.match(api, /logo-secondary-generated-black\.png/)
+  assert.match(api, /logo-secondary-generated-light/)
+  assert.match(api, /logo-secondary-generated-black/)
   assert.match(api, /logo_secondary_generated_light_usable: generated\.usable/)
   assert.match(api, /logo_generated_light_usable: generated\.usable/)
   const projectUrl = 'https://example.supabase.co'

@@ -228,6 +228,7 @@ export function MediaLibraryHarness() {
             uploadPrimary: () => undefined,
             uploadSecondary: () => undefined,
             uploadVariant: () => undefined,
+            generateVariant: () => undefined,
             removeVariant: () => undefined,
             removePrimary: () => undefined,
             removeSecondary: () => undefined,

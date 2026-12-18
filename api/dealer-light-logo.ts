@@ -1,11 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
-import sharp from 'sharp'
 import { dealerLogoRequestAccess } from './_lib/dealerPortalAccess.js'
 import { generateWhiteLogo, validatePrimaryLogoUrl, validateSecondaryLogoUrl } from './_lib/dealerLightLogo.js'
 
 type JsonResponse = ServerResponse<IncomingMessage> & { json?: (value: unknown) => void }
-type Body = { dealerId?: string; tone?: string; target?: string }
+type Body = { dealerId?: string; tone?: string; target?: string; preview?: boolean }
 /** Main HGI Branding Studio (Super Admin) logo folder. Not a UUID, so it can never be a dealer id. */
 export const MAIN_HGI_LOGO_FOLDER = 'main-hgi'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -17,17 +16,17 @@ function send(response: JsonResponse, status: number, value: unknown) {
   if (response.json) response.json(value); else response.end(JSON.stringify(value))
 }
 
+function preferredSourceUrl(sourceUrl: string | null | undefined, displayUrl: string | null | undefined) {
+  const source = sourceUrl?.trim()
+  if (source) return source
+  return displayUrl?.trim() || null
+}
+
 async function derivedLogo(sourceUrl: URL, tone: 'white' | 'black') {
   const sourceResponse = await fetch(sourceUrl, { signal: AbortSignal.timeout(15_000) })
   if (!sourceResponse.ok) throw new Error(`Primary logo download failed (${sourceResponse.status}).`)
   const generated = await generateWhiteLogo(Buffer.from(await sourceResponse.arrayBuffer()), tone)
-  let png = generated.png
-  try {
-    const trimmed = await sharp(png).trim({ threshold: 1 }).png({ compressionLevel: 9 }).toBuffer()
-    const meta = await sharp(trimmed).metadata()
-    if ((meta.width ?? 0) >= 8 && (meta.height ?? 0) >= 8) png = trimmed
-  } catch { /* Keep the untrimmed derivative. */ }
-  return { png, usable: generated.usable }
+  return generated
 }
 
 async function readBody(request: IncomingMessage): Promise<Body> {
@@ -42,6 +41,19 @@ function bearerToken(request: IncomingMessage): string | null {
   return value?.match(/^Bearer\s+([^\s]+)$/i)?.[1] ?? null
 }
 
+function previewPayload(generated: Awaited<ReturnType<typeof generateWhiteLogo>>, tone: 'white' | 'black') {
+  return {
+    preview: true,
+    generatedLogoUsable: generated.usable,
+    generatedLightUsable: tone === 'white' ? generated.usable : undefined,
+    contentType: generated.contentType,
+    format: generated.format,
+    width: generated.width,
+    height: generated.height,
+    bytesBase64: generated.bytes.toString('base64'),
+  }
+}
+
 export default async function handler(request: IncomingMessage, response: JsonResponse) {
   if (request.method !== 'POST') return send(response, 405, { error: 'Method not allowed.' })
   const token = bearerToken(request)
@@ -53,6 +65,7 @@ export default async function handler(request: IncomingMessage, response: JsonRe
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   try {
     const body = await readBody(request)
+    const previewOnly = body.preview === true
     const isMainHgi = body.dealerId === MAIN_HGI_LOGO_FOLDER
     if (!body.dealerId || (!isMainHgi && !uuidPattern.test(body.dealerId))) return send(response, 400, { error: 'A valid dealer is required.' })
     const { data: userData, error: userError } = await admin.auth.getUser(token)
@@ -64,40 +77,45 @@ export default async function handler(request: IncomingMessage, response: JsonRe
       const [homeGuardAdmin, superAdmin, settings] = await Promise.all([
         admin.from('home_guard_admins').select('id').eq('user_id', userData.user.id).maybeSingle(),
         admin.from('billing_access_managers').select('user_id').eq('user_id', userData.user.id).maybeSingle(),
-        admin.from('home_guard_settings').select('id,logo_url').limit(2),
+        admin.from('home_guard_settings').select('id,logo_url,logo_source_url').limit(2),
       ])
       const mainLookupError = homeGuardAdmin.error ?? superAdmin.error
       if (mainLookupError) throw mainLookupError
       if (!homeGuardAdmin.data || !superAdmin.data) return send(response, 403, { error: 'Only a Super Admin can change the Main HGI logo.' })
       if (settings.error) return send(response, 409, { error: 'Main HGI branding is not available yet.' })
       if (body.target === 'secondary') return send(response, 400, { error: 'The Main HGI site uses one logo.' })
-      const row = settings.data?.length === 1 ? settings.data[0] as { id: string; logo_url?: string | null } : null
+      const row = settings.data?.length === 1 ? settings.data[0] as { id: string; logo_url?: string | null; logo_source_url?: string | null } : null
       if (!row) return send(response, 409, { error: 'Main HGI branding is not available yet.' })
-      if (!row.logo_url) return send(response, 409, { error: 'Upload a primary logo first.' })
+      const source = preferredSourceUrl(row.logo_source_url, row.logo_url)
+      if (!source) return send(response, 409, { error: 'Upload a primary logo first.' })
       const tone = body.tone === 'black' ? 'black' : 'white'
-      const { png, usable } = await derivedLogo(validatePrimaryLogoUrl(row.logo_url, MAIN_HGI_LOGO_FOLDER, supabaseUrl), tone)
-      const objectPath = `${MAIN_HGI_LOGO_FOLDER}/${tone === 'black' ? 'logo-generated-black.png' : 'logo-generated-light.png'}`
-      const { error: uploadError } = await admin.storage.from('dealer-logos').upload(objectPath, png, { contentType: 'image/png', upsert: true })
+      const generated = await derivedLogo(validatePrimaryLogoUrl(source, MAIN_HGI_LOGO_FOLDER, supabaseUrl), tone)
+      if (previewOnly) return send(response, 200, previewPayload(generated, tone))
+      const extension = generated.format === 'svg' ? 'svg' : 'png'
+      const objectPath = `${MAIN_HGI_LOGO_FOLDER}/${tone === 'black' ? `logo-generated-black.${extension}` : `logo-generated-light.${extension}`}`
+      const { error: uploadError } = await admin.storage.from('dealer-logos').upload(objectPath, generated.bytes, { contentType: generated.contentType, upsert: true })
       if (uploadError) throw uploadError
       const { data: publicUrl } = admin.storage.from('dealer-logos').getPublicUrl(objectPath)
       const generatedLogoUrl = `${publicUrl.publicUrl}?v=${Date.now()}`
       const update = tone === 'black'
-        ? { logo_generated_black_url: generatedLogoUrl, logo_generated_black_usable: usable }
-        : { logo_generated_light_url: generatedLogoUrl, logo_generated_light_usable: usable }
+        ? { logo_generated_black_url: generatedLogoUrl, logo_generated_black_usable: generated.usable }
+        : { logo_generated_light_url: generatedLogoUrl, logo_generated_light_usable: generated.usable }
       const { error: updateError } = await admin.from('home_guard_settings').update(update).eq('id', row.id)
       if (updateError) throw updateError
       return send(response, 200, {
         generatedLogoUrl,
-        generatedLogoUsable: usable,
+        generatedLogoUsable: generated.usable,
         generatedLightLogoUrl: tone === 'white' ? generatedLogoUrl : undefined,
-        generatedLightUsable: tone === 'white' ? usable : undefined,
+        generatedLightUsable: tone === 'white' ? generated.usable : undefined,
+        width: generated.width,
+        height: generated.height,
       })
     }
 
     const [homeGuard, membership, dealerResult] = await Promise.all([
       admin.from('home_guard_admins').select('id').eq('user_id', userData.user.id).maybeSingle(),
       admin.from('dealer_users').select('id').eq('user_id', userData.user.id).eq('dealer_id', body.dealerId).eq('role', 'dealer_admin').maybeSingle(),
-      admin.from('dealers').select('id,logo_url,is_active').eq('id', body.dealerId).maybeSingle(),
+      admin.from('dealers').select('id,logo_url,logo_source_url,is_active').eq('id', body.dealerId).maybeSingle(),
     ])
     const lookupError = homeGuard.error ?? membership.error ?? dealerResult.error
     if (lookupError) throw lookupError
@@ -110,24 +128,29 @@ export default async function handler(request: IncomingMessage, response: JsonRe
     if (!dealerResult.data) return send(response, 404, { error: 'Dealer not found.' })
     const target = body.target === 'secondary' ? 'secondary' : 'primary'
     let secondaryUrl: string | null = null
+    let secondarySourceUrl: string | null = null
     if (target === 'secondary') {
-      const secondary = await admin.from('dealers').select('logo_secondary_url').eq('id', body.dealerId).maybeSingle()
+      const secondary = await admin.from('dealers').select('logo_secondary_url,logo_secondary_source_url').eq('id', body.dealerId).maybeSingle()
       if (secondary.error) return send(response, 409, { error: 'Second logo storage is not available yet.' })
       secondaryUrl = secondary.data?.logo_secondary_url ?? null
+      secondarySourceUrl = secondary.data?.logo_secondary_source_url ?? null
     }
-    const sourceUrl = target === 'secondary' ? secondaryUrl : dealerResult.data.logo_url
+    const sourceUrl = target === 'secondary'
+      ? preferredSourceUrl(secondarySourceUrl, secondaryUrl)
+      : preferredSourceUrl(dealerResult.data.logo_source_url, dealerResult.data.logo_url)
     if (!sourceUrl) return send(response, 409, { error: target === 'secondary' ? 'Upload a second logo first.' : 'Upload a primary logo first.' })
 
     const primaryUrl = target === 'secondary'
       ? validateSecondaryLogoUrl(sourceUrl, body.dealerId, supabaseUrl)
       : validatePrimaryLogoUrl(sourceUrl, body.dealerId, supabaseUrl)
     const tone = body.tone === 'black' ? 'black' : 'white'
-    const { png, usable } = await derivedLogo(primaryUrl, tone)
-    const generated = { usable }
+    const generated = await derivedLogo(primaryUrl, tone)
+    if (previewOnly) return send(response, 200, previewPayload(generated, tone))
+    const extension = generated.format === 'svg' ? 'svg' : 'png'
     const objectPath = `${body.dealerId}/${target === 'secondary'
-      ? (tone === 'black' ? 'logo-secondary-generated-black.png' : 'logo-secondary-generated-light.png')
-      : (tone === 'black' ? 'logo-generated-black.png' : 'logo-generated-light.png')}`
-    const { error: uploadError } = await admin.storage.from('dealer-logos').upload(objectPath, png, { contentType: 'image/png', upsert: true })
+      ? (tone === 'black' ? `logo-secondary-generated-black.${extension}` : `logo-secondary-generated-light.${extension}`)
+      : (tone === 'black' ? `logo-generated-black.${extension}` : `logo-generated-light.${extension}`)}`
+    const { error: uploadError } = await admin.storage.from('dealer-logos').upload(objectPath, generated.bytes, { contentType: generated.contentType, upsert: true })
     if (uploadError) throw uploadError
     const { data: publicUrl } = admin.storage.from('dealer-logos').getPublicUrl(objectPath)
     const generatedLogoUrl = `${publicUrl.publicUrl}?v=${Date.now()}`
@@ -145,6 +168,8 @@ export default async function handler(request: IncomingMessage, response: JsonRe
       generatedLogoUsable: generated.usable,
       generatedLightLogoUrl: tone === 'white' ? generatedLogoUrl : undefined,
       generatedLightUsable: tone === 'white' ? generated.usable : undefined,
+      width: generated.width,
+      height: generated.height,
     })
   } catch (error) {
     console.error('Dealer light-logo generation failed.', { message: error instanceof Error ? error.message : 'unknown' })

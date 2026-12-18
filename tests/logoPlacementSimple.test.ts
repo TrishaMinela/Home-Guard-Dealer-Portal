@@ -176,7 +176,7 @@ async function preview(page: playwright.Page) {
 
 test('Logo Placement has exactly two choices, Header and Hero', async () => {
   const { page, context } = await open('fixture=psw-like-two')
-  await page.getByRole('heading', { name: 'Logo Placement' }).waitFor()
+  await page.getByRole('radiogroup', { name: 'Logo Placement' }).waitFor()
   const cards = page.locator('label.studio-placement__card')
   assert.equal(await cards.count(), 2)
   assert.deepEqual(await cards.evaluateAll((list) => list.map((el) => el.getAttribute('data-placement'))), ['header', 'hero'])
@@ -293,11 +293,11 @@ test('a dealer saved as No Logo opens as Header with a note; Hero can be chosen 
 
 test('logo selection, Original / White / Black and size work in the chosen spot; dimensions show in the preview', async () => {
   const { page, context, writes } = await open('fixture=dual')
-  const tiles = page.locator('.studio-tiles input[name="studio-logo-choice"]')
-  assert.deepEqual(await tiles.evaluateAll((list) => list.map((el) => (el as HTMLInputElement).value)), ['primary', 'secondary', 'both'])
-  await page.locator('.studio-tile', { hasText: 'Logo 2' }).first().click()
+  const logoSelect = page.locator('select[name="studio-logo-choice"]')
+  assert.deepEqual(await logoSelect.locator('option').evaluateAll((list) => list.map((el) => (el as HTMLOptionElement).value)), ['primary', 'secondary', 'both'])
+  await logoSelect.selectOption('secondary')
   assert.deepEqual((await preview(page)).hero, ['logo2'])
-  await page.locator('.studio-tile', { hasText: 'Logo 1' }).first().click()
+  await logoSelect.selectOption('primary')
   assert.deepEqual((await preview(page)).hero, ['logo1'])
   // Colors: the variations that exist are choosable; a missing one offers Generate instead of a dead option.
   const colors = page.locator('fieldset.studio-variants').first()
@@ -425,22 +425,22 @@ test('responsive: 1440, 1024, 768, 390 and 375 have no sideways scroll, nothing 
       const editor = await page.locator('.branding-studio__editor').boundingBox()
       assert.ok(preview && editor && preview.width > editor.width * (width >= 1280 ? 1.45 : 1.1), `${width}px preview ${preview?.width} vs settings ${editor?.width}`)
     }
-    const head = await page.getByRole('heading', { name: 'Logo Placement' }).boundingBox()
+    const head = await page.getByRole('radiogroup', { name: 'Logo Placement' }).boundingBox()
     assert.ok(head && head.y < 400, `${width}px placement near the top (${head?.y})`)
-    const fits = await page.locator('.studio-placement__card, .studio-tile, .studio-variant').evaluateAll((cards) => cards.every((el) => {
+    const fits = await page.locator('.studio-placement__card, .studio-variant-row, .studio-logo-select').evaluateAll((cards) => cards.every((el) => {
       const box = el.getBoundingClientRect()
       const panel = el.closest('.branding-studio__editor')!.getBoundingClientRect()
       return box.width >= 56 && box.left >= panel.left - 1 && box.right <= panel.right + 1
     }))
     assert.equal(fits, true, `${width}px controls inside the panel`)
-    const targets = await page.locator('.studio-placement__card, .studio-tile, .studio-color, .studio-slot__replace').evaluateAll((list) => list.every((el) => el.getBoundingClientRect().height >= 32))
+    const targets = await page.locator('.studio-placement__card, .studio-icon-btn, .studio-color, .studio-slot__replace').evaluateAll((list) => list.every((el) => el.getBoundingClientRect().height >= 32))
     assert.equal(targets, true, `${width}px touch targets are at least 32px tall`)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(overflow <= 1, `${width}px overflow ${overflow}`)
     const inner = await page.locator('.branding-studio__editor').evaluate((el) => el.scrollWidth - el.clientWidth)
     assert.ok(inner <= 1, `${width}px settings overflow ${inner}`)
     if (width < 1024) {
-      await page.locator('.studio-more summary').scrollIntoViewIfNeeded()
+      await page.locator('.studio-variant-row').first().scrollIntoViewIfNeeded()
       const reachable = await page.evaluate(() => {
         const close = document.querySelector('.branding-studio__sheet-bar button')!.getBoundingClientRect()
         return Boolean(document.elementFromPoint(close.left + close.width / 2, close.top + close.height / 2)?.closest('.branding-studio__sheet-bar'))

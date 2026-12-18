@@ -5,6 +5,7 @@ import { DoorBuilderAppearancePreview } from '../components/DoorBuilderAppearanc
 import type { DealerLogoPlacement } from '../components/DealerLogoPlacementSettings'
 import { LogoBackgroundDialog } from '../components/LogoBackgroundDialog'
 import { LogoFileStatus } from '../components/LogoFileStatus'
+import { LogoVariantPreviewDialog } from '../components/LogoVariantPreviewDialog'
 import { StudioLogoManager, type LogoSettingsView } from '../components/StudioLogoManager'
 import { logoAssignmentPlan, type MediaLibraryScope } from '../features/media-library/catalog'
 import { MediaLibraryPicker } from '../features/media-library/MediaLibraryPicker'
@@ -23,6 +24,8 @@ import type { AdminDealer } from '../types/admin'
 import { ACCENT_KEY, DOOR_BUILDER_PRIMARY_FALLBACK, accentMatchesButton, dealerAccent, normalizeHexColor, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, mergeAppearanceSave, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
 import { normalizeLogoWebsiteUrl } from '../utils/logoWebsiteUrl'
 import { inspectLogoUpload } from '../features/branding-studio/logoFileRules'
+import { sanitizedSvgFile } from '../features/branding-studio/logoSvg'
+import { generateDefaultDealerLightLogo, previewDefaultDealerLightLogo } from '../utils/dealerLightLogo'
 import { dealerForLogoPreview, preserveInnerColors, placementSaveFields, placementSettingsChanged, savedPlacementVariants, savedPlacementWidths, type LogoPreviewContext, type PlacementVariants, type PlacementWidths } from '../features/branding-studio/logoPlacements'
 import { logoVariantSavePlan, normalizeLogoDisplay, type DealerLogoDisplay, type DealerLogoVariant } from '../utils/dealerLogoVariants'
 import { dealerTypographyValues, typographyPayload, type DealerTypographyValues } from '../utils/dealerTypography'
@@ -185,6 +188,14 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const [removalNotice, setRemovalNotice] = useState('')
   const [librarySlot, setLibrarySlot] = useState<'primary' | 'secondary' | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [variantPreview, setVariantPreview] = useState<{
+    slot: 'primary' | 'secondary'
+    tone: 'white' | 'black'
+    previewUrl: string
+    existingUrl: string | null
+    width: number
+    height: number
+  } | null>(null)
   const [previewContext, setPreviewContext] = useState<LogoPreviewContext>('homepage')
   const [logoSettingsView, setLogoSettingsView] = useState<LogoSettingsView>('homepage')
   const [placementVariantDraft, setPlacementVariantDraft] = useState<PlacementVariants | null>(null)
@@ -656,10 +667,17 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     return { ...dealer, [column]: url }
   }
 
+  async function prepareLogoFile(file: File) {
+    if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) return sanitizedSvgFile(file)
+    return file
+  }
+
   async function uploadLogo(event: ChangeEvent<HTMLInputElement>, kind: 'primary' | 'light' | 'black') {
-    const file = event.target.files?.[0]
+    const picked = event.target.files?.[0]
     event.target.value = ''
-    if (!file) return
+    if (!picked) return
+    let file = picked
+    try { file = await prepareLogoFile(picked) } catch (error) { setError(error instanceof Error ? error.message : 'This SVG could not be sanitized.'); return }
     const inspectedFile = await inspectLogoUpload(file)
     if (!inspectedFile.ok) { setError(inspectedFile.message); return }
     if (inspectedFile.warning) setRemovalNotice(inspectedFile.warning)
@@ -885,14 +903,16 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   }
 
   async function uploadSecondary(event: ChangeEvent<HTMLInputElement>, kind: 'primary' | 'light' | 'black') {
-    const file = event.target.files?.[0]
+    const picked = event.target.files?.[0]
     event.target.value = ''
-    if (!file) return
+    if (!picked) return
+    let file = picked
+    try { file = await prepareLogoFile(picked) } catch (error) { setError(error instanceof Error ? error.message : 'This SVG could not be sanitized.'); return }
     const inspectedFile = await inspectLogoUpload(file)
     if (!inspectedFile.ok) { setError(inspectedFile.message); return }
     if (inspectedFile.warning) setRemovalNotice(inspectedFile.warning)
     const extension = logoExtensions[file.type]
-    if (!extension) { setError('Upload a PNG, JPEG, or WebP logo.'); return }
+    if (!extension) { setError('Upload a PNG, JPEG, WebP, or SVG logo.'); return }
     setUploading(true)
     setError('')
     const filename = kind === 'primary' ? 'logo-secondary' : kind === 'black' ? 'logo-secondary-black' : 'logo-secondary-light'
@@ -918,6 +938,53 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     const kind = variant === 'original' ? 'primary' : variant === 'white' ? 'light' : 'black'
     if (slot === 'primary') await uploadLogo(event, kind)
     else await uploadSecondary(event, kind)
+  }
+
+  function generatedFields(slot: 'primary' | 'secondary', tone: 'white' | 'black', url: string, usable: boolean) {
+    if (slot === 'secondary') {
+      return tone === 'black'
+        ? { logo_secondary_generated_black_url: url, logo_secondary_generated_black_usable: usable }
+        : { logo_secondary_generated_light_url: url, logo_secondary_generated_light_usable: usable }
+    }
+    return tone === 'black'
+      ? { logo_generated_black_url: url, logo_generated_black_usable: usable }
+      : { logo_generated_light_url: url, logo_generated_light_usable: usable }
+  }
+
+  async function generateVariant(slot: 'primary' | 'secondary', tone: 'white' | 'black') {
+    setError('')
+    setUploading(true)
+    const preview = await previewDefaultDealerLightLogo(isMain ? 'main-hgi' : dealer.id, tone, slot)
+    setUploading(false)
+    if (preview.error || !preview.preview) {
+      setError(preview.error ?? 'We could not generate that logo. Please try again.')
+      return
+    }
+    const existingUrl = slot === 'secondary'
+      ? (tone === 'white' ? dealer.logo_secondary_light_url || dealer.logo_secondary_generated_light_url : dealer.logo_secondary_black_url || dealer.logo_secondary_generated_black_url)
+      : (tone === 'white' ? dealer.logo_light_url || dealer.logo_generated_light_url : dealer.logo_black_url || dealer.logo_generated_black_url)
+    setVariantPreview({
+      slot,
+      tone,
+      previewUrl: `data:${preview.preview.contentType};base64,${preview.preview.bytesBase64}`,
+      existingUrl: existingUrl ?? null,
+      width: preview.preview.width,
+      height: preview.preview.height,
+    })
+  }
+
+  async function confirmGeneratedVariant() {
+    if (!variantPreview) return
+    setUploading(true)
+    const saved = await generateDefaultDealerLightLogo(isMain ? 'main-hgi' : dealer.id, variantPreview.tone, variantPreview.slot)
+    setUploading(false)
+    if (saved.error || !saved.generatedLogoUrl) {
+      setError(saved.error ?? 'We could not save the generated logo. Please try again.')
+      return
+    }
+    onDealerUpdated({ ...dealer, ...generatedFields(variantPreview.slot, variantPreview.tone, saved.generatedLogoUrl, saved.generatedLogoUsable === true) })
+    setMessage(`${variantPreview.tone === 'white' ? 'White' : 'Black'} logo generated. The original file and the current variant selection were kept.`)
+    setVariantPreview(null)
   }
 
   async function removeVariant(slot: 'primary' | 'secondary', variant: DealerLogoVariant) {
@@ -1130,6 +1197,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
               uploadPrimary: (event) => void uploadLogo(event, 'primary'),
               uploadSecondary: (event) => void uploadSecondary(event, 'primary'),
               uploadVariant: (slot, variant, event) => void uploadVariant(slot, variant, event),
+              generateVariant: (slot, variant) => void generateVariant(slot, variant),
               removeVariant: (slot, variant) => void removeVariant(slot, variant),
               removePrimary: () => void removePrimaryLogo(),
               removeSecondary: () => void removeSecondaryLogo(),
@@ -1163,6 +1231,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
         ) : <p>Appearance settings are available to dealer admins.</p>
       )}
       {removal && <LogoBackgroundDialog originalUrl={removal.originalUrl} removedUrl={removal.removedUrl} reason={removal.reason} busy={uploading} onAccept={() => void acceptTransparentLogo()} onKeep={() => void keepOriginalLogo()} onCancel={dismissRemoval} />}
+      {variantPreview && <LogoVariantPreviewDialog tone={variantPreview.tone} existingUrl={variantPreview.existingUrl} previewUrl={variantPreview.previewUrl} width={variantPreview.width} height={variantPreview.height} busy={uploading} onReplace={() => void confirmGeneratedVariant()} onCancel={() => setVariantPreview(null)} />}
       <MediaLibraryPicker open={librarySlot != null} scope={libraryScope} purpose="logo" onClose={() => setLibrarySlot(null)} onSelect={(asset) => void assignExistingLogo(asset)} />
       <div className="branding-studio__sheet-actions">
         <button type="button" className="button button--outline" onClick={discard} disabled={!canWrite || !dirty || saving}>Discard Changes</button>
