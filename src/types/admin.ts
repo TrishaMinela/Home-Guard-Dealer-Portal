@@ -38,6 +38,21 @@ export type AdminDealer = {
   logo_hero_width?: number | null
   logo_secondary_header_width?: number | null
   logo_secondary_hero_width?: number | null
+  /** Homepage header width. Null keeps logo_header_width. Independent of the inner-page header. */
+  logo_home_width?: number | null
+  logo_secondary_home_width?: number | null
+  /** Inner-page header variant and width. Null keeps the legacy header logo and logo_header_width. */
+  logo_inner_variant?: 'original' | 'black' | 'white' | null
+  logo_secondary_inner_variant?: 'original' | 'black' | 'white' | null
+  logo_inner_width?: number | null
+  logo_secondary_inner_width?: number | null
+  /** Footer logo. Null keeps the Home Guard mark and does not choose a dealer variant. */
+  logo_footer_variant?: 'original' | 'black' | 'white' | null
+  logo_secondary_footer_variant?: 'original' | 'black' | 'white' | null
+  logo_footer_width?: number | null
+  logo_secondary_footer_width?: number | null
+  /** False when the placement columns are not in the database yet. Not a column. */
+  logo_placement_extensions_supported?: boolean
   /** Proposed columns: which logo shows in the Header and in the Hero. Both null keeps the legacy spot/display. */
   logo_header_choice?: LogoLocationChoice | null
   logo_hero_choice?: LogoLocationChoice | null

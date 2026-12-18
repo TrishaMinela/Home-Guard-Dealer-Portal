@@ -1,7 +1,6 @@
 import {
   doorBuilderHeaderSurface,
   doorBuilderLogoWhenVariantUnset,
-  isLightBrandColor,
   normalizeLogoDisplay,
   normalizeLogoVariant,
   resolveDisplayedLogo,
@@ -121,7 +120,7 @@ function variantForUrl(source: DealerLogoVariantSource, url: string | null): Dea
 /**
  * What the Door Builder shows for one logo in one location. Mirrors Door Builder `dealerSurfaceLogo`:
  * an explicit choice is used exactly as chosen, whatever the background. Only when NO choice has ever been saved
- * does the Door Builder's legacy fallback pick a file (white on a dark header, original in the hero). The Studio
+ * does the Door Builder's legacy fallback pick a file (Original on all headers). The Studio
  * labels that case "automatic" and never turns it into a saved choice on its own.
  */
 export function effectiveLogo(dealer: LogoChoiceDealer, choices: LogoChoices, slot: LogoSlot, area: LogoArea): EffectiveLogo {
@@ -133,10 +132,7 @@ export function effectiveLogo(dealer: LogoChoiceDealer, choices: LogoChoices, sl
     const url = slot === 'secondary' ? resolveVariantLogoUrl(source, chosen) : resolveDisplayedLogo(source, chosen)
     return { variant: variantForUrl(source, url) ?? (url ? chosen : null), url, automatic: false, followsLogo1: slot === 'secondary' && !own }
   }
-  const legacySurface = area === 'hero'
-    ? 'light-surface'
-    : isLightBrandColor(doorBuilderHeaderSurface(dealer)) ? 'light-surface' : 'dark-header'
-  const url = doorBuilderLogoWhenVariantUnset(source, legacySurface)
+  const url = area === 'hero' ? doorBuilderLogoWhenVariantUnset(source, 'hero') : resolveVariantLogoUrl(source, 'original')
   return { variant: variantForUrl(source, url), url, automatic: true, followsLogo1: slot === 'secondary' }
 }
 

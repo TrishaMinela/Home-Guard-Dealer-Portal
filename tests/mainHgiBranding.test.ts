@@ -9,6 +9,7 @@ import {
 // Main HGI Branding Studio: the root Door Builder's branding on the single home_guard_settings row. Synthetic data only.
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const sql = read('../supabase/proposed/NOT_APPLIED_20261204160000_main_hgi_door_builder_branding.sql')
+const placementSql = read('../supabase/proposed/NOT_APPLIED_20261217190000_dealer_logo_placement_variants.sql')
 const rollback = read('../supabase/proposed/NOT_APPLIED_20261204160000_main_hgi_door_builder_branding_rollback.sql')
 
 const emptyRow: MainHgiSettingsRow = {
@@ -57,10 +58,13 @@ test('only whitelisted branding keys can be written; anything else is refused be
 })
 
 test('the Studio keys match the database function whitelist exactly', () => {
-  const allowed = sql.match(/v_allowed\s+(?:constant\s+)?text\[\]\s*:?=\s*array\[([^\]]+)\]/i)?.[1]
+  const allowed = placementSql.match(/v_allowed\s+(?:constant\s+)?text\[\]\s*:?=\s*array\[([^\]]+)\]/i)?.[1]
   assert.ok(allowed, 'update_main_hgi_branding has a key whitelist')
   const sqlKeys = [...allowed.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]).sort()
   assert.deepEqual(sqlKeys, [...MAIN_HGI_BRANDING_KEYS].sort())
+  const previous = sql.match(/v_allowed\s+(?:constant\s+)?text\[\]\s*:?=\s*array\[([^\]]+)\]/i)?.[1] ?? ''
+  const previousKeys = [...previous.matchAll(/'([a-z_]+)'/g)].map((match) => match[1])
+  for (const key of previousKeys) assert.ok((sqlKeys as string[]).includes(key), key)
 })
 
 test('readiness: the Studio is read-only until the branding columns exist', () => {

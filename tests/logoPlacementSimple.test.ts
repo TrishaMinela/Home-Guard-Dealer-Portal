@@ -328,7 +328,7 @@ test('preview toolbar: Website Preview, Desktop / Mobile, Draft / Saved; the "Wh
   const { page, context } = await open('fixture=psw-like-two')
   const bar = page.locator('.branding-studio__preview-bar')
   assert.match(await bar.innerText(), /Website Preview/)
-  assert.deepEqual(await bar.locator('button').allInnerTexts(), ['Desktop', 'Mobile', 'Draft', 'Saved'])
+  assert.deepEqual(await bar.locator('button').allInnerTexts(), ['Homepage', 'Inner pages', 'Footer', 'Desktop', 'Mobile', 'Draft', 'Saved'])
   assert.equal(await page.locator('.studio-where, [aria-label="Where your logos appear"]').count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Mobile' }).getAttribute('aria-pressed'), 'false')
   await page.getByRole('button', { name: 'Mobile' }).click()

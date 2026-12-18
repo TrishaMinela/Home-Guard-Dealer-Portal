@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { LOGO_WIDTH_COLUMNS, savedLogoWidthFields, type LogoWidthRow } from '../utils/dealerSavedLogos'
+import { LOGO_PLACEMENT_EXTENSION_COLUMNS, LOGO_WIDTH_COLUMNS, savedLogoWidthFields, savedPlacementExtensionFields, type LogoWidthRow } from '../utils/dealerSavedLogos'
 import { appearanceFromStorage } from '../utils/doorBuilderAppearance'
 import type { AdminDataState, AdminDealer, AdminLead } from '../types/admin'
 import { leadCursorOf, leadsAfterCursorFilter, loadAllPages, ROW_PAGE_SIZE, type LeadCursor } from '../utils/rowPages'
@@ -88,6 +88,12 @@ export function useAdminData(): AdminDataState {
       const widthsById = !logoWidths || logoWidths.error
         ? null
         : new Map((logoWidths.data as Array<LogoWidthRow & { id: string }> | null)?.map((row) => [row.id, row]) ?? [])
+      const placementExtensions = dealerResult.error
+        ? null
+        : await supabase.from('dealers').select(`id, ${LOGO_PLACEMENT_EXTENSION_COLUMNS}`)
+      const placementById = !placementExtensions || placementExtensions.error
+        ? null
+        : new Map((placementExtensions.data as Array<Record<string, unknown> & { id: string }> | null)?.map((row) => [row.id, row]) ?? [])
       // Saved Branding Studio colors (header, footer, accent, text). Without them the Super Admin Studio previewed the
       // built-in colors instead of the dealer's saved ones, its Saved view did not match the live Door Builder, and a color
       // change saved from it started from an empty appearance instead of the saved one.
@@ -104,6 +110,7 @@ export function useAdminData(): AdminDataState {
         ...(secondaryById?.get(dealer.id) ?? {}),
         ...(websiteById?.get(dealer.id) ?? {}),
         ...savedLogoWidthFields(widthsById ? { data: widthsById.get(dealer.id) ?? null, error: null } : null),
+        ...savedPlacementExtensionFields(placementById ? { data: placementById.get(dealer.id) ?? null, error: placementById.has(dealer.id) ? null : { message: 'missing' } } : { data: null, error: { message: 'unavailable' } }),
         ...(appearanceById ? { door_builder_appearance: appearanceById.get(dealer.id) ?? null } : {}),
       })))
       setLeads(leadResult.error ? [] : leadResult.rows)

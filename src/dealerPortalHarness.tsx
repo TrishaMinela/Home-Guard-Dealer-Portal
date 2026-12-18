@@ -245,6 +245,7 @@ export function DealerPortalHarness() {
     ...fixture,
     ...(shape ? { logo_url: shape, logo_generated_light_url: null, logo_generated_black_url: null } : {}),
     ...(widthsOff ? { logo_widths_supported: false, logo_header_width: null, logo_hero_width: null, logo_secondary_header_width: null, logo_secondary_hero_width: null, logo_header_choice: null, logo_hero_choice: null } : {}),
+    ...(params.get('extensions') === '1' ? { logo_placement_extensions_supported: true } : {}),
     ...persisted,
   })
   const setDealer = (next: DealerAccount) => {

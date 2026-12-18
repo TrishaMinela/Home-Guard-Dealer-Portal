@@ -278,9 +278,27 @@ fieldset.studio-lock:disabled label.button { color: #6b7280; background: #f3f4f6
 .studio-slot { display: grid; gap: 8px; min-width: 0; }
 .studio-slot__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .studio-slot__replace, .studio-more .button, .studio-variant__generate { min-height: 32px; padding: 0 10px; font-size: 12px; }
-.studio-variants { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.studio-variants, .studio-placement-variants { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.studio-uploads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 14px; }
+.studio-uploads h4 { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.studio-upload { display: grid; gap: 6px; min-width: 0; padding: 8px; border: 1px solid #d5dddc; border-radius: 10px; background: #fff; }
+.studio-upload h4 { margin: 0; font-size: 12px; }
+.studio-upload__preview { display: grid; place-items: center; height: 72px; padding: 8px; border-radius: 8px; background:
+    linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+    linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+    linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+  background-size: 16px 16px;
+  background-color: #f8fafc; }
+.studio-upload__preview img { max-width: 100%; max-height: 56px; object-fit: contain; image-rendering: auto; }
+.studio-upload__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio-upload__actions .button { min-height: 32px; padding: 0 8px; font-size: 12px; }
+.studio-variant__upload { position: relative; z-index: 2; font-size: 11px; font-weight: 700; color: #0f6e6e; cursor: pointer; }
+.studio-variant__hint { font-size: 10px; line-height: 1.3; color: #6b7280; text-align: center; }
+.studio-sizes { display: grid; gap: 8px; margin-top: 8px; }
+.dealer-footer-logo { display: inline-flex; margin-right: 12px; vertical-align: middle; }
 .studio-variants:focus { outline: none; }
-.studio-variants legend { padding: 0 0 6px; color: #243034; font-size: 12px; font-weight: 700; }
+.studio-variants legend, .studio-placement-variants legend { padding: 0 0 6px; color: #243034; font-size: 12px; font-weight: 700; }
 .studio-variants__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .studio-variant { position: relative; display: grid; gap: 4px; align-content: start; justify-items: center; min-width: 0; padding: 6px; border: 1px solid #d5dddc; border-radius: var(--dd-radius-control); background: #fff; cursor: pointer; }
 .studio-variant input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }

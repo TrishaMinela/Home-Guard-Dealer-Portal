@@ -40,11 +40,11 @@ test('studio tabs are Logos and Colors; old Logo Display links open Logos', () =
   assert.ok(tutorialSteps('dealer_admin').every((step) => !/Logo Display/.test([step.title, step.text, step.actionLabel].join(' '))))
 })
 
-test('root cause: with no saved choice the dark header shows White automatically, the hero shows Original', () => {
+test('root cause: with no saved choice both the dark header and hero show Original', () => {
   const choices = savedLogoChoices(legacy)
   const header = effectiveLogo(legacy, choices, 'primary', 'header')
   const hero = effectiveLogo(legacy, choices, 'primary', 'hero')
-  assert.deepEqual([header.variant, header.automatic, header.url], ['white', true, WHITE])
+  assert.deepEqual([header.variant, header.automatic, header.url], ['original', true, ORIGINAL])
   assert.deepEqual([hero.variant, hero.automatic, hero.url], ['original', true, ORIGINAL])
   // A light header keeps the original automatically.
   const light = { ...legacy, secondary_color: '#f7f8f9' }
@@ -87,7 +87,7 @@ test('no code path turns an automatic pick into a saved choice', () => {
   // An unset logo stays unset in both locations; the summary labels it automatic instead of choosing for the dealer.
   const choices = savedLogoChoices(legacy)
   const rows = logoLocationSummary(legacy, choices, 'hero')
-  assert.deepEqual(rows.map((row) => [row.logos[0].variant, row.logos[0].automatic]), [['original', true], ['white', true]])
+  assert.deepEqual(rows.map((row) => [row.logos[0].variant, row.logos[0].automatic]), [['original', true], ['original', true]])
   assert.deepEqual(choices, { header1: null, hero1: null, header2: null, hero2: null })
 })
 

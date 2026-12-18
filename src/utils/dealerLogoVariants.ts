@@ -19,6 +19,8 @@ export type DealerLogoVariantSource = {
   logo_generated_black_usable?: boolean | null
   logo_header_variant?: string | null
   logo_pages_variant?: string | null
+  logo_inner_variant?: string | null
+  logo_secondary_inner_variant?: string | null
   logo_placement?: string | null
   primary_color?: string | null
   secondary_color?: string | null
@@ -131,8 +133,8 @@ export function doorBuilderLogoPreview(
   // Header and Hero have independent choices: the hero reads logo_header_variant, every header (homepage header
   // and the top bar of other pages) reads logo_pages_variant. Matches Door Builder `dealerSurfaceLogo`.
   const heroVariant = surface === 'home-hero'
-  const variant = normalizeLogoVariant(heroVariant ? dealer.logo_header_variant : dealer.logo_pages_variant)
-  const secondaryChoice = normalizeLogoVariant(heroVariant ? dealer.logo_secondary_header_variant : dealer.logo_secondary_pages_variant)
+  const variant = normalizeLogoVariant(heroVariant ? dealer.logo_header_variant : surface === 'home-header' ? dealer.logo_pages_variant : dealer.logo_inner_variant ?? dealer.logo_pages_variant)
+  const secondaryChoice = normalizeLogoVariant(heroVariant ? dealer.logo_secondary_header_variant : surface === 'home-header' ? dealer.logo_secondary_pages_variant : dealer.logo_secondary_inner_variant ?? dealer.logo_secondary_pages_variant)
   const primaryUrl = surface === 'home-hero'
     ? (variant ? resolveDisplayedLogo(dealer, variant) : doorBuilderLogoWhenVariantUnset(dealer, 'light-surface'))
     : previewLogoUrl(dealer, variant, 'header')
@@ -182,10 +184,15 @@ export function doorBuilderLocationPreview(dealer: DoorBuilderLocationSource, su
       : { urls: [legacy.primaryUrl], slots: ['primary'], showsName: true }
   }
   const hero = surface === 'home-hero'
-  const variant = normalizeLogoVariant(hero ? dealer.logo_header_variant : dealer.logo_pages_variant)
-  const secondaryChoice = normalizeLogoVariant(hero ? dealer.logo_secondary_header_variant : dealer.logo_secondary_pages_variant)
+  const variant = normalizeLogoVariant(hero ? dealer.logo_header_variant : surface === 'home-header' ? dealer.logo_pages_variant : dealer.logo_inner_variant ?? dealer.logo_pages_variant)
+  const secondaryChoice = normalizeLogoVariant(hero ? dealer.logo_secondary_header_variant : surface === 'home-header' ? dealer.logo_secondary_pages_variant : dealer.logo_secondary_inner_variant ?? dealer.logo_secondary_pages_variant)
   const locationSurface = surface === 'find-my-door' ? 'page-header' : surface
-  const shown = surfaceLogoSlots(locations, locationSurface)
+  const slots = surfaceLogoSlots(locations, locationSurface)
+  if (locationSurface === 'page-header' && locations.header === 'none') {
+    if (dealer.logo_inner_variant) slots.push('primary')
+    if (dealer.logo_display === 'dual' && dealer.logo_secondary_inner_variant) slots.push('secondary')
+  }
+  const shown = slots
     .map((slot) => ({
       slot,
       url: slot === 'primary'
@@ -204,9 +211,7 @@ export function dealerHeroShowsLogo(dealer: DoorBuilderLocationSource): boolean 
 
 export function previewLogoUrl(dealer: DealerLogoVariantSource, variant: DealerLogoVariant | null, surface: 'header' | 'hero') {
   if (variant) return resolveDisplayedLogo(dealer, variant)
-  const headerIsLight = isLightBrandColor(doorBuilderHeaderSurface(dealer))
-  if (surface === 'hero') return doorBuilderLogoWhenVariantUnset(dealer, 'light-surface')
-  return doorBuilderLogoWhenVariantUnset(dealer, headerIsLight ? 'light-surface' : 'dark-header')
+  return surface === 'hero' ? doorBuilderLogoWhenVariantUnset(dealer, 'hero') : cleanUrl(dealer.logo_url)
 }
 
 export function resolveWhiteLogoUrl(dealer: DealerLogoVariantSource) {
@@ -235,7 +240,7 @@ export function resolveVariantLogoUrl(dealer: DealerLogoVariantSource, variant: 
 }
 
 export function resolveDisplayedLogo(dealer: DealerLogoVariantSource, variant: DealerLogoVariant | null) {
-  return resolveVariantLogoUrl(dealer, variant) ?? (variant ? cleanUrl(dealer.logo_url) : null)
+  return resolveVariantLogoUrl(dealer, variant)
 }
 
 /** Homepage header background. Door Builder paints `.dealer-cobranded > header` with the secondary color. */
@@ -257,7 +262,7 @@ export type LogoInkStatus = { transparent: boolean; contrasts: boolean; contrast
 export type LogoVariantOffer = { enabled: boolean; reason: string | null; note?: string }
 
 const solidBackground = 'This file has a solid background box around it. You can still use it; a transparent PNG usually looks cleaner.'
-const unreadableGenerated = 'Generate it first. A generated file can be chosen once it is marked usable.'
+const unreadableGenerated = 'Upload that logo first. A missing file cannot be selected.'
 
 /**
  * A variation is selectable exactly when its file exists (and, for a generated file, is marked usable, which is what
@@ -295,7 +300,7 @@ export function doorBuilderLegacyLightLogo(dealer: DealerLogoVariantSource) {
 export function doorBuilderLogoWhenVariantUnset(dealer: DealerLogoVariantSource, surface: DoorBuilderLegacySurface) {
   const light = doorBuilderLegacyLightLogo(dealer)
   const original = cleanUrl(dealer.logo_url)
-  if (surface === 'dark-header') return light || original
+  if (surface === 'dark-header') return original
   return original || light
 }
 
@@ -335,6 +340,8 @@ export function logoVariantSavePlan(
 export function logoChoicesAfterFailedSave(dealer: {
   logo_header_variant?: string | null
   logo_pages_variant?: string | null
+  logo_inner_variant?: string | null
+  logo_secondary_inner_variant?: string | null
   logo_secondary_header_variant?: string | null
   logo_secondary_pages_variant?: string | null
 }) {

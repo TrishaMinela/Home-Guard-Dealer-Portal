@@ -22,8 +22,9 @@ import '../styles/brandingStudio.css'
 import type { AdminDealer } from '../types/admin'
 import { ACCENT_KEY, DOOR_BUILDER_PRIMARY_FALLBACK, accentMatchesButton, dealerAccent, normalizeHexColor, DOOR_BUILDER_SECONDARY_FALLBACK, appearanceEquals, appearanceRpcArgs, appearanceUpdate, mergeAppearanceSave, parseHexInput, resolveAppearanceValue, type DoorBuilderAppearance } from '../utils/doorBuilderAppearance'
 import { normalizeLogoWebsiteUrl } from '../utils/logoWebsiteUrl'
-import { generateDefaultDealerLightLogo } from '../utils/dealerLightLogo'
-import { generatedLightLogoMessage, logoVariantSavePlan, normalizeLogoDisplay, type DealerLogoDisplay, type DealerLogoVariant } from '../utils/dealerLogoVariants'
+import { inspectLogoUpload } from '../features/branding-studio/logoFileRules'
+import { dealerForLogoPreview, preserveInnerColors, placementSaveFields, placementSettingsChanged, savedPlacementVariants, savedPlacementWidths, type LogoPreviewContext, type PlacementVariants, type PlacementWidths } from '../features/branding-studio/logoPlacements'
+import { logoVariantSavePlan, normalizeLogoDisplay, type DealerLogoDisplay, type DealerLogoVariant } from '../utils/dealerLogoVariants'
 import { dealerTypographyValues, typographyPayload, type DealerTypographyValues } from '../utils/dealerTypography'
 import { unsavedProfileClickFromEvent, unsavedProfileNavigationKind } from '../utils/unsavedProfileNavigation'
 
@@ -184,6 +185,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const [removalNotice, setRemovalNotice] = useState('')
   const [librarySlot, setLibrarySlot] = useState<'primary' | 'secondary' | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [previewContext, setPreviewContext] = useState<LogoPreviewContext>('homepage')
+  const [placementVariantDraft, setPlacementVariantDraft] = useState<PlacementVariants | null>(null)
+  const [placementWidthDraft, setPlacementWidthDraft] = useState<PlacementWidths | null>(null)
   const [primaryLinkDraft, setPrimaryLinkDraft] = useState<string | null>(null)
   const [secondaryLinkDraft, setSecondaryLinkDraft] = useState<string | null>(null)
   const primaryLink = primaryLinkDraft ?? dealer.logo_website_url ?? ''
@@ -206,6 +210,11 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const choices = choicesDraft ?? savedChoices
   const savedWidths = useMemo(() => savedLogoWidths(dealer), [dealer])
   const widths = widthsDraft ?? savedWidths
+  const extensionsSupported = dealer.logo_placement_extensions_supported === true
+  const savedPlacementVariantValues = useMemo(() => savedPlacementVariants(dealer), [dealer])
+  const placementVariants = placementVariantDraft ?? savedPlacementVariantValues
+  const savedPlacementWidthValues = useMemo(() => savedPlacementWidths(dealer), [dealer])
+  const placementWidths = placementWidthDraft ?? savedPlacementWidthValues
   // Save publishes only the location that shows the logo. The other location keeps its saved colors and widths in the
   // database; the draft keeps any edits so switching back before saving restores them.
   const publishedChoices = choicesDraft && widthsSupported ? publishedLogoDraft(savedChoices, choicesDraft, locations) : choicesDraft
@@ -216,14 +225,15 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     || (displayDraft != null && displayDraft !== savedDisplay)
     || logoChoicesChanged(savedChoices, publishedChoices, usesLogo2)
     || logoWidthsChanged(savedWidths, publishedWidths, usesLogo2)
+    || placementSettingsChanged(savedPlacementVariantValues, placementVariantDraft, savedPlacementWidthValues, placementWidthDraft, usesLogo2)
     || (typographyDraft != null && JSON.stringify(typographyDraft) !== JSON.stringify(dealerTypographyValues(dealer)))
     || (canEditAppearance && appearanceDraft !== undefined && !appearanceEquals(appearanceDraft, dealer.door_builder_appearance ?? null))
     || (brandDraft != null && (brandDraft.primary !== (dealer.primary_color ?? '') || brandDraft.secondary !== (dealer.secondary_color ?? '')))
     || linkChanged(primaryLinkDraft, dealer.logo_website_url)
     || linkChanged(secondaryLinkDraft, dealer.logo_secondary_website_url)
   const locationsEdited = widthsSupported && locationsDraft != null && !sameLocations(locationsDraft, savedLocations)
-  // A saved Both / No Logo record is rewritten as Header when the dealer saves anything on this page (or picks a placement).
-  const fallbackApplies = widthsSupported && saved.fallback != null && (locationsDraft != null || otherDirty)
+  // Preserve legacy locations when saving unrelated colors, files, or sizes.
+  const fallbackApplies = widthsSupported && saved.fallback != null && locationsDraft != null
   const pendingLocations = locationsEdited || fallbackApplies ? locations : null
   const dirty = otherDirty || pendingLocations != null
   // Header/Hero logo choices (once their columns exist) also write the closest old spot and Logo 2 display,
@@ -240,6 +250,16 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     logo_display: display,
     ...(choicesDraft ? choiceColumns(choicesDraft) : {}),
     ...(widthsDraft ? widthColumns(widthsDraft) : {}),
+    logo_home_width: placementWidths.home1,
+    logo_secondary_home_width: placementWidths.home2,
+    logo_inner_variant: placementVariants.inner1,
+    logo_secondary_inner_variant: placementVariants.inner2,
+    logo_inner_width: placementWidths.inner1,
+    logo_secondary_inner_width: placementWidths.inner2,
+    logo_footer_variant: placementVariants.footer1,
+    logo_secondary_footer_variant: placementVariants.footer2,
+    logo_footer_width: placementWidths.footer1,
+    logo_secondary_footer_width: placementWidths.footer2,
     ...(previewLocations ? { logo_header_choice: previewLocations.header, logo_hero_choice: previewLocations.hero } : {}),
     ...(typographyDraft ? {
       heading_font_family: typographyDraft.headingFontFamily || null,
@@ -249,7 +269,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
       body_font_weight: typographyDraft.bodyFontWeight ? Number(typographyDraft.bodyFontWeight) : null,
       body_font_size: typographyDraft.bodyFontSize ? Number(typographyDraft.bodyFontSize) : null,
     } : {}),
-  }), [brand.primary, brand.secondary, choicesDraft, dealer, display, placement, previewLocations, typographyDraft, widthsDraft])
+  }), [brand.primary, brand.secondary, choicesDraft, dealer, display, placement, placementVariants, placementWidths, previewLocations, typographyDraft, widthsDraft])
   const appearance = appearanceDraft === undefined ? dealer.door_builder_appearance ?? null : appearanceDraft
   // The saved record (the live website) differs from what the two-option Studio shows when it is a Both / No Logo record.
   const canCompareSaved = dirty || saved.fallback != null
@@ -257,10 +277,12 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const naturalSecondary = useLogoNaturalSize(dealer.logo_secondary_url)
   const shownLocations = previewSource === 'saved' && canCompareSaved ? simplePlacement(dealer, logoFiles).locations : locations
   const shownPlacement = placementOf(shownLocations)
+  const dimensionWidths = previewSource === 'saved' && canCompareSaved ? savedWidths : widths
+  const dimensionPlacements = previewSource === 'saved' && canCompareSaved ? savedPlacementWidthValues : placementWidths
   const previewDims = logoDimensions(
     shownPlacement,
     shownLocations[shownPlacement],
-    previewSource === 'saved' && canCompareSaved ? savedWidths : widths,
+    { ...dimensionWidths, header1: dimensionPlacements.home1 ?? dimensionWidths.header1, header2: dimensionPlacements.home2 ?? dimensionWidths.header2 },
     { primary: naturalPrimary, secondary: naturalSecondary },
     logoFiles,
     mobile ? 390 : undefined,
@@ -268,6 +290,9 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
   const showingSaved = previewSource === 'saved' && canCompareSaved
   const canvasDealer = showingSaved ? dealer : previewDealer
   const canvasAppearance = showingSaved ? dealer.door_builder_appearance ?? null : appearance
+  const previewDraftDealer = isMain ? mainHgiPreviewDealer(canvasDealer, canvasAppearance) : canvasDealer
+  const previewSavedDealer = isMain ? mainHgiPreviewDealer(dealer, dealer.door_builder_appearance ?? null) : dealer
+  const shownPreviewDealer = dealerForLogoPreview(previewDraftDealer, showingSaved ? previewDraftDealer : previewSavedDealer, previewContext)
 
   useEffect(() => {
     if (!dirty) return
@@ -364,6 +389,8 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     setBrandDraft(null)
     setPrimaryLinkDraft(null)
     setSecondaryLinkDraft(null)
+    setPlacementVariantDraft(null)
+    setPlacementWidthDraft(null)
     setMessage(widthsSupported ? `Draft discarded. Logo placement is back to ${LOGO_PLACEMENT_LABEL[saved.placement]}.` : 'Draft discarded.')
     setError('')
     setSaveAlert('')
@@ -385,14 +412,23 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     if (widthsSupported) {
       // Header/Hero logos, Logo 2 display, homepage spot, variations and widths are saved together in one write:
       // all of them or none of them. Only changed columns are sent.
-      const changes = logoLayoutChanges({
-        locations: pendingLocations,
-        display: displayChanged ? display : null,
-        placement: placementChanged ? placement : null,
-        variants: variantsChanged && publishedChoices ? logoVariantSavePlan(display, ...variantArgs(publishedChoices)).fields : null,
-        widths: publishedWidths && logoWidthsChanged(savedWidths, publishedWidths, display === 'dual') ? logoWidthSaveFields(savedWidths, publishedWidths, display === 'dual') : null,
-      })
-      if (changes) tasks.push({ id: 'logo-layout', label: 'Logo settings', run: async () => { current = await saveLayout(current, changes) } })
+      const extensionFields = extensionsSupported
+        ? placementSaveFields(savedPlacementVariantValues, placementVariants, savedPlacementWidthValues, placementWidths, display === 'dual')
+        : null
+      const changes = {
+        ...(logoLayoutChanges({
+          locations: pendingLocations,
+          display: displayChanged ? display : null,
+          placement: placementChanged ? placement : null,
+          variants: variantsChanged && publishedChoices ? logoVariantSavePlan(display, ...variantArgs(publishedChoices)).fields : null,
+          widths: publishedWidths && logoWidthsChanged(savedWidths, publishedWidths, display === 'dual') ? logoWidthSaveFields(savedWidths, publishedWidths, display === 'dual') : null,
+        }) ?? {}),
+        ...(extensionFields ?? {}),
+      }
+      const layoutChanges = Object.keys(changes).length
+        ? { ...changes, ...(extensionsSupported && dealer.logo_header_choice !== 'none' ? preserveInnerColors(dealer, changes, display === 'dual') : {}) }
+        : null
+      if (layoutChanges) tasks.push({ id: 'logo-layout', label: 'Logo settings', run: async () => { current = await saveLayout(current, layoutChanges) } })
     } else {
       // Before the logo layout database update: the existing functions, exactly as today.
       if (displayChanged) {
@@ -429,6 +465,11 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     if (brandDraft && (brandDraft.primary !== (dealer.primary_color ?? '') || brandDraft.secondary !== (dealer.secondary_color ?? ''))) {
       tasks.push({ id: 'brand', label: 'Brand colors', run: async () => { current = await saveBrand(current, brandDraft) } })
     }
+    const placementPending = placementSettingsChanged(savedPlacementVariantValues, placementVariantDraft, savedPlacementWidthValues, placementWidthDraft, display === 'dual')
+    if (!extensionsSupported && placementPending && tasks.length === 0) {
+      setError('Homepage, inner-page, and footer logo settings preview here. Inner-page and footer choices are stored after the database update is applied.')
+      return
+    }
     const result = await runBrandingSave(tasks)
     onDealerUpdated(current)
     if (result.failed.length === 0) {
@@ -442,7 +483,13 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
       setBrandDraft(null)
       setPrimaryLinkDraft(null)
       setSecondaryLinkDraft(null)
-      setMessage(pendingLocations ? `Changes saved. Logo placement: ${LOGO_PLACEMENT_LABEL[placementOf(pendingLocations)]}.` : 'Changes saved.')
+      if (extensionsSupported) {
+        setPlacementVariantDraft(null)
+        setPlacementWidthDraft(null)
+      }
+      setMessage(!extensionsSupported && placementPending
+        ? 'Saved changes that are already in the database. Inner-page and footer logo settings stay in this preview until the database update is applied.'
+        : pendingLocations ? `Changes saved. Logo placement: ${LOGO_PLACEMENT_LABEL[placementOf(pendingLocations)]}.` : 'Changes saved.')
       setSaveAlert('')
     } else {
       const saved = joinLabels(result.saved.map((id) => tasks.find((task) => task.id === id)?.label ?? id))
@@ -462,7 +509,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
    * in ONE write, so a failure saves none of them. Dealer Admins use update_my_dealer_logo_layout (one UPDATE inside
    * the database); Home Guard admins use one table update, which is also a single statement.
    */
-  async function saveLayout(current: AdminDealer, changes: LogoLayoutChanges) {
+  async function saveLayout(current: AdminDealer, changes: LogoLayoutChanges & Record<string, unknown>) {
     if (mode === 'main') {
       await writeMain(changes)
     } else if (mode === 'admin') {
@@ -612,12 +659,10 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const extension = logoExtensions[file.type]
-    if (!extension || file.size > 5 * 1024 * 1024) {
-      setError('Choose a PNG, JPEG, WebP, or SVG logo no larger than 5 MB.')
-      return
-    }
-    if (kind === 'primary' && file.type !== 'image/svg+xml') {
+    const inspectedFile = await inspectLogoUpload(file)
+    if (!inspectedFile.ok) { setError(inspectedFile.message); return }
+    if (inspectedFile.warning) setRemovalNotice(inspectedFile.warning)
+    if (kind === 'primary') {
       const inspected = await readLogoForRemoval(file)
       if (inspected.confident && inspected.png) {
         setRemovalNotice('')
@@ -662,15 +707,12 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
       })
       if (saveError) { setError('The files uploaded, but the logo record could not be saved.'); setUploading(false); return false }
     }
-    const generated = await generateDefaultDealerLightLogo(dealer.id)
     onDealerUpdated({
       ...dealer,
       logo_url: transparentUrl,
       logo_source_url: sourceUrl,
-      logo_generated_light_url: generated.generatedLightLogoUrl ?? dealer.logo_generated_light_url,
-      logo_generated_light_usable: generated.generatedLightUsable,
     })
-    setMessage(`${reason.replace(/\.$/, '')} removed. ${generatedLightLogoMessage(generated.generatedLightUsable, 'primary')}`)
+    setMessage(`${reason.replace(/\.$/, '')} removed. Upload a white or black logo if you need one. Existing generated files were kept.`)
     setUploading(false)
     return true
   }
@@ -714,20 +756,6 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     }
     onDealerUpdated({ ...dealer, logo_url: dealer.logo_source_url })
     setMessage('Original logo restored.')
-  }
-
-  async function generateLightLogo() {
-    if (!dealer.logo_url) { setError('Upload a logo first.'); return }
-    setError('')
-    setUploading(true)
-    const result = await generateDefaultDealerLightLogo(dealer.id)
-    setUploading(false)
-    if (result.error || !result.generatedLightLogoUrl) {
-      setError(result.error ?? 'We could not generate the default light logo.')
-      return
-    }
-    onDealerUpdated({ ...dealer, logo_generated_light_url: result.generatedLightLogoUrl, logo_generated_light_usable: result.generatedLightUsable })
-    setMessage(generatedLightLogoMessage(result.generatedLightUsable, 'regenerate'))
   }
 
   async function removeCustomLightLogo() {
@@ -830,14 +858,7 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
       })
       if (saveError) { setError('The logo uploaded, but it could not be saved.'); setUploading(false); return }
     }
-    let next = { ...dealer, [column]: publicUrl }
-    if (kind === 'primary') {
-      const generated = await generateDefaultDealerLightLogo(dealer.id)
-      if (generated.generatedLightLogoUrl) {
-        next = { ...next, logo_generated_light_url: generated.generatedLightLogoUrl, logo_generated_light_usable: generated.generatedLightUsable }
-      }
-    }
-    onDealerUpdated(next)
+    onDealerUpdated({ ...dealer, [column]: publicUrl })
     setMessage('Logo file saved immediately.')
     setUploading(false)
   }
@@ -866,11 +887,11 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    const inspectedFile = await inspectLogoUpload(file)
+    if (!inspectedFile.ok) { setError(inspectedFile.message); return }
+    if (inspectedFile.warning) setRemovalNotice(inspectedFile.warning)
     const extension = logoExtensions[file.type]
-    if (!extension || extension === 'svg' || file.size > 5 * 1024 * 1024) {
-      setError('Second logos use a PNG, JPEG, or WebP no larger than 5 MB.')
-      return
-    }
+    if (!extension) { setError('Upload a PNG, JPEG, or WebP logo.'); return }
     setUploading(true)
     setError('')
     const filename = kind === 'primary' ? 'logo-secondary' : kind === 'black' ? 'logo-secondary-black' : 'logo-secondary-light'
@@ -879,19 +900,12 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     if (uploadError) { setError('We could not upload the second logo. Please try again.'); setUploading(false); return }
     const publicUrl = `${supabase.storage.from('dealer-logos').getPublicUrl(objectPath).data.publicUrl}?v=${Date.now()}`
     try {
-      let next = await saveSecondary({
+      await saveSecondary({
         logo_secondary_url: kind === 'primary' ? publicUrl : dealer.logo_secondary_url ?? null,
         logo_secondary_source_url: dealer.logo_secondary_source_url ?? null,
         logo_secondary_light_url: kind === 'light' ? publicUrl : dealer.logo_secondary_light_url ?? null,
         logo_secondary_black_url: kind === 'black' ? publicUrl : dealer.logo_secondary_black_url ?? null,
       })
-      if (kind === 'primary') {
-        const generated = await generateDefaultDealerLightLogo(dealer.id, 'white', 'secondary')
-        if (generated.generatedLightLogoUrl) {
-          next = { ...next, logo_secondary_generated_light_url: generated.generatedLightLogoUrl, logo_secondary_generated_light_usable: generated.generatedLightUsable }
-          onDealerUpdated(next)
-        }
-      }
       setMessage('Second logo saved immediately.')
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'The file uploaded, but it could not be saved.')
@@ -899,30 +913,57 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
     setUploading(false)
   }
 
-  async function generateSecondary(tone: 'white' | 'black') {
-    setUploading(true)
-    setError('')
-    const result = await generateDefaultDealerLightLogo(dealer.id, tone, 'secondary')
-    setUploading(false)
-    if (result.error || !result.generatedLogoUrl) { setError(result.error ?? 'We could not generate the second logo.'); return }
-    onDealerUpdated({
-      ...dealer,
-      ...(tone === 'white'
-        ? { logo_secondary_generated_light_url: result.generatedLogoUrl, logo_secondary_generated_light_usable: result.generatedLogoUsable }
-        : { logo_secondary_generated_black_url: result.generatedLogoUrl, logo_secondary_generated_black_usable: result.generatedLogoUsable }),
-    })
-    setMessage('Second logo variant saved immediately.')
+  async function uploadVariant(slot: 'primary' | 'secondary', variant: DealerLogoVariant, event: ChangeEvent<HTMLInputElement>) {
+    const kind = variant === 'original' ? 'primary' : variant === 'white' ? 'light' : 'black'
+    if (slot === 'primary') await uploadLogo(event, kind)
+    else await uploadSecondary(event, kind)
   }
 
-  async function generateBlackLogo() {
-    if (!dealer.logo_url) { setError('Upload a logo first.'); return }
-    setUploading(true)
-    setError('')
-    const result = await generateDefaultDealerLightLogo(dealer.id, 'black')
-    setUploading(false)
-    if (result.error || !result.generatedLogoUrl) { setError(result.error ?? 'We could not generate the black logo.'); return }
-    onDealerUpdated({ ...dealer, logo_generated_black_url: result.generatedLogoUrl, logo_generated_black_usable: result.generatedLogoUsable })
-    setMessage('Black logo saved immediately.')
+  async function removeVariant(slot: 'primary' | 'secondary', variant: DealerLogoVariant) {
+    if (slot === 'secondary') {
+      try {
+        await saveSecondary({
+          logo_secondary_url: variant === 'original' ? null : dealer.logo_secondary_url ?? null,
+          logo_secondary_source_url: variant === 'original' ? null : dealer.logo_secondary_source_url ?? null,
+          logo_secondary_light_url: variant === 'white' ? null : dealer.logo_secondary_light_url ?? null,
+          logo_secondary_black_url: variant === 'black' ? null : dealer.logo_secondary_black_url ?? null,
+        })
+        setMessage(`${variant === 'original' ? 'Original' : variant === 'white' ? 'White' : 'Black'} logo removed. Other logo files were kept.`)
+      } catch {
+        setError('We could not remove that logo. Please try again.')
+      }
+      return
+    }
+    if (variant === 'white') { await removeCustomLightLogo(); return }
+    const column = variant === 'black' ? 'logo_black_url' : 'logo_url'
+    const patch = variant === 'original'
+      ? { logo_url: null, logo_source_url: null }
+      : { logo_black_url: null }
+    if (mode === 'main') {
+      try { await writeMain(patch) } catch { setError('We could not remove that logo. Please try again.'); return }
+    } else if (mode === 'admin') {
+      const { error: updateError } = await supabase.from('dealers').update(patch).eq('id', dealer.id)
+      if (updateError) { setError('We could not remove that logo. Please try again.'); return }
+    } else {
+      const { error: saveError } = await supabase.rpc('update_my_dealer_logo_assets', {
+        p_dealer_id: dealer.id,
+        p_logo_url: variant === 'original' ? '' : dealer.logo_url ?? '',
+        p_logo_source_url: variant === 'original' ? '' : dealer.logo_source_url ?? '',
+        p_logo_light_url: dealer.logo_light_url ?? '',
+        p_logo_black_url: variant === 'black' ? '' : dealer.logo_black_url ?? '',
+      })
+      if (saveError) { setError('We could not remove that logo. Please try again.'); return }
+    }
+    onDealerUpdated({ ...dealer, ...patch })
+    setMessage(`${column === 'logo_url' ? 'Original' : 'Black'} logo removed. Other logo files were kept.`)
+  }
+
+  function setPlacementVariant(key: keyof PlacementVariants, value: DealerLogoVariant | null) {
+    setPlacementVariantDraft((current) => ({ ...(current ?? savedPlacementVariantValues), [key]: value }))
+  }
+
+  function setPlacementWidth(key: keyof PlacementWidths, value: number | null) {
+    setPlacementWidthDraft((current) => ({ ...(current ?? savedPlacementWidthValues), [key]: value }))
   }
 
   /** Changing a color writes only that color's draft. Placement is untouched. */
@@ -1082,14 +1123,18 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
             actions={{
               uploadPrimary: (event) => void uploadLogo(event, 'primary'),
               uploadSecondary: (event) => void uploadSecondary(event, 'primary'),
-              generatePrimary: (tone) => void (tone === 'white' ? generateLightLogo() : generateBlackLogo()),
-              generateSecondary: (tone) => void generateSecondary(tone),
+              uploadVariant: (slot, variant, event) => void uploadVariant(slot, variant, event),
+              removeVariant: (slot, variant) => void removeVariant(slot, variant),
               removePrimary: () => void removePrimaryLogo(),
               removeSecondary: () => void removeSecondaryLogo(),
-              removeCustomWhite: () => void removeCustomLightLogo(),
               restoreOriginal: () => void restoreOriginalLogo(),
               chooseFromLibrary: (slot) => setLibrarySlot(slot),
             }}
+            extensionsSupported={extensionsSupported}
+            placementVariants={placementVariants}
+            placementWidths={placementWidths}
+            onPlacementVariant={setPlacementVariant}
+            onPlacementWidth={setPlacementWidth}
             onChoice={setChoice}
             onWidth={setWidth}
             onPrimaryLink={setPrimaryLinkDraft}
@@ -1152,6 +1197,11 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
           <div className="branding-studio__preview-card" data-logo-placement={panel === 'logos' && widthsSupported && !showingSaved ? logoPlacement : undefined}>
             <div className="branding-studio__preview-bar">
               <strong>Website Preview</strong>
+              <div className="branding-studio__toggles" role="group" aria-label="Preview page">
+                <button type="button" aria-pressed={previewContext === 'homepage'} onClick={() => setPreviewContext('homepage')}>Homepage</button>
+                <button type="button" aria-pressed={previewContext === 'inner'} onClick={() => setPreviewContext('inner')}>Inner pages</button>
+                <button type="button" aria-pressed={previewContext === 'footer'} onClick={() => setPreviewContext('footer')}>Footer</button>
+              </div>
               <div className="branding-studio__toggles" role="group" aria-label="Preview width">
                 <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
                 <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</button>
@@ -1161,11 +1211,17 @@ export function BrandingStudioPage({ mode, dealer, canEditAppearance, backTo, on
                 <button type="button" className="is-saved" aria-pressed={showingSaved} disabled={!canCompareSaved} onClick={() => setPreviewSource('saved')}>Saved</button>
               </div>
             </div>
-            <DoorBuilderAppearancePreview dealer={isMain ? mainHgiPreviewDealer(canvasDealer, canvasAppearance) : canvasDealer} appearance={canvasAppearance} surface="homepage" mobile={mobile} hideToolbar matchLiveDocument mainHgi={isMain} />
-            {panel === 'logos' && widthsSupported && previewDims.length ? (
+            <DoorBuilderAppearancePreview dealer={shownPreviewDealer} appearance={canvasAppearance} surface={previewContext === 'inner' ? 'builder' : previewContext === 'footer' ? 'footer' : 'homepage'} mobile={mobile} hideToolbar matchLiveDocument mainHgi={isMain} />
+            {panel === 'logos' && widthsSupported && previewContext === 'homepage' && previewDims.length ? (
               <p className="branding-studio__dims" aria-live="polite" data-testid="logo-dimensions">
                 {showingSaved ? 'Saved' : LOGO_PLACEMENT_LABEL[logoPlacement]} logo{previewDims.length > 1 ? 's' : ''}: {previewDims.map((row) => `${previewDims.length > 1 ? `${row.label} ` : ''}${row.width} × ${row.height} px`).join(' + ')}{mobile ? ' on a phone' : ' on desktop'}
               </p>
+            ) : null}
+            {panel === 'logos' && previewContext === 'inner' ? (
+              <p className="branding-studio__dims" aria-live="polite">Inner-page header logo{shownPreviewDealer.logo_inner_width ? `: ${shownPreviewDealer.logo_inner_width} px` : ' uses the saved header size until you set one'}{mobile ? ' on a phone' : ' on desktop'}. Homepage edits do not change this size.</p>
+            ) : null}
+            {panel === 'logos' && previewContext === 'footer' ? (
+              <p className="branding-studio__dims" aria-live="polite">Footer logo{shownPreviewDealer.logo_footer_variant ? `: ${shownPreviewDealer.logo_footer_variant}${shownPreviewDealer.logo_footer_width ? `, ${shownPreviewDealer.logo_footer_width} px` : ''}` : ' keeps the Home Guard mark until you choose Original, White, or Black'}{mobile ? ' on a phone' : ' on desktop'}.</p>
             ) : null}
           </div>
         </section>

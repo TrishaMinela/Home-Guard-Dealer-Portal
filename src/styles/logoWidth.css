@@ -26,6 +26,8 @@
 @media (max-width: 900px) {
   .dealer-brand-mark img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.666667; }
   .dealer-brand-mark--pair img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.6875; }
+  .dealer-brand-mark img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.727273; }
+  .dealer-brand-mark--pair img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.75; }
 }
 @media (max-width: 700px) {
   .dealer-brand-mark img[data-logo-area="hero"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.642857; }
@@ -35,6 +37,8 @@
   .dealer-brand-mark img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.469697; }
   .dealer-brand-mark--pair img[data-logo-area="header"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.46875; }
   .dealer-brand-mark--pair img[data-logo-area="hero"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.529412; }
+  .dealer-brand-mark img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.545455; }
+  .dealer-brand-mark--pair img[data-logo-area="footer"][data-logo-width]:not(.db-appearance-preview *) { --logo-w-scale: 0.6; }
 }
 
 /* Portal draft preview. Its simulated 390px mobile page follows the live site's 560px rules. */
@@ -42,3 +46,5 @@
 .db-appearance-preview.is-mobile .dealer-brand-mark--pair img[data-logo-area="header"][data-logo-width] { --logo-w-scale: 0.46875; }
 .db-appearance-preview.is-mobile .dealer-brand-mark img[data-logo-area="hero"][data-logo-width] { --logo-w-scale: 0.642857; }
 .db-appearance-preview.is-mobile .dealer-brand-mark--pair img[data-logo-area="hero"][data-logo-width] { --logo-w-scale: 0.529412; }
+.db-appearance-preview.is-mobile .dealer-brand-mark img[data-logo-area="footer"][data-logo-width] { --logo-w-scale: 0.545455; }
+.db-appearance-preview.is-mobile .dealer-brand-mark--pair img[data-logo-area="footer"][data-logo-width] { --logo-w-scale: 0.6; }

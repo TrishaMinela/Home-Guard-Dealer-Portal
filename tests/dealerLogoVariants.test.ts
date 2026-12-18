@@ -48,7 +48,7 @@ test('logo choices stay available on dark and light headers when the file is tra
   const darkLowOriginal = logoVariantOffers(false, { original: transparentLowContrast, white: 'missing', black: transparentInk })
   assert.equal(darkLowOriginal.original.enabled, true)
   assert.equal(darkLowOriginal.white.enabled, false)
-  assert.match(darkLowOriginal.white.reason ?? '', /Generate it first/)
+  assert.match(darkLowOriginal.white.reason ?? '', /Upload that logo first/)
   assert.equal(darkLowOriginal.black.enabled, true)
 
   const light = logoVariantOffers(true, { original: transparentLowContrast, white: transparentInk, black: transparentInk })
@@ -132,7 +132,7 @@ test('null logo variants keep the Door Builder legacy choice and the Portal does
   assert.equal(resolveVariantLogoUrl(dealer, null), null)
   assert.equal(resolveLightLogoUrl(dealer), null)
   assert.equal(doorBuilderLegacyLightLogo(dealer), 'https://cdn.example/generated.png')
-  assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'dark-header'), 'https://cdn.example/generated.png')
+  assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'dark-header'), 'https://cdn.example/original.png')
   assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'light-surface'), 'https://cdn.example/original.png')
   assert.equal(doorBuilderLogoWhenVariantUnset(dealer, 'hero'), 'https://cdn.example/original.png')
   assert.equal(doorBuilderLegacyLightLogo({ ...dealer, logo_generated_light_usable: false }), null)

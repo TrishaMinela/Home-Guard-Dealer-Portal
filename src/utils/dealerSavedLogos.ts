@@ -1,3 +1,4 @@
+import { savedPlacementVariants, savedPlacementWidths } from '../features/branding-studio/logoPlacements.ts'
 import { normalizeLogoWidth } from './logoWidth.ts'
 import { normalizeLogoLocationChoice, type LogoLocationChoice } from './logoLocations.ts'
 
@@ -131,5 +132,41 @@ export function savedLogoWidthFields(result: QueryResult<LogoWidthRow> | null | 
     logo_header_choice: normalizeLogoLocationChoice(result.data?.logo_header_choice),
     logo_hero_choice: normalizeLogoLocationChoice(result.data?.logo_hero_choice),
     logo_widths_supported: true,
+  }
+}
+
+/** Proposed placement columns, read in their own query so a missing column does not turn off the existing widths. */
+export const LOGO_PLACEMENT_EXTENSION_COLUMNS = 'logo_home_width, logo_secondary_home_width, logo_inner_variant, logo_secondary_inner_variant, logo_inner_width, logo_secondary_inner_width, logo_footer_variant, logo_secondary_footer_variant, logo_footer_width, logo_secondary_footer_width'
+
+export function savedPlacementExtensionFields(result: QueryResult<Record<string, unknown>> | null | undefined) {
+  if (!result || result.error || !result.data) {
+    return {
+      logo_home_width: null,
+      logo_secondary_home_width: null,
+      logo_inner_variant: null,
+      logo_secondary_inner_variant: null,
+      logo_inner_width: null,
+      logo_secondary_inner_width: null,
+      logo_footer_variant: null,
+      logo_secondary_footer_variant: null,
+      logo_footer_width: null,
+      logo_secondary_footer_width: null,
+      logo_placement_extensions_supported: false,
+    }
+  }
+  const variants = savedPlacementVariants(result.data)
+  const widths = savedPlacementWidths(result.data)
+  return {
+    logo_home_width: widths.home1,
+    logo_secondary_home_width: widths.home2,
+    logo_inner_variant: variants.inner1,
+    logo_secondary_inner_variant: variants.inner2,
+    logo_inner_width: widths.inner1,
+    logo_secondary_inner_width: widths.inner2,
+    logo_footer_variant: variants.footer1,
+    logo_secondary_footer_variant: variants.footer2,
+    logo_footer_width: widths.footer1,
+    logo_secondary_footer_width: widths.footer2,
+    logo_placement_extensions_supported: true,
   }
 }
