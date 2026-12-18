@@ -52,7 +52,7 @@ async function open(fixture: string, role: 'admin' | 'member' = 'admin', width =
   // Header/Hero placement with the saved layout columns is covered by tests/logoLocations.test.ts and logoPlacementSimple.test.ts.
   await page.goto(`http://127.0.0.1:${port}/?role=${role}&fixture=${fixture}&widths=off&path=${encodeURIComponent('/company/branding')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
   if (width < 1024) await page.getByRole('button', { name: 'Edit Settings' }).click()
-  await page.getByRole('heading', { name: 'Logo Placement' }).waitFor()
+  await page.getByRole('radiogroup', { name: 'Logo Placement' }).waitFor()
   // Let the transparency check finish so available variations are enabled.
   await page.waitForFunction(() => !document.body.textContent?.includes('Checking this file'))
   return { page, context, writes }
@@ -60,8 +60,8 @@ async function open(fixture: string, role: 'admin' | 'member' = 'admin', width =
 
 /** The color chips of one logo in the spot that is selected (a pair of logos shows one group per logo). */
 function picker(page: playwright.Page, logo: 'Logo 1' | 'Logo 2') {
-  const groups = page.locator('fieldset.studio-variants')
-  return groups.filter({ has: page.locator('legend', { hasText: new RegExp(`^${logo} color`) }) }).or(groups.filter({ hasNot: page.locator('legend', { hasText: /^Logo [12] color/ }) })).first()
+  const slot = logo === 'Logo 2' ? 'secondary' : 'primary'
+  return page.locator(`fieldset.studio-variants[data-slot="${slot}"]`)
 }
 
 async function checked(page: playwright.Page, logo: 'Logo 1' | 'Logo 2') {
@@ -87,15 +87,14 @@ async function previewLogo(page: playwright.Page) {
   })
 }
 
-const swatchFor = (page: playwright.Page, logo: 'Logo 1' | 'Logo 2', variant: string) => picker(page, logo).locator(`input[value="${variant}"] ~ .studio-variant__swatch img`).getAttribute('src')
+const swatchFor = (page: playwright.Page, logo: 'Logo 1' | 'Logo 2', variant: string) => picker(page, logo).locator(`input[value="${variant}"]`).locator('xpath=ancestor::label').locator('img').getAttribute('src')
 
 test('the studio has only Logos and Colors, and opening it writes nothing', async () => {
   const { page, context, writes } = await open('dual')
   const pills = page.getByRole('group', { name: 'Branding categories' }).getByRole('button')
   assert.deepEqual(await pills.allTextContents(), ['Logos', 'Colors'])
-  for (const heading of ['Logo Placement', 'Logo files']) {
-    await page.getByRole('heading', { name: heading, exact: true }).waitFor()
-  }
+  await page.getByRole('radiogroup', { name: 'Logo Placement' }).waitFor()
+  assert.equal(await page.getByRole('heading', { name: 'Logo files' }).count(), 0, 'the old Logo files accordion is gone')
   assert.equal(await page.getByRole('heading', { name: 'Where your logos appear' }).count(), 0, 'the old summary row is gone')
   assert.equal(await page.locator('label.studio-placement__card').count(), 2)
   assert.equal(await page.getByText('Unsaved changes').count(), 0)
@@ -104,7 +103,7 @@ test('the studio has only Logos and Colors, and opening it writes nothing', asyn
   assert.equal(writes.length, 0)
   // Old Logo Display links land on Logos.
   await page.goto(`http://127.0.0.1:${port}/?role=admin&fixture=dual&widths=off&path=${encodeURIComponent('/company/branding?section=placement')}#dealer-portal-harness`, { waitUntil: 'networkidle' })
-  await page.getByRole('heading', { name: 'Logo Placement' }).waitFor()
+  await page.getByRole('radiogroup', { name: 'Logo Placement' }).waitFor()
   await context.close()
 })
 
@@ -143,10 +142,10 @@ test('every Original, White and Black choice is selectable in Header and in Hero
       await pick(page, 'Logo 2', variant)
       assert.deepEqual(await checked(page, 'Logo 2'), [variant])
     }
-    // Logo 2 has no black file, so Black asks for an upload and is not a selectable radio.
-    assert.equal(await picker(page, 'Logo 2').locator('input[value="black"]').count(), 0)
-    assert.equal(await picker(page, 'Logo 2').getByText('Upload this logo first.').count(), 1)
-    assert.equal(await page.getByRole('button', { name: 'Generate' }).count(), 0)
+    // Logo 2 has no black file, so Black stays missing until it is generated or uploaded.
+    assert.equal(await picker(page, 'Logo 2').locator('input[value="black"]').isDisabled(), true)
+    assert.match(await picker(page, 'Logo 2').locator('.studio-variant-row.is-missing').innerText(), /Black/)
+    assert.ok(await page.getByRole('button', { name: /Generate|Regenerate/ }).count() > 0)
   }
   assert.equal(writes.length, 0, 'nothing publishes before Save Changes')
   await context.close()

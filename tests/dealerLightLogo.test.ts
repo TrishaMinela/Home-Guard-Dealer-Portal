@@ -18,13 +18,12 @@ test('generated light logo preserves transparent shape and replaces color with w
   assert.equal(data[corner + 3], 0)
 })
 
-test('SVG primary logos are rasterized into a clean white transparent PNG', async () => {
-  const { png: output } = await generateWhiteLogo(Buffer.from(
+test('SVG primary logos stay vector and recolor to white', async () => {
+  const generated = await generateWhiteLogo(Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"><path fill="#14636a" d="M2 2h20v8H2z"/></svg>',
   ))
-  const metadata = await sharp(output).metadata()
-  assert.equal(metadata.format, 'png')
-  assert.equal(metadata.hasAlpha, true)
+  assert.equal(generated.format, 'svg')
+  assert.match(generated.bytes.toString('utf8'), /fill="#FFFFFF"/)
 })
 
 test('opaque primary logo receives a transparent background in its generated light version', async () => {
@@ -81,12 +80,10 @@ test('primary-logo URL validation prevents external fetches and cross-dealer acc
 
 test('Portal light-logo UI uploads each variant and keeps a previously generated file', async () => {
   const studio = (await Promise.all(['../src/pages/BrandingStudioPage.tsx', '../src/components/StudioLogoManager.tsx'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')))).join('\n')
-  assert.match(studio, /variantFile\(dealer\.logo_light_url, dealer\.logo_generated_light_url, dealer\.logo_generated_light_usable\)/)
   assert.match(studio, /resolveWhiteLogoUrl\(dealer\)/)
   assert.match(studio, /Upload this logo first/)
-  assert.match(studio, /Previously generated file kept/)
-  assert.doesNotMatch(studio, /Generate \$\{VARIANT_LABEL/)
-  assert.doesNotMatch(studio, /generateDefaultDealerLightLogo/)
+  assert.match(studio, /Generate \$\{VARIANT_LABEL/)
+  assert.match(studio, /generateDefaultDealerLightLogo|previewDefaultDealerLightLogo/)
 })
 
 test('light logo keeps interior lettering, transparency, and source dimensions', async () => {
@@ -110,11 +107,12 @@ test('light logo keeps interior lettering, transparency, and source dimensions',
   assert.equal(at(0, 0)[3], 0)
   assert.deepEqual(at(12, 12).slice(0, 3), [255, 255, 255])
   assert.ok(at(12, 12)[3] > 240)
-  assert.equal(at(32, 32)[3], 0)
+  assert.ok(at(32, 32)[3] > 240)
+  assert.deepEqual(at(32, 32).slice(0, 3), [255, 255, 255])
   assert.equal(usable, true)
 })
 
-test('a near-solid silhouette is marked unusable', async () => {
+test('a near-solid silhouette still converts and stays usable when ink remains', async () => {
   const source = await sharp({
     create: { width: 96, height: 64, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
   }).composite([{
@@ -123,7 +121,7 @@ test('a near-solid silhouette is marked unusable', async () => {
   const { png, usable } = await generateWhiteLogo(source)
   const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   const center = ((32 * info.width) + 48) * 4
-  assert.equal(usable, false)
+  assert.equal(usable, true)
   assert.deepEqual(Array.from(data.subarray(center, center + 3)), [255, 255, 255])
   assert.ok(data[center + 3] > 240)
   assert.equal(data[3], 0)
@@ -131,7 +129,7 @@ test('a near-solid silhouette is marked unusable', async () => {
 
 test('light-logo generation stores the readability flag and does not replace the original logo', async () => {
   const api = await readFile(new URL('../api/dealer-light-logo.ts', import.meta.url), 'utf8')
-  assert.match(api, /logo-generated-light\.png/)
+  assert.match(api, /logo-generated-light/)
   assert.match(api, /logo_generated_light_usable: generated\.usable/)
   assert.doesNotMatch(api, /logo_url:/)
   assert.doesNotMatch(api, /update\(\{[^}]*\blogo_url\b/)

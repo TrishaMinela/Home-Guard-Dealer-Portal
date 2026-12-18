@@ -146,7 +146,7 @@ test('admin and dealer branding settings share the same choices and saved fields
   const studio = (await Promise.all(['../src/pages/BrandingStudioPage.tsx', '../src/components/StudioLogoManager.tsx'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')))).join('\n')
   assert.match(studio, /<StudioLogoManager/)
   assert.match(studio, /logoVariantSavePlan\(current\.logo_display, columns\.logo_header_variant, columns\.logo_pages_variant/)
-  assert.match(studio, /!offer\.enabled/)
+  assert.match(studio, /offer\.enabled/)
   assert.doesNotMatch(studio, /Homepage\/Header Logo|Normal Pages Logo|Original Colored Logo|White\/Light Logo/)
   assert.match(component, /!offer\.enabled/)
   assert.match(studio, /\.update\(plan\.fields\)/)

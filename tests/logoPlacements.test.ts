@@ -88,9 +88,9 @@ test('footer and inner placements do not invent a file or select white when noth
   assert.equal(footerChosen?.url, null, 'black was chosen but no black file exists, so nothing is substituted')
 })
 
-test('svg uploads are refused and png, jpeg, and webp are accepted', () => {
-  assert.equal(logoFileRule({ type: 'image/svg+xml', size: 100, name: 'logo.svg' }).ok, false)
-  assert.equal(logoFileRule({ type: 'image/png', size: 100, name: 'logo.svg' }).ok, false)
+test('svg uploads are accepted after sanitizing, and png, jpeg, and webp stay accepted', () => {
+  assert.equal(logoFileRule({ type: 'image/svg+xml', size: 100, name: 'logo.svg' }).ok, true)
+  assert.equal(logoFileRule({ type: 'image/png', size: 100, name: 'logo.svg' }).ok, true)
   assert.equal(logoFileRule({ type: 'image/png', size: 100, name: 'logo.png' }).ok, true)
   assert.equal(logoFileRule({ type: 'image/jpeg', size: 100, name: 'logo.jpg' }).ok, true)
   assert.equal(logoFileRule({ type: 'image/webp', size: 100, name: 'logo.webp' }).ok, true)

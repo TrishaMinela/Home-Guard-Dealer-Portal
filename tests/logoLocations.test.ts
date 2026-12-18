@@ -181,8 +181,8 @@ async function choosePlacement(page: playwright.Page, value: 'header' | 'hero') 
   await page.locator(`label.studio-placement__card[data-placement="${value}"]`).click()
 }
 const placementChecked = (page: playwright.Page) => page.locator('input[name="studio-logo-placement"]:checked').inputValue()
-const pickLogo = (page: playwright.Page, label: 'Logo 1' | 'Logo 2' | 'Logo 1 + 2') => page.locator('.studio-tile', { hasText: label }).first().click()
-const logoPicked = (page: playwright.Page) => page.locator('input[name="studio-logo-choice"]:checked').inputValue()
+const pickLogo = (page: playwright.Page, label: 'Logo 1' | 'Logo 2' | 'Logo 1 + 2') => page.locator('select[name="studio-logo-choice"]').selectOption(label === 'Logo 2' ? 'secondary' : label === 'Logo 1 + 2' ? 'both' : 'primary')
+const logoPicked = (page: playwright.Page) => page.locator('select[name="studio-logo-choice"]').inputValue()
 async function pickColor(page: playwright.Page, variant: 'original' | 'white' | 'black') {
   await page.locator('fieldset.studio-variants').first().locator('label.studio-variant', { has: page.locator(`input[value="${variant}"]`) }).click()
 }
@@ -285,8 +285,8 @@ test('a dealer with no logo shown opens as Header, and only logos that exist can
   await none.context.close()
 
   const single = await open('fixture=psw-like')
-  assert.equal(await single.page.locator('.studio-tile input[type="radio"][value="secondary"], .studio-tile input[type="radio"][value="both"]').count(), 0, 'no Logo 2 file, so no Logo 2 or pair tile')
-  assert.match(await single.page.locator('.studio-tiles').innerText(), /Logo 1/)
+  assert.equal(await single.page.locator('select[name="studio-logo-choice"] option[value="both"]').count(), 0, 'no Logo 2 file, so no pair option')
+  assert.match(await single.page.locator('select[name="studio-logo-choice"]').innerText(), /Logo 1/)
   await single.context.close()
 })
 
@@ -324,7 +324,7 @@ test('the Header and Hero cards and logo tiles fit phones and tablets without si
     const { page, context } = await open('fixture=split', { width })
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(overflow <= 1, `${width}px overflow ${overflow}`)
-    const fits = await page.locator('.studio-placement__card, .studio-tile').evaluateAll((items) => items.every((item) => {
+    const fits = await page.locator('.studio-placement__card, .studio-variant-row, .studio-logo-select').evaluateAll((items) => items.every((item) => {
       const box = item.getBoundingClientRect()
       const panel = item.closest('.branding-studio__editor')!.getBoundingClientRect()
       return box.width > 0 && box.left >= panel.left - 1 && box.right <= panel.right + 1

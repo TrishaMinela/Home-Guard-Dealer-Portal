@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent, type SyntheticEvent } from 'react'
 import type { AdminDealer } from '../types/admin'
 import { inspectLogoAgainstSurface } from '../utils/readLogoForRemoval'
 import type { LogoInkSample } from '../utils/logoBackground'
@@ -24,14 +24,14 @@ import {
   type LogoWidths,
 } from '../features/branding-studio/logoChoices'
 import type { LogoLocationChoice } from '../utils/logoLocations'
-import { logoChoiceAvailable, logoSelectionOptions, type LogoPlacementChoice } from '../features/branding-studio/logoPlacement'
+import { logoSelectionOptions, type LogoPlacementChoice } from '../features/branding-studio/logoPlacement'
 import { automaticLogoWidth, clampLogoWidth, logoWidthRange, type LogoNaturalSize, type LogoWidthArea } from '../utils/logoWidth'
 import { LOGO_FILE_ACCEPT } from '../features/branding-studio/logoFileRules'
+import { logoResolutionWarning } from '../features/branding-studio/logoResolution'
 import type { LogoPreviewContext, PlacementVariants, PlacementWidths } from '../features/branding-studio/logoPlacements'
 import { LogoPlacementPicker } from './LogoPlacementPicker'
 
 export type LogoSettingsView = Exclude<LogoPreviewContext, 'footer'>
-import { LogoFileStatus, type LogoFileStatusState } from './LogoFileStatus'
 
 const VARIANTS: DealerLogoVariant[] = ['original', 'white', 'black']
 const SLOT_LABEL: Record<LogoSlot, string> = { primary: 'Logo 1', secondary: 'Logo 2' }
@@ -39,8 +39,8 @@ const SLOT_LABEL: Record<LogoSlot, string> = { primary: 'Logo 1', secondary: 'Lo
 export type StudioLogoActions = {
   uploadPrimary: (event: ChangeEvent<HTMLInputElement>) => void
   uploadSecondary: (event: ChangeEvent<HTMLInputElement>) => void
-  /** Independent Original, White, or Black upload. Nothing is generated or recolored. */
   uploadVariant: (slot: LogoSlot, variant: DealerLogoVariant, event: ChangeEvent<HTMLInputElement>) => void
+  generateVariant: (slot: LogoSlot, variant: 'white' | 'black') => void
   removeVariant: (slot: LogoSlot, variant: DealerLogoVariant) => void
   removePrimary: () => void
   removeSecondary: () => void
@@ -49,19 +49,13 @@ export type StudioLogoActions = {
 }
 
 type Props = {
-  /** Saved dealer record (files). */
   dealer: AdminDealer
-  /** Dealer with every unsaved draft applied, used for backgrounds. */
   draftDealer: AdminDealer
   choices: LogoChoices
   widths: LogoWidths
-  /** False only before the width columns exist; the size control is then hidden. */
   widthsSupported: boolean
-  /** Header or Hero: the one place the logo shows. */
   placement: LogoPlacementChoice
-  /** Which logo is shown there: Logo 1, Logo 2, or both side by side. */
   logoChoice: Exclude<LogoLocationChoice, 'none'>
-  /** A saved Both / No Logo record that is shown as Header until the dealer saves. */
   fallback: 'both' | 'none' | null
   primaryLink: string
   secondaryLink: string
@@ -72,7 +66,6 @@ type Props = {
   onLogoChoice: (choice: Exclude<LogoLocationChoice, 'none'>) => void
   onChoice: (key: LogoChoiceKey, value: DealerLogoVariant | null) => void
   onWidth: (key: LogoChoiceKey, value: number | null) => void
-  /** True once logo_home_width and logo_inner_* can be saved. Stored footer logo columns are left unchanged. */
   extensionsSupported: boolean
   placementVariants: PlacementVariants
   placementWidths: PlacementWidths
@@ -80,50 +73,23 @@ type Props = {
   onPlacementWidth: (key: keyof PlacementWidths, value: number | null) => void
   onPrimaryLink: (value: string) => void
   onSecondaryLink: (value: string) => void
-  /** Main HGI Door Builder: Logo 1 only. No second logo, no Logo 1 + 2, no logo link. Dealers never set this. */
   singleLogo?: boolean
-  /** Homepage or inner pages. Only that placement's controls are shown. */
   placementView?: LogoSettingsView
   onPlacementView?: (value: LogoSettingsView) => void
 }
 
-function fileName(url: string) {
-  if (url.startsWith('data:')) return 'Current logo'
-  const path = url.split('?')[0] ?? url
-  return decodeURIComponent(path.split('/').pop() || 'logo')
+function variantStatus(opts: {
+  url: string | null
+  custom: boolean
+  generated: boolean
+  natural: LogoNaturalSize | null
+}): string {
+  if (!opts.url) return 'Missing'
+  const size = opts.natural ? `${opts.natural.width} × ${opts.natural.height}` : null
+  const kind = opts.custom ? 'Custom' : opts.generated ? 'Generated' : 'Ready'
+  return size ? `${kind} · ${size}` : kind
 }
 
-function variantFile(customUrl: string | null | undefined, generatedUrl: string | null | undefined, usable: boolean | null | undefined): { state: LogoFileStatusState; name: string } {
-  if (customUrl) return { state: 'saved', name: fileName(customUrl) }
-  if (!generatedUrl) return { state: 'unavailable', name: '' }
-  if (usable === false) return { state: 'failed', name: fileName(generatedUrl) }
-  if (usable == null) return { state: 'unsaved', name: fileName(generatedUrl) }
-  return { state: 'saved', name: fileName(generatedUrl) }
-}
-
-/** Original, White and Black file status for one logo (shown under More options). */
-function LogoFiles({ dealer, slot }: { dealer: AdminDealer; slot: LogoSlot }) {
-  const files = slot === 'primary'
-    ? {
-        original: dealer.logo_url ? { state: 'saved' as const, name: fileName(dealer.logo_url) } : { state: 'unavailable' as const, name: '' },
-        white: variantFile(dealer.logo_light_url, dealer.logo_generated_light_url, dealer.logo_generated_light_usable),
-        black: variantFile(dealer.logo_black_url, dealer.logo_generated_black_url, dealer.logo_generated_black_usable),
-      }
-    : {
-        original: dealer.logo_secondary_url ? { state: 'saved' as const, name: fileName(dealer.logo_secondary_url) } : { state: 'unavailable' as const, name: '' },
-        white: variantFile(dealer.logo_secondary_light_url, dealer.logo_secondary_generated_light_url, dealer.logo_secondary_generated_light_usable),
-        black: variantFile(dealer.logo_secondary_black_url, dealer.logo_secondary_generated_black_url, dealer.logo_secondary_generated_black_usable),
-      }
-  return (
-    <ul className="studio-more__files" aria-label={`${SLOT_LABEL[slot]} files`}>
-      {VARIANTS.map((variant) => (
-        <li key={variant}><span className="studio-logo__kind">{VARIANT_LABEL[variant]}</span><LogoFileStatus {...files[variant]} /></li>
-      ))}
-    </ul>
-  )
-}
-
-/** Reads each logo file once to confirm it is transparent. Missing, unreadable or solid files stay disabled. */
 function useVariantOffers(dealer: AdminDealer) {
   const background = doorBuilderHeaderSurface(dealer)
   const second = secondaryLogoSource(dealer)
@@ -219,16 +185,22 @@ function SizeControl({ id, slot, area, pair, natural, value, onChange, title }: 
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(event.currentTarget.value) } }}
         />
         <span className="studio-width__unit" aria-hidden="true">px</span>
+        <button type="button" className="studio-width__reset" title="Use automatic size" aria-label="Use automatic size" onClick={() => { setTyped(null); onChange(null) }}>Auto</button>
       </div>
-      {value != null ? <button type="button" className="studio-width__reset" onClick={() => { setTyped(null); onChange(null) }}>Use automatic size</button> : null}
     </div>
   )
 }
 
-function ColorRow({ slot, area, label, value, shownVariant, followsLogo1, offers, urls, background, uploading, onChange, onUpload, requireExplicit = false, fieldsetClass = 'studio-variants' }: {
+function stop(event: MouseEvent) {
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function VariantRows({
+  slot, area, value, shownVariant, followsLogo1, offers, urls, background, uploading, dealer, naturals, onMeasure, onChange, onUpload, onGenerate, requireExplicit = false, fieldsetClass = 'studio-variants',
+}: {
   slot: LogoSlot
   area: string
-  label: string | null
   value: DealerLogoVariant | null
   shownVariant: DealerLogoVariant | null
   followsLogo1: boolean
@@ -236,11 +208,13 @@ function ColorRow({ slot, area, label, value, shownVariant, followsLogo1, offers
   urls: Record<DealerLogoVariant, string | null>
   background: string
   uploading: boolean
+  dealer: AdminDealer
+  naturals: Record<string, LogoNaturalSize>
+  onMeasure: (url: string, size: LogoNaturalSize) => void
   onChange: (value: DealerLogoVariant) => void
   onUpload: (variant: DealerLogoVariant, event: ChangeEvent<HTMLInputElement>) => void
-  /** Inner pages never pre-select a variant, including white. */
+  onGenerate: (variant: 'white' | 'black') => void
   requireExplicit?: boolean
-  /** Homepage keeps studio-variants so existing logo tests find that fieldset. Other placements use their own class. */
   fieldsetClass?: string
 }) {
   const name = `studio-${slot}-${area}-variant`
@@ -249,45 +223,87 @@ function ColorRow({ slot, area, label, value, shownVariant, followsLogo1, offers
   const warn = showing && ((showing === 'white' && light) || (showing === 'black' && !light))
     ? `${VARIANT_LABEL[showing]} may be hard to see on this ${light ? 'light' : 'dark'} background. This is only a tip; you can still save it.`
     : null
-  const blocked = VARIANTS.map((variant) => ({ variant, reason: urls[variant] ? offerReason(offers[variant], true) : null })).find((item) => item.reason)
-  const note = (showing ? offers[showing].note : undefined) ?? null
+  const custom = {
+    original: Boolean(slot === 'primary' ? dealer.logo_url : dealer.logo_secondary_url),
+    white: Boolean(slot === 'primary' ? dealer.logo_light_url : dealer.logo_secondary_light_url),
+    black: Boolean(slot === 'primary' ? dealer.logo_black_url : dealer.logo_secondary_black_url),
+  }
+  const generated = {
+    original: false,
+    white: Boolean(slot === 'primary' ? dealer.logo_generated_light_url : dealer.logo_secondary_generated_light_url) && !custom.white,
+    black: Boolean(slot === 'primary' ? dealer.logo_generated_black_url : dealer.logo_secondary_generated_black_url) && !custom.black,
+  }
+  const originalReady = Boolean(urls.original)
   return (
-    <fieldset className={fieldsetClass} id={slot === 'primary' ? (area === 'hero' ? 'homepage-logo-selection' : area === 'header' ? 'pages-logo-selection' : `${area}-logo-selection`) : undefined} tabIndex={slot === 'primary' ? -1 : undefined}>
-      <legend>{label ? `${label} color` : 'Color'}</legend>
+    <fieldset className={fieldsetClass} data-slot={slot} id={slot === 'primary' ? (area === 'hero' ? 'homepage-logo-selection' : area === 'header' ? 'pages-logo-selection' : `${area}-logo-selection`) : undefined} tabIndex={slot === 'primary' ? -1 : undefined}>
+      <legend className="studio-sr">Original, White, and Black</legend>
       {slot === 'primary' ? <span className="studio-anchor" id={area === 'hero' ? 'pages-logo-selection' : 'homepage-logo-selection'} tabIndex={-1} /> : null}
-      <div className="studio-variants__options">
+      <div className="studio-variant-rows">
         {VARIANTS.map((variant) => {
-          const offer = offers[variant]
           const url = urls[variant]
-          if (!url) {
-            return (
-              <div key={variant} className="studio-variant is-missing">
-                <span className="studio-variant__swatch" aria-hidden="true"><span>—</span></span>
-                <span className="studio-variant__label">{VARIANT_LABEL[variant]}</span>
-                <label className="studio-variant__upload">
-                  Upload
-                  <input type="file" accept={LOGO_FILE_ACCEPT} aria-label={`Upload ${VARIANT_LABEL[variant]}`} hidden disabled={uploading} onChange={(event) => onUpload(variant, event)} />
-                </label>
-                <span className="studio-variant__hint">Upload this logo first.</span>
-              </div>
-            )
-          }
           const selected = value === variant
-          const reason = offerReason(offer, Boolean(url))
+          const offer = offers[variant]
+          const reason = url ? offerReason(offer, true) : 'Upload this logo first.'
+          const canSelect = Boolean(url) && offer.enabled
+          const thumbClass = variant === 'white' ? 'is-dark' : 'is-light'
+          const status = variantStatus({ url, custom: custom[variant], generated: generated[variant], natural: url ? naturals[url] ?? null : null })
           return (
-            <label key={variant} className={`studio-variant${selected ? ' is-selected' : ''}${offer.enabled ? '' : ' is-disabled'}`} title={reason ?? undefined} id={slot === 'primary' && variant !== 'original' ? `logo-${variant}` : undefined}>
-              <input type="radio" name={name} value={variant} checked={selected} disabled={!offer.enabled} onChange={() => onChange(variant)} />
-              <span className="studio-variant__swatch" style={{ background }} aria-hidden="true">{url && offer.enabled ? <img src={url} alt="" /> : <span>n/a</span>}</span>
-              <span className="studio-variant__label">{VARIANT_LABEL[variant]}{selected ? ' ✓' : ''}</span>
-            </label>
+            <div
+              key={variant}
+              className={`studio-variant-row${selected ? ' is-selected' : ''}${url ? '' : ' is-missing'}${canSelect ? '' : ' is-disabled'}`}
+              id={slot === 'primary' && variant !== 'original' ? `logo-${variant}` : undefined}
+            >
+              <label className="studio-variant" title={reason ?? undefined}>
+                <input
+                  type="radio"
+                  name={name}
+                  value={variant}
+                  checked={selected}
+                  disabled={!canSelect}
+                  onChange={() => onChange(variant)}
+                />
+                <span className={`studio-variant__thumb ${thumbClass}`} aria-hidden="true">
+                  {url ? <img src={url} alt="" onLoad={(event: SyntheticEvent<HTMLImageElement>) => {
+                    const image = event.currentTarget
+                    onMeasure(url, { width: image.naturalWidth, height: image.naturalHeight })
+                  }} /> : <span>—</span>}
+                </span>
+                <span className="studio-variant__meta">
+                  <span className="studio-variant__label">{VARIANT_LABEL[variant]}{selected ? ' ✓' : ''}</span>
+                  <span className="studio-variant__status">{status}</span>
+                </span>
+                {selected ? <span className="studio-variant__picked" aria-label="selected">Selected</span> : null}
+              </label>
+              <div className="studio-variant__actions">
+                {variant !== 'original' ? (
+                  <button
+                    type="button"
+                    className="studio-icon-btn"
+                    title={url ? `Regenerate ${VARIANT_LABEL[variant]}` : `Generate ${VARIANT_LABEL[variant]}`}
+                    aria-label={url ? `Regenerate ${VARIANT_LABEL[variant]}` : `Generate ${VARIANT_LABEL[variant]}`}
+                    disabled={uploading || !originalReady}
+                    onClick={(event) => { stop(event); onGenerate(variant) }}
+                  >
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 0 1 10.2-4.2L16 7.5V4h-1.5v2.1A7.5 7.5 0 1 0 17.5 10H16a6 6 0 1 1-12 0Z" /></svg>
+                  </button>
+                ) : null}
+                <label
+                  className="studio-icon-btn"
+                  title={url ? `Replace ${VARIANT_LABEL[variant]}` : `Upload ${VARIANT_LABEL[variant]}`}
+                  aria-label={variant === 'original' && url ? 'Replace Logo' : url ? `Replace ${VARIANT_LABEL[variant]}` : `Upload ${VARIANT_LABEL[variant]}`}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0-9 3.2 3.2M10 3 6.8 6.2M4 13.5V16h12v-2.5" /></svg>
+                  <input type="file" accept={LOGO_FILE_ACCEPT} hidden disabled={uploading} aria-label={`${url ? 'Replace' : 'Upload'} ${VARIANT_LABEL[variant]}`} onChange={(event) => onUpload(variant, event)} />
+                </label>
+              </div>
+            </div>
           )
         })}
       </div>
-      {requireExplicit && value == null ? <p className="studio-note">No variant chosen. Pick Original, White, or Black. A missing file is not selected for you.</p> : null}
-      {!requireExplicit && value == null && showing ? <p className="studio-note">Automatic: the website shows {VARIANT_LABEL[showing]}{followsLogo1 ? ' (follows Logo 1)' : ''}. Pick one to lock it in.</p> : null}
-      {blocked ? <p className="studio-note">{VARIANT_LABEL[blocked.variant]} is not available: {blocked.reason}</p> : null}
+      {requireExplicit && value == null ? <p className="studio-note">No variant chosen. Pick Original, White, or Black.</p> : null}
+      {!requireExplicit && value == null && showing ? <p className="studio-note">Automatic: the website shows {VARIANT_LABEL[showing]}{followsLogo1 ? ' (follows Logo 1)' : ''}.</p> : null}
       {warn ? <p className="studio-note studio-note--warn" role="note">{warn}</p> : null}
-      {note ? <p className="studio-note" role="note">{note}</p> : null}
       {value != null && !offers[value].enabled ? <p className="studio-note">This saved choice&apos;s file is not available right now. It stays saved until you pick another.</p> : null}
     </fieldset>
   )
@@ -299,31 +315,38 @@ export function StudioLogoManager(props: Props) {
   const offers = useVariantOffers(dealer)
   const files: Record<LogoSlot, boolean> = { primary: Boolean(dealer.logo_url), secondary: Boolean(dealer.logo_secondary_url) }
   const [natural, setNatural] = useState<Record<LogoSlot, LogoNaturalSize | null>>({ primary: null, secondary: null })
+  const [fileSizes, setFileSizes] = useState<Record<string, LogoNaturalSize>>({})
   const measure = (slot: LogoSlot) => (event: SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth: width, naturalHeight: height } = event.currentTarget
     setNatural((current) => (current[slot]?.width === width && current[slot]?.height === height ? current : { ...current, [slot]: { width, height } }))
   }
+  const remember = (url: string, size: LogoNaturalSize) => {
+    setFileSizes((current) => (current[url]?.width === size.width && current[url]?.height === size.height ? current : { ...current, [url]: size }))
+    if (url === dealer.logo_url) setNatural((current) => (current.primary?.width === size.width ? current : { ...current, primary: size }))
+    if (url === dealer.logo_secondary_url) setNatural((current) => (current.secondary?.width === size.width ? current : { ...current, secondary: size }))
+  }
   const singleLogo = props.singleLogo === true
   const view = props.placementView ?? 'homepage'
   const placementTabs: Array<[LogoSettingsView, string]> = [['homepage', 'Homepage'], ['inner', 'Inner pages']]
-  const slots: LogoSlot[] = singleLogo ? ['primary'] : ['primary', 'secondary']
   const options = logoSelectionOptions(files, logoChoice).filter((option) => !singleLogo || option === 'primary')
-  const selectedSlots: LogoSlot[] = logoChoice === 'both' ? ['primary', 'secondary'] : [logoChoice]
-  const pair = logoChoice === 'both' && files.primary && files.secondary
+  const [inspectorChoice, setInspectorChoice] = useState(logoChoice)
+  const syncedChoice = useRef(logoChoice)
+  useEffect(() => {
+    if (syncedChoice.current === logoChoice) return
+    syncedChoice.current = logoChoice
+    setInspectorChoice(logoChoice)
+  }, [logoChoice])
+  const selectedSlots: LogoSlot[] = inspectorChoice === 'both' ? ['primary', 'secondary'] : [inspectorChoice]
+  const pair = inspectorChoice === 'both' && files.primary && files.secondary
   const urlFor: Record<LogoSlot, string | null> = { primary: dealer.logo_url ?? null, secondary: dealer.logo_secondary_url ?? null }
-  const uploadFor = (slot: LogoSlot) => (slot === 'primary' ? actions.uploadPrimary : actions.uploadSecondary)
-  const accept = LOGO_FILE_ACCEPT
-  const libraryLabel = 'Choose from Media Library'
-
-  const tileThumb = (slot: LogoSlot) => (
-    <span className="studio-tile__thumb" style={{ background: areaBackground(draftDealer, placement) }}>
-      {urlFor[slot] ? <img src={urlFor[slot] ?? ''} alt="" onLoad={measure(slot)} /> : null}
-    </span>
-  )
+  const sourceWidth = (slot: LogoSlot) => {
+    const source = slot === 'primary' ? dealer.logo_source_url ?? dealer.logo_url : dealer.logo_secondary_source_url ?? dealer.logo_secondary_url
+    return (source && fileSizes[source]?.width) || natural[slot]?.width || null
+  }
 
   return (
-    <div className="studio-logos is-simple">
-      <div className="studio-place-tabs" role="group" aria-label="Logo placement settings">
+    <div className="studio-logos is-simple is-inspector" id="logo-original">
+      <div className="studio-seg studio-place-tabs" role="group" aria-label="Logo placement settings">
         {placementTabs.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={view === id} onClick={() => props.onPlacementView?.(id)}>{label}</button>
         ))}
@@ -337,173 +360,130 @@ export function StudioLogoManager(props: Props) {
         </p>
       ) : null}
 
+      {!singleLogo ? (
+        <label className="studio-logo-select">
+          <span>Logo</span>
+          <select
+            name="studio-logo-choice"
+            aria-label="Logo 1 or Logo 2"
+            value={inspectorChoice}
+            onChange={(event) => {
+              const next = event.target.value as Exclude<LogoLocationChoice, 'none'>
+              setInspectorChoice(next)
+              props.onLogoChoice(next)
+            }}
+          >
+            <option value="primary">Logo 1</option>
+            <option value="secondary">Logo 2</option>
+            {options.includes('both') || logoChoice === 'both' ? <option value="both">Logo 1 + 2</option> : null}
+          </select>
+        </label>
+      ) : null}
+
       {view === 'homepage' ? <LogoPlacementPicker value={placement} hasLogo={singleLogo || files.primary || files.secondary} onChange={props.onPlacement} /> : null}
       {view === 'homepage' && singleLogo && !files.primary ? <p className="studio-note" id="studio-builtin-logo-note">The website shows the built-in Home Guard logo. Upload a logo to replace it and choose its color and size.</p> : null}
-      {view === 'homepage' && placement === 'hero' ? <p className="studio-note studio-note--after-cards" id="studio-hero-note">Inner pages have no hero, so they show no logo.</p> : null}
+      {view === 'homepage' && placement === 'hero' ? <p className="studio-note" id="studio-hero-note">Inner pages have no hero, so they show no logo.</p> : null}
 
-      {view === 'homepage' ? (
-        <section className="studio-section" id="logo-original" aria-labelledby="studio-logo-choice-title">
-          <h3 id="studio-logo-choice-title">Which logo shows</h3>
-          <div className="studio-tiles" role="radiogroup" aria-labelledby="studio-logo-choice-title">
-            {slots.map((slot) => files[slot] || (options.includes(slot) && (files.primary || files.secondary)) ? (
-              <label key={slot} className={`studio-tile${logoChoice === slot ? ' is-selected' : ''}${files[slot] ? '' : ' is-disabled'}`}>
-                <input type="radio" name="studio-logo-choice" value={slot} checked={logoChoice === slot} disabled={!files[slot] && logoChoice !== slot} onChange={() => props.onLogoChoice(slot)} />
-                {tileThumb(slot)}
-                <span className="studio-tile__label">{singleLogo ? 'Logo' : SLOT_LABEL[slot]}{logoChoice === slot ? ' ✓' : ''}</span>
+      {!singleLogo && !files.secondary && inspectorChoice !== 'secondary' && inspectorChoice !== 'both' ? (
+        <div className="studio-slot" data-slot="secondary" id="logo-secondary">
+          <label className="button button--outline studio-slot__replace">
+            Add second logo
+            <input type="file" accept={LOGO_FILE_ACCEPT} hidden onChange={actions.uploadSecondary} />
+          </label>
+        </div>
+      ) : null}
+
+      {selectedSlots.map((slot) => {
+        const slotUrls = offers.urls[slot]
+        const ready = Boolean(slotUrls.original || slotUrls.white || slotUrls.black)
+        const homeKey = slot === 'primary' ? 'home1' as const : 'home2' as const
+        const innerKey = slot === 'primary' ? 'inner1' as const : 'inner2' as const
+        const key = choiceKey(slot, placement)
+        const shown = effectiveLogo({ ...draftDealer, logo_display: 'dual' }, choices, slot, placement)
+        const homeValue = extensionsSupported && placement === 'header' ? placementWidths[homeKey] : widths[key]
+        const displayWidth = view === 'inner' ? placementWidths[innerKey] : homeValue
+        const warning = logoResolutionWarning(sourceWidth(slot), displayWidth)
+        if (!ready) {
+          return (
+            <div key={slot} className="studio-slot" data-slot={slot} id={slot === 'secondary' ? 'logo-secondary' : undefined}>
+              <label className="button button--outline studio-slot__replace">
+                {slot === 'primary' ? 'Upload logo' : 'Add second logo'}
+                <input type="file" accept={LOGO_FILE_ACCEPT} hidden onChange={slot === 'primary' ? actions.uploadPrimary : actions.uploadSecondary} />
               </label>
+              <button type="button" className="button button--outline" onClick={() => actions.chooseFromLibrary(slot)}>Choose from Media Library</button>
+            </div>
+          )
+        }
+        return (
+          <div key={slot} className="studio-slot" data-slot={slot}>
+            {pair ? <p className="studio-slot__name">{SLOT_LABEL[slot]}</p> : null}
+            {urlFor[slot] ? <img className="studio-sr" src={urlFor[slot] ?? ''} alt="" onLoad={measure(slot)} /> : null}
+            {view === 'homepage' ? (
+              <VariantRows
+                slot={slot}
+                area={placement}
+                value={choices[key]}
+                shownVariant={shown.variant}
+                followsLogo1={shown.followsLogo1}
+                offers={offers[slot]}
+                urls={slotUrls}
+                background={areaBackground(draftDealer, placement)}
+                uploading={uploading}
+                dealer={dealer}
+                naturals={fileSizes}
+                onMeasure={remember}
+                onChange={(value) => onChoice(key, value)}
+                onUpload={(variant, event) => actions.uploadVariant(slot, variant, event)}
+                onGenerate={(variant) => actions.generateVariant(slot, variant)}
+              />
             ) : (
-              <label key={slot} className="studio-tile studio-tile--add" id={slot === 'primary' ? undefined : 'logo-secondary'}>
-                <input type="file" accept={accept} hidden onChange={uploadFor(slot)} />
-                <span className="studio-tile__thumb studio-tile__thumb--add" aria-hidden="true">+</span>
-                <span className="studio-tile__label">{slot === 'primary' ? 'Upload logo' : 'Add second logo'}</span>
-              </label>
-            ))}
-            {options.includes('both') ? (
-              <label className={`studio-tile${logoChoice === 'both' ? ' is-selected' : ''}`}>
-                <input type="radio" name="studio-logo-choice" value="both" checked={logoChoice === 'both'} disabled={!logoChoiceAvailable('both', files) && logoChoice !== 'both'} onChange={() => props.onLogoChoice('both')} />
-                <span className="studio-tile__thumb studio-tile__thumb--pair" style={{ background: areaBackground(draftDealer, placement) }}>
-                  {urlFor.primary ? <img src={urlFor.primary} alt="" /> : null}
-                  {urlFor.secondary ? <img src={urlFor.secondary} alt="" /> : null}
-                </span>
-                <span className="studio-tile__label">Logo 1 + 2{logoChoice === 'both' ? ' ✓' : ''}</span>
-              </label>
+              <VariantRows
+                slot={slot}
+                area="inner"
+                fieldsetClass="studio-placement-variants"
+                value={slot === 'primary' ? placementVariants.inner1 : placementVariants.inner2}
+                shownVariant={null}
+                followsLogo1={false}
+                offers={offers[slot]}
+                urls={slotUrls}
+                background={areaBackground(draftDealer, 'header')}
+                uploading={uploading}
+                dealer={dealer}
+                naturals={fileSizes}
+                onMeasure={remember}
+                requireExplicit
+                onChange={(value) => onPlacementVariant(slot === 'primary' ? 'inner1' : 'inner2', value)}
+                onUpload={(variant, event) => actions.uploadVariant(slot, variant, event)}
+                onGenerate={(variant) => actions.generateVariant(slot, variant)}
+              />
+            )}
+            {warning ? <p className="studio-note studio-note--warn" role="note">{warning}</p> : null}
+            {widthsSupported ? (
+              view === 'homepage' ? (
+                <SizeControl id={`studio-${slot}-${placement}-width`} slot={slot} area={placement} pair={pair} natural={natural[slot]} title="Logo width" value={homeValue} onChange={(value) => (extensionsSupported && placement === 'header' ? onPlacementWidth(homeKey, value) : onWidth(key, value))} />
+              ) : (
+                <SizeControl id={`studio-${slot}-inner-width`} slot={slot} area="header" pair={pair} natural={natural[slot]} title="Logo width" value={placementWidths[innerKey]} onChange={(value) => onPlacementWidth(innerKey, value)} />
+              )
             ) : null}
-          </div>
-          {slots.filter((slot) => !files[slot]).map((slot) => (
-            <button key={slot} type="button" className="button button--outline studio-tile__library" onClick={() => actions.chooseFromLibrary(slot)}>
-              {libraryLabel}{singleLogo || slots.length === 1 ? '' : slot === 'primary' ? ' for Logo 1' : ' for Logo 2'}
-            </button>
-          ))}
-          {uploading ? <p className="studio-note" role="status">Working on your logo…</p> : null}
-          {props.removalNotice ? <p className="studio-note" role="status">{props.removalNotice}</p> : null}
-          {selectedSlots.map((slot) => {
-            const key = choiceKey(slot, placement)
-            const shown = effectiveLogo({ ...draftDealer, logo_display: 'dual' }, choices, slot, placement)
-            const slotUrls = offers.urls[slot]
-            const ready = Boolean(slotUrls.original || slotUrls.white || slotUrls.black)
-            const homeKey = slot === 'primary' ? 'home1' as const : 'home2' as const
-            const homeValue = extensionsSupported && placement === 'header' ? placementWidths[homeKey] : widths[key]
-            const homeTitle = `${pair ? `${SLOT_LABEL[slot]} ` : ''}${placement === 'header' ? 'Header' : 'Hero'} width`
-            return (
-              <div key={slot} className="studio-slot" data-slot={slot}>
-                {ready ? (
-                  <>
-                    <div className="studio-slot__head">
-                      {pair ? <strong>{SLOT_LABEL[slot]}</strong> : <span />}
-                      <div className="studio-slot__sources">
-                        <label className="button button--outline studio-slot__replace">Replace logo<input type="file" accept={accept} hidden onChange={uploadFor(slot)} /></label>
-                        <button type="button" className="button button--outline" onClick={() => actions.chooseFromLibrary(slot)}>{libraryLabel}</button>
-                      </div>
-                    </div>
-                    <ColorRow
-                      slot={slot}
-                      area={placement}
-                      label={pair ? SLOT_LABEL[slot] : null}
-                      value={choices[key]}
-                      shownVariant={shown.variant}
-                      followsLogo1={shown.followsLogo1}
-                      offers={offers[slot]}
-                      urls={slotUrls}
-                      background={areaBackground(draftDealer, placement)}
-                      uploading={uploading}
-                      onChange={(value) => onChoice(key, value)}
-                      onUpload={(variant, event) => actions.uploadVariant(slot, variant, event)}
-                    />
-                    {widthsSupported ? (
-                      <SizeControl id={`studio-${slot}-${placement}-width`} slot={slot} area={placement} pair={pair} natural={natural[slot]} title={homeTitle} value={homeValue} onChange={(value) => (extensionsSupported && placement === 'header' ? onPlacementWidth(homeKey, value) : onWidth(key, value))} />
-                    ) : null}
-                  </>
-                ) : (
-                  singleLogo ? null : <p className="studio-note">{slot === 'primary' ? 'Upload Logo 1 to choose its color and size.' : 'Add Logo 2 to choose its color and size.'}</p>
-                )}
-              </div>
-            )
-          })}
-        </section>
-      ) : null}
-
-      {view === 'inner' ? (
-        <section className="studio-section" aria-labelledby="studio-inner-title">
-          <h3 id="studio-inner-title">Inner-page header</h3>
-          {selectedSlots.map((slot) => {
-            const slotUrls = offers.urls[slot]
-            const ready = Boolean(slotUrls.original || slotUrls.white || slotUrls.black)
-            const innerKey = slot === 'primary' ? 'inner1' as const : 'inner2' as const
-            if (!ready) return <p key={slot} className="studio-note">{slot === 'primary' ? 'Upload a logo on Homepage first.' : 'Add Logo 2 on Homepage first.'}</p>
-            return (
-              <div key={slot} className="studio-slot" data-slot={slot}>
-                <ColorRow
-                  slot={slot}
-                  area="inner"
-                  fieldsetClass="studio-placement-variants"
-                  label={pair ? `${SLOT_LABEL[slot]} inner-page header` : 'Inner-page header'}
-                  value={slot === 'primary' ? placementVariants.inner1 : placementVariants.inner2}
-                  shownVariant={null}
-                  followsLogo1={false}
-                  offers={offers[slot]}
-                  urls={slotUrls}
-                  background={areaBackground(draftDealer, 'header')}
-                  uploading={uploading}
-                  requireExplicit
-                  onChange={(value) => onPlacementVariant(slot === 'primary' ? 'inner1' : 'inner2', value)}
-                  onUpload={(variant, event) => actions.uploadVariant(slot, variant, event)}
-                />
-                {widthsSupported ? (
-                  <SizeControl id={`studio-${slot}-inner-width`} slot={slot} area="header" pair={pair} natural={natural[slot]} title={`${pair ? `${SLOT_LABEL[slot]} ` : ''}Width`} value={placementWidths[innerKey]} onChange={(value) => onPlacementWidth(innerKey, value)} />
-                ) : null}
-              </div>
-            )
-          })}
-          {extensionsSupported ? null : <p className="studio-note">Inner-page size previews here. It is stored after the database update is applied.</p>}
-        </section>
-      ) : null}
-
-      {files.primary || files.secondary ? (
-        <details className="studio-more studio-files">
-          <summary><h3>Logo files</h3></summary>
-          <p className="studio-note">Upload Original, White, and Black separately. Nothing is generated or recolored.</p>
-          {slots.map((slot) => (
-            <div key={slot} className="studio-uploads" aria-label={`${singleLogo ? 'Logo' : SLOT_LABEL[slot]} files`}>
-              {!singleLogo ? <h4>{SLOT_LABEL[slot]}</h4> : null}
-              {VARIANTS.map((variant) => {
-                const url = offers.urls[slot][variant]
-                const custom = variant === 'original'
-                  ? Boolean(slot === 'primary' ? dealer.logo_url : dealer.logo_secondary_url)
-                  : variant === 'white'
-                    ? Boolean(slot === 'primary' ? dealer.logo_light_url : dealer.logo_secondary_light_url)
-                    : Boolean(slot === 'primary' ? dealer.logo_black_url : dealer.logo_secondary_black_url)
-                return (
-                  <article key={variant} className="studio-upload">
-                    <h4>{VARIANT_LABEL[variant]} Logo</h4>
-                    <span className="studio-upload__preview">{url ? <img src={url} alt="" /> : <span>No file</span>}</span>
-                    <p>{url ? (custom ? 'Uploaded' : 'Previously generated file kept') : 'Not uploaded'}</p>
-                    <div className="studio-upload__actions">
-                      <label className="button button--outline">{url ? 'Replace' : 'Upload'}
-                        <input type="file" accept={accept} hidden disabled={uploading} aria-label={`${url ? 'Replace' : 'Upload'} ${VARIANT_LABEL[variant]} ${singleLogo ? 'logo' : SLOT_LABEL[slot]}`} onChange={(event) => actions.uploadVariant(slot, variant, event)} />
-                      </label>
-                      {custom ? <button type="button" className="button button--outline" onClick={() => actions.removeVariant(slot, variant)}>Remove</button> : null}
-                    </div>
-                  </article>
-                )
-              })}
+            <div className="studio-slot__tools">
+              <button type="button" className="studio-text-btn" onClick={() => actions.chooseFromLibrary(slot)}>Choose from Media Library</button>
+              {slot === 'primary' && dealer.logo_source_url ? <button type="button" className="studio-text-btn" onClick={actions.restoreOriginal}>Restore Original</button> : null}
+              <button type="button" className="studio-text-btn" onClick={slot === 'primary' ? actions.removePrimary : actions.removeSecondary}>{slot === 'primary' ? 'Remove logo' : 'Remove second logo'}</button>
             </div>
-          ))}
-          {slots.filter((slot) => files[slot]).map((slot) => (
-            <div key={slot} className="studio-more__slot" data-slot={slot}>
-              <strong>{SLOT_LABEL[slot]}</strong>
-              <LogoFiles dealer={dealer} slot={slot} />
-              {singleLogo ? null : <label className="studio-more__link">Link when clicked <span>optional</span>
+            {singleLogo ? null : (
+              <label className="studio-logo-link">Link
                 <input value={slot === 'primary' ? props.primaryLink : props.secondaryLink} onChange={(event) => (slot === 'primary' ? props.onPrimaryLink : props.onSecondaryLink)(event.target.value)} placeholder="https://example.com" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-              </label>}
-              <div className="studio-more__actions">
-                {slot === 'primary' && dealer.logo_source_url ? <button type="button" className="button button--outline" onClick={actions.restoreOriginal}>Restore Original</button> : null}
-                <button type="button" className="button button--outline" onClick={slot === 'primary' ? actions.removePrimary : actions.removeSecondary}>{slot === 'primary' ? 'Remove logo' : 'Remove second logo'}</button>
-              </div>
-            </div>
-          ))}
-          {singleLogo ? null : <p className="studio-note">Marketing banners keep using Logo 1.</p>}
-        </details>
-      ) : null}
+              </label>
+            )}
+          </div>
+        )
+      })}
+      {dealer.logo_source_url && dealer.logo_source_url !== dealer.logo_url ? <img className="studio-sr" src={dealer.logo_source_url} alt="" onLoad={(event) => remember(dealer.logo_source_url!, { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} /> : null}
+      {dealer.logo_secondary_source_url && dealer.logo_secondary_source_url !== dealer.logo_secondary_url ? <img className="studio-sr" src={dealer.logo_secondary_source_url} alt="" onLoad={(event) => remember(dealer.logo_secondary_source_url!, { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} /> : null}
+      {singleLogo ? null : <p className="studio-note">Marketing banners keep using Logo 1.</p>}
+      {uploading ? <p className="studio-note" role="status">Working on your logo…</p> : null}
+      {props.removalNotice ? <p className="studio-note" role="status">{props.removalNotice}</p> : null}
+      {extensionsSupported || view !== 'inner' ? null : <p className="studio-note">Inner-page size previews here. It is stored after the database update is applied.</p>}
     </div>
   )
 }

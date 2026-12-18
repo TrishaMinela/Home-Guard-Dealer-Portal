@@ -456,7 +456,7 @@ test('the branding studio fits the preview and settings at every requested width
       const save = document.querySelector<HTMLElement>(narrow ? '.branding-studio__sheet-actions .button--primary' : '.branding-studio__actions .button--primary')
       const saveBox = save?.getBoundingClientRect()
       const saveTarget = saveBox ? document.elementFromPoint(saveBox.left + saveBox.width / 2, saveBox.top + saveBox.height / 2) : null
-      const upload = document.querySelector('.studio-upload, .studio-slot__replace, .studio-tile--add')?.getBoundingClientRect()
+      const upload = document.querySelector('.studio-icon-btn, .studio-slot__replace, .studio-upload, .studio-tile--add')?.getBoundingClientRect()
       return {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         preview: preview ? Math.round(preview.width) : 0,
@@ -659,8 +659,8 @@ test('one logo and an admin studio still show both upload actions', async () => 
   await page.goto(`http://127.0.0.1:${port}/?role=admin&studio=admin&logos=single#profile-nav-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('link', { name: 'Customize Door Builder' }).click()
   await page.getByRole('heading', { name: 'Branding Studio', level: 1 }).waitFor()
-  assert.equal(await page.getByText('Replace Logo').count(), 1)
-  await page.getByText('Add Second Logo').waitFor()
+  assert.equal(await page.getByLabel('Replace Logo').count(), 1)
+  await page.getByText('Add second logo').waitFor()
   await page.getByRole('button', { name: 'Colors', exact: true }).click()
   await page.getByLabel('Header color').waitFor()
   await page.close()
@@ -927,7 +927,6 @@ test('the preview and editor keep the same size while the editor scrolls', async
 test('logo status text stays separate from the filename', async () => {
   const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(5000)
-  const longName = `${'very-long-dealer-logo-file-name-'.repeat(6)}logo.webp`
   await page.goto(`http://127.0.0.1:${port}/?role=admin&logoStatus=gallery&logos=long#profile-nav-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('link', { name: 'Customize Door Builder' }).click()
   await page.getByRole('heading', { name: 'Branding Studio', level: 1 }).waitFor()
@@ -955,19 +954,10 @@ test('logo status text stays separate from the filename', async () => {
   assert.equal(gallery[2]?.color, 'rgb(13, 102, 108)')
   assert.equal(gallery[3]?.color, 'rgb(138, 36, 36)')
   assert.equal(gallery[4]?.color, 'rgb(93, 107, 104)')
-  await page.locator('details.studio-more').evaluate((details) => { (details as HTMLDetailsElement).open = true })
-  const primary = await page.locator('.studio-more__slot[data-slot="primary"]').innerText()
-  assert.match(primary, /Saved/)
-  assert.match(primary, new RegExp(longName))
-  assert.match(primary, /Failed/)
-  assert.match(primary, /white-unreadable\.webp/)
-  assert.match(primary, /Unsaved/)
-  assert.match(primary, /black-pending\.webp/)
-  assert.doesNotMatch(primary, /Savedlogo|Savedvery/)
-  const secondary = await page.locator('.studio-more__slot[data-slot="secondary"]').innerText()
-  assert.match(secondary, /Saved/)
-  assert.match(secondary, /second-white\.webp/)
-  assert.match(secondary, /Unavailable/)
+  const primary = await page.locator('.studio-slot[data-slot="primary"]').innerText()
+  assert.match(primary, /Original|White|Black/)
+  assert.match(primary, /Ready|Custom|Generated|Missing/)
+  assert.equal(await page.locator('details.studio-more').count(), 0, 'the old Logo files accordion is gone')
   for (const width of [1024, 1440, 768, 390]) {
     await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 })
     if (width < 1024) {
@@ -978,34 +968,25 @@ test('logo status text stays separate from the filename', async () => {
       })
       await page.locator('.branding-studio.is-editing').waitFor()
     }
-    await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('details.studio-more').forEach((details) => { details.open = true }))
-    const fit = await page.locator('.studio-more__slot').evaluateAll((cards) => cards.map((card) => ({
-      id: card.getAttribute('data-slot') ?? '',
-      overflow: card.scrollWidth <= card.clientWidth + 1,
-      name: [...card.querySelectorAll<HTMLElement>('.studio-logo__name')].every((node) => getComputedStyle(node).textOverflow === 'ellipsis' && getComputedStyle(node).whiteSpace === 'nowrap' && node.scrollWidth > 0),
-    })))
-    for (const card of fit) assert.equal(card.overflow, true, `${width} ${card.id} overflows`)
-    assert.equal(await page.locator('.studio-more__slot[data-slot="primary"] .studio-logo__name').first().getAttribute('title'), longName)
+    const overflow = await page.locator('.studio-variant-row').evaluateAll((rows) => rows.every((row) => row.scrollWidth <= row.clientWidth + 1))
+    assert.equal(overflow, true, `${width} variant rows overflow`)
   }
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`http://127.0.0.1:${port}/?role=admin&logos=single#profile-nav-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('link', { name: 'Customize Door Builder' }).click()
   await page.getByRole('heading', { name: 'Branding Studio', level: 1 }).waitFor()
-  await page.locator('details.studio-more').evaluate((details) => { (details as HTMLDetailsElement).open = true })
-  assert.match(await page.locator('.studio-more__slot[data-slot="primary"]').innerText(), /✓\s*Saved\s*·\s*Current logo/)
-  assert.equal(await page.locator('.studio-more__slot[data-slot="secondary"]').count(), 0, 'no second logo, so no second set of files')
+  assert.match(await page.locator('.studio-slot[data-slot="primary"]').innerText(), /Original/)
   assert.match(await page.locator('#logo-secondary').innerText(), /Add second logo/)
   await page.goto(`http://127.0.0.1:${port}/?role=admin#profile-nav-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('link', { name: 'Customize Door Builder' }).click()
   await page.getByRole('heading', { name: 'Branding Studio', level: 1 }).waitFor()
-  await page.locator('details.studio-more').evaluate((details) => { (details as HTMLDetailsElement).open = true })
-  assert.match(await page.locator('.studio-more__slot[data-slot="primary"]').innerText(), /Saved\s*·\s*Current logo/)
-  assert.match(await page.locator('.studio-more__slot[data-slot="secondary"]').innerText(), /Saved\s*·\s*Current logo/)
+  assert.match(await page.locator('.studio-slot[data-slot="primary"]').innerText(), /Original/)
+  assert.equal(await page.locator('select[name="studio-logo-choice"] option[value="secondary"]').count(), 1)
   await page.goto(`http://127.0.0.1:${port}/?role=admin&logos=none#profile-nav-harness`, { waitUntil: 'networkidle' })
   await page.getByRole('link', { name: 'Customize Door Builder' }).click()
   await page.getByRole('heading', { name: 'Branding Studio', level: 1 }).waitFor()
   assert.match(await page.locator('#logo-original').innerText(), /Upload logo/)
   assert.match(await page.locator('#logo-secondary').innerText(), /Add second logo/)
-  assert.equal(await page.locator('.studio-more').count(), 0, 'no files, so no file list')
-  assert.doesNotMatch(await page.locator('#logo-original').innerText(), /Saved/)
+  assert.equal(await page.locator('details.studio-more').count(), 0, 'no files, so no file list')
   await page.close()
 })
