@@ -29,6 +29,8 @@ import { automaticLogoWidth, clampLogoWidth, logoWidthRange, type LogoNaturalSiz
 import { LOGO_FILE_ACCEPT } from '../features/branding-studio/logoFileRules'
 import type { LogoPreviewContext, PlacementVariants, PlacementWidths } from '../features/branding-studio/logoPlacements'
 import { LogoPlacementPicker } from './LogoPlacementPicker'
+
+export type LogoSettingsView = Exclude<LogoPreviewContext, 'footer'>
 import { LogoFileStatus, type LogoFileStatusState } from './LogoFileStatus'
 
 const VARIANTS: DealerLogoVariant[] = ['original', 'white', 'black']
@@ -70,7 +72,7 @@ type Props = {
   onLogoChoice: (choice: Exclude<LogoLocationChoice, 'none'>) => void
   onChoice: (key: LogoChoiceKey, value: DealerLogoVariant | null) => void
   onWidth: (key: LogoChoiceKey, value: number | null) => void
-  /** True once logo_home_width, logo_inner_*, and logo_footer_* can be saved. */
+  /** True once logo_home_width and logo_inner_* can be saved. Stored footer logo columns are left unchanged. */
   extensionsSupported: boolean
   placementVariants: PlacementVariants
   placementWidths: PlacementWidths
@@ -80,9 +82,9 @@ type Props = {
   onSecondaryLink: (value: string) => void
   /** Main HGI Door Builder: Logo 1 only. No second logo, no Logo 1 + 2, no logo link. Dealers never set this. */
   singleLogo?: boolean
-  /** Homepage, inner pages, or footer. Only that placement's controls are shown. */
-  placementView?: LogoPreviewContext
-  onPlacementView?: (value: LogoPreviewContext) => void
+  /** Homepage or inner pages. Only that placement's controls are shown. */
+  placementView?: LogoSettingsView
+  onPlacementView?: (value: LogoSettingsView) => void
 }
 
 function fileName(url: string) {
@@ -236,7 +238,7 @@ function ColorRow({ slot, area, label, value, shownVariant, followsLogo1, offers
   uploading: boolean
   onChange: (value: DealerLogoVariant) => void
   onUpload: (variant: DealerLogoVariant, event: ChangeEvent<HTMLInputElement>) => void
-  /** Inner pages and the footer never pre-select a variant, including white. */
+  /** Inner pages never pre-select a variant, including white. */
   requireExplicit?: boolean
   /** Homepage keeps studio-variants so existing logo tests find that fieldset. Other placements use their own class. */
   fieldsetClass?: string
@@ -303,7 +305,7 @@ export function StudioLogoManager(props: Props) {
   }
   const singleLogo = props.singleLogo === true
   const view = props.placementView ?? 'homepage'
-  const placementTabs: Array<[LogoPreviewContext, string]> = [['homepage', 'Homepage'], ['inner', 'Inner pages'], ['footer', 'Footer']]
+  const placementTabs: Array<[LogoSettingsView, string]> = [['homepage', 'Homepage'], ['inner', 'Inner pages']]
   const slots: LogoSlot[] = singleLogo ? ['primary'] : ['primary', 'secondary']
   const options = logoSelectionOptions(files, logoChoice).filter((option) => !singleLogo || option === 'primary')
   const selectedSlots: LogoSlot[] = logoChoice === 'both' ? ['primary', 'secondary'] : [logoChoice]
@@ -453,43 +455,6 @@ export function StudioLogoManager(props: Props) {
             )
           })}
           {extensionsSupported ? null : <p className="studio-note">Inner-page size previews here. It is stored after the database update is applied.</p>}
-        </section>
-      ) : null}
-
-      {view === 'footer' ? (
-        <section className="studio-section" aria-labelledby="studio-footer-title">
-          <h3 id="studio-footer-title">{singleLogo ? 'Footer logo' : 'Dealer footer logo'}</h3>
-          <p className="studio-note">{singleLogo ? 'This replaces the Home Guard mark in the footer.' : 'Your logo in the footer. The Home Guard mark under “provided by” stays and is separate.'}</p>
-          {selectedSlots.map((slot) => {
-            const slotUrls = offers.urls[slot]
-            const ready = Boolean(slotUrls.original || slotUrls.white || slotUrls.black)
-            const footerKey = slot === 'primary' ? 'footer1' as const : 'footer2' as const
-            if (!ready) return <p key={slot} className="studio-note">{slot === 'primary' ? 'Upload a logo on Homepage first.' : 'Add Logo 2 on Homepage first.'}</p>
-            return (
-              <div key={slot} className="studio-slot" data-slot={slot}>
-                <ColorRow
-                  slot={slot}
-                  area="footer"
-                  fieldsetClass="studio-placement-variants"
-                  label={pair ? SLOT_LABEL[slot] : null}
-                  value={slot === 'primary' ? placementVariants.footer1 : placementVariants.footer2}
-                  shownVariant={null}
-                  followsLogo1={false}
-                  offers={offers[slot]}
-                  urls={slotUrls}
-                  background={areaBackground(draftDealer, 'header')}
-                  uploading={uploading}
-                  requireExplicit
-                  onChange={(value) => onPlacementVariant(slot === 'primary' ? 'footer1' : 'footer2', value)}
-                  onUpload={(variant, event) => actions.uploadVariant(slot, variant, event)}
-                />
-                {widthsSupported ? (
-                  <SizeControl id={`studio-${slot}-footer-width`} slot={slot} area="footer" pair={pair} natural={natural[slot]} title={`${pair ? `${SLOT_LABEL[slot]} ` : ''}Width`} value={placementWidths[footerKey]} onChange={(value) => onPlacementWidth(footerKey, value)} />
-                ) : null}
-              </div>
-            )
-          })}
-          {extensionsSupported ? null : <p className="studio-note">Footer size previews here. It is stored after the database update is applied.</p>}
         </section>
       ) : null}
 

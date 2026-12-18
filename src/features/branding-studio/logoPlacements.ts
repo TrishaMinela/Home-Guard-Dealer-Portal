@@ -4,7 +4,7 @@ import { normalizeLogoVariant, resolveVariantLogoUrl } from '../../utils/dealerL
 import { normalizeLogoWidth, type LogoWidthArea } from '../../utils/logoWidth.ts'
 
 /**
- * Homepage, inner-page header, and footer logo choices.
+ * Homepage and inner-page header logo choices.
  *
  * Door Builder read contract (columns on public.dealers and home_guard_settings).
  * Null keeps today's live logo until an admin saves an explicit choice. The Portal never
@@ -19,9 +19,9 @@ import { normalizeLogoWidth, type LogoWidthArea } from '../../utils/logoWidth.ts
  *   A saved value is used exactly. A missing file is not replaced with another variant.
  * - Inner-page header size: logo_inner_width (Logo 2: logo_secondary_inner_width).
  *   Null means inner pages keep using logo_header_width.
- * - Footer color: logo_footer_variant (Logo 2: logo_secondary_footer_variant).
- *   Null means the footer keeps the Home Guard mark and does not pick white or black for the dealer.
- * - Footer size: logo_footer_width (Logo 2: logo_secondary_footer_width). Null means the automatic footer size.
+ * - Footer logo columns (logo_footer_variant, logo_footer_width, and the Logo 2 pair) stay
+ *   on the row. The studio reads them so an older value does not break the dealer, and it
+ *   never writes them. Dealer logos are shown in the homepage hero or the inner-page header.
  */
 export type LogoPreviewContext = 'homepage' | 'inner' | 'footer'
 
@@ -83,12 +83,13 @@ export function placementSettingsChanged(savedVariants: PlacementVariants, draft
   if (!draftVariants && !draftWidths) return false
   const variants = draftVariants ?? savedVariants
   const widths = draftWidths ?? savedWidths
-  const primary = !sameVariant(variants.inner1, savedVariants.inner1) || !sameVariant(variants.footer1, savedVariants.footer1)
-    || !sameWidth(widths.home1, savedWidths.home1) || !sameWidth(widths.inner1, savedWidths.inner1) || !sameWidth(widths.footer1, savedWidths.footer1)
+  // Footer logo columns are ignored. A stored logo_footer_* value must not mark the draft dirty.
+  const primary = !sameVariant(variants.inner1, savedVariants.inner1)
+    || !sameWidth(widths.home1, savedWidths.home1) || !sameWidth(widths.inner1, savedWidths.inner1)
   if (primary) return true
   if (!dual) return false
-  return !sameVariant(variants.inner2, savedVariants.inner2) || !sameVariant(variants.footer2, savedVariants.footer2)
-    || !sameWidth(widths.home2, savedWidths.home2) || !sameWidth(widths.inner2, savedWidths.inner2) || !sameWidth(widths.footer2, savedWidths.footer2)
+  return !sameVariant(variants.inner2, savedVariants.inner2)
+    || !sameWidth(widths.home2, savedWidths.home2) || !sameWidth(widths.inner2, savedWidths.inner2)
 }
 
 /** Columns to write. Only values the admin changed. Logo 2 is omitted unless two logos are in use. */
@@ -101,16 +102,12 @@ export function placementSaveFields(savedVariants: PlacementVariants, draftVaria
     if (!sameWidth(draftWidths[key], savedWidths[key])) fields[column] = draftWidths[key]
   }
   variant('inner1', 'logo_inner_variant')
-  variant('footer1', 'logo_footer_variant')
   width('home1', 'logo_home_width')
   width('inner1', 'logo_inner_width')
-  width('footer1', 'logo_footer_width')
   if (dual) {
     variant('inner2', 'logo_secondary_inner_variant')
-    variant('footer2', 'logo_secondary_footer_variant')
     width('home2', 'logo_secondary_home_width')
     width('inner2', 'logo_secondary_inner_width')
-    width('footer2', 'logo_secondary_footer_width')
   }
   return Object.keys(fields).length ? fields : null
 }
